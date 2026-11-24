@@ -18,7 +18,7 @@
 ##
 
 #
-# This file is used to create the PulseView Windows installer via NSIS.
+# This file is used to create the Risetime Windows installer via NSIS.
 # It is meant for use in a cross-compile setup (not for native builds).
 # See the 'sigrok-cross-mingw' script in the sigrok-util repo for details.
 #
@@ -37,16 +37,16 @@
 # --- Global stuff ------------------------------------------------------------
 
 # Installer/product name.
-Name "PulseView"
+Name "Risetime"
 
 # Filename of the installer executable.
-OutFile "pulseview-@PV_VERSION_STRING@-installer.exe"
+OutFile "risetime-@PV_VERSION_STRING@-installer.exe"
 
 # Where to install the application.
 !ifdef PE64
-	InstallDir "$PROGRAMFILES64\sigrok\PulseView"
+	InstallDir "$PROGRAMFILES64\Risetime"
 !else
-	InstallDir "$PROGRAMFILES\sigrok\PulseView"
+	InstallDir "$PROGRAMFILES\Risetime"
 !endif
 
 # Request admin privileges for Windows Vista and Windows 7.
@@ -54,13 +54,13 @@ OutFile "pulseview-@PV_VERSION_STRING@-installer.exe"
 RequestExecutionLevel admin
 
 # Local helper definitions.
-!define REGSTR "Software\Microsoft\Windows\CurrentVersion\Uninstall\PulseView"
+!define REGSTR "Software\Microsoft\Windows\CurrentVersion\Uninstall\Risetime"
 
 
 # --- MUI interface configuration ---------------------------------------------
 
 # Use the following icon for the installer EXE file.
-!define MUI_ICON "@PROJECT_SOURCE_DIR@/icons/pulseview.ico"
+!define MUI_ICON "@PROJECT_SOURCE_DIR@/icons/risetime.ico"
 
 # Show a nice image at the top of each installer page.
 !define MUI_HEADERIMAGE
@@ -88,7 +88,7 @@ RequestExecutionLevel admin
 # --- Functions/Macros --------------------------------------------------------
 
 Function register_sr_files
-	${registerExtension} "$INSTDIR\pulseview.exe" ".sr" "sigrok session file"
+	${registerExtension} "$INSTDIR\risetime.exe" ".sr" "sigrok session file"
 
 	# Force Windows to update the icon cache so that the icon for .sr files shows up.
 	System::Call 'Shell32::SHChangeNotify(i ${SHCNE_ASSOCCHANGED}, i ${SHCNF_IDLIST}, i 0, i 0)'
@@ -97,8 +97,8 @@ FunctionEnd
 # Inspired by http://nsis.sourceforge.net/Create_Internet_Shorcuts_during_installation
 !Macro "CreateURL" "URLFile" "URLSite" "URLDesc"
 	WriteINIStr "$INSTDIR\${URLFile}.URL" "InternetShortcut" "URL" "${URLSite}"
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\${URLFile}.lnk" "$INSTDIR\${URLFile}.url" "" \
-		"$INSTDIR\pulseview.exe" 0 "SW_SHOWNORMAL" "" "${URLDesc}"
+	CreateShortCut "$SMPROGRAMS\Risetime\${URLFile}.lnk" "$INSTDIR\${URLFile}.url" "" \
+		"$INSTDIR\risetime.exe" 0 "SW_SHOWNORMAL" "" "${URLDesc}"
 !MacroEnd
 
 # --- MUI pages ---------------------------------------------------------------
@@ -123,7 +123,7 @@ FunctionEnd
 # modifications to the finish page.
 !define MUI_FINISHPAGE_SHOWREADME ""
 !define MUI_FINISHPAGE_SHOWREADME_CHECKED
-!define MUI_FINISHPAGE_SHOWREADME_TEXT "Register .sr files with PulseView"
+!define MUI_FINISHPAGE_SHOWREADME_TEXT "Register .sr files with Risetime"
 !define MUI_FINISHPAGE_SHOWREADME_FUNCTION register_sr_files
 
 # Show a final "We're done, click Finish to close this wizard" message.
@@ -144,7 +144,7 @@ FunctionEnd
 
 # --- Default section ---------------------------------------------------------
 
-Section "PulseView (required)" Section1
+Section "Risetime (required)" Section1
 	# This section is gray (can't be disabled) in the component list.
 	SectionIn RO
 
@@ -154,8 +154,8 @@ Section "PulseView (required)" Section1
 	# License file.
 	File "@PROJECT_SOURCE_DIR@/COPYING"
 
-	# PulseView (statically linked, includes all libs).
-	File "${CROSS}/bin/pulseview.exe"
+	# Risetime (statically linked, includes all libs).
+	File "${CROSS}/bin/risetime.exe"
 
 	# Zadig (used for installing WinUSB drivers).
 	File "${CROSS}/zadig.exe"
@@ -179,56 +179,54 @@ Section "PulseView (required)" Section1
 
 	# Create a sub-directory in the start menu.
 	CreateDirectory "$SMPROGRAMS\sigrok"
-	CreateDirectory "$SMPROGRAMS\sigrok\PulseView"
+	CreateDirectory "$SMPROGRAMS\Risetime"
 
-	# Create a shortcut for the PulseView application.
+	# Create a shortcut for the Risetime application.
 	SetOutPath "$INSTDIR"
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\PulseView.lnk" \
-		"$INSTDIR\pulseview.exe" "" "$INSTDIR\pulseview.exe" \
+	CreateShortCut "$SMPROGRAMS\Risetime\Risetime.lnk" \
+		"$INSTDIR\risetime.exe" "" "$INSTDIR\risetime.exe" \
 		0 SW_SHOWNORMAL \
 		"" "Open-source, portable sigrok GUI"
 
-	# Create a shortcut for the PulseView application in "safe mode".
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\PulseView (Safe Mode).lnk" \
-		"$INSTDIR\pulseview.exe" "-c -D" "$INSTDIR\pulseview.exe" \
+	# Create a shortcut for the Risetime application in "safe mode".
+	CreateShortCut "$SMPROGRAMS\Risetime\Risetime (Safe Mode).lnk" \
+		"$INSTDIR\risetime.exe" "-c -D" "$INSTDIR\risetime.exe" \
 		0 SW_SHOWNORMAL \
 		"" "Open-source, portable sigrok GUI (Safe Mode)"
 
-	# Create a shortcut for the PulseView application running in debug mode.
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\PulseView (Debug).lnk" \
-		"$INSTDIR\pulseview.exe" "-l 5" "$INSTDIR\pulseview.exe" \
+	# Create a shortcut for the Risetime application running in debug mode.
+	CreateShortCut "$SMPROGRAMS\Risetime\Risetime (Debug).lnk" \
+		"$INSTDIR\risetime.exe" "-l 5" "$INSTDIR\risetime.exe" \
 		0 SW_SHOWNORMAL \
 		"" "Open-source, portable sigrok GUI (debug log level)"
 
 	# Create a shortcut for the uninstaller.
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\Uninstall PulseView.lnk" \
+	CreateShortCut "$SMPROGRAMS\Risetime\Uninstall Risetime.lnk" \
 		"$INSTDIR\Uninstall.exe" "" "$INSTDIR\Uninstall.exe" 0 \
-		SW_SHOWNORMAL "" "Uninstall PulseView"
+		SW_SHOWNORMAL "" "Uninstall Risetime"
 
 	# Create a shortcut for the Zadig executable.
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\Zadig (PulseView).lnk" \
+	CreateShortCut "$SMPROGRAMS\Risetime\Zadig (Risetime).lnk" \
 		"$INSTDIR\zadig.exe" "" "$INSTDIR\zadig.exe" 0 \
-		SW_SHOWNORMAL "" "Zadig (PulseView)"
+		SW_SHOWNORMAL "" "Zadig (Risetime)"
 
 	# Create a shortcut for the Zadig executable (for Win XP).
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\Zadig (PulseView, Win XP).lnk" \
+	CreateShortCut "$SMPROGRAMS\Risetime\Zadig (Risetime, Win XP).lnk" \
 		"$INSTDIR\zadig_xp.exe" "" "$INSTDIR\zadig_xp.exe" 0 \
-		SW_SHOWNORMAL "" "Zadig (PulseView, Win XP)"
+		SW_SHOWNORMAL "" "Zadig (Risetime, Win XP)"
 
 	# Create shortcuts to the HTML and PDF manuals, respectively.
-	!InsertMacro "CreateURL" "PulseView HTML manual" "https://sigrok.org/doc/pulseview/@PV_MANUAL_VERSION@/manual.html" "PulseView HTML manual"
-	!InsertMacro "CreateURL" "PulseView PDF manual" "https://sigrok.org/doc/pulseview/@PV_MANUAL_VERSION@/manual.pdf" "PulseView PDF manual"
 
 	# Create registry keys for "Add/remove programs" in the control panel.
-	WriteRegStr HKLM "${REGSTR}" "DisplayName" "PulseView"
+	WriteRegStr HKLM "${REGSTR}" "DisplayName" "Risetime"
 	WriteRegStr HKLM "${REGSTR}" "UninstallString" \
 		"$\"$INSTDIR\Uninstall.exe$\""
 	WriteRegStr HKLM "${REGSTR}" "InstallLocation" "$\"$INSTDIR$\""
 	WriteRegStr HKLM "${REGSTR}" "DisplayIcon" \
-		"$\"$INSTDIR\pulseview.ico$\""
+		"$\"$INSTDIR\risetime.ico$\""
 	WriteRegStr HKLM "${REGSTR}" "Publisher" "sigrok"
 	WriteRegStr HKLM "${REGSTR}" "HelpLink" \
-		"http://sigrok.org/wiki/PulseView"
+		"http://sigrok.org/wiki/Risetime"
 	WriteRegStr HKLM "${REGSTR}" "URLUpdateInfo" \
 		"http://sigrok.org/wiki/Downloads"
 	WriteRegStr HKLM "${REGSTR}" "URLInfoAbout" "http://sigrok.org"
@@ -264,7 +262,7 @@ Section /o "Example data" Section2
 	File "${CROSS}/share/sigrok-dumps/z80/kc85/kc85-20mhz.sr"
 
 	# Create a shortcut for the example data folder.
-	CreateShortCut "$SMPROGRAMS\sigrok\PulseView\Examples (PulseView).lnk" \
+	CreateShortCut "$SMPROGRAMS\Risetime\Examples (Risetime).lnk" \
 		"$INSTDIR\examples" "" "$INSTDIR\examples" 0 \
 		SW_SHOWNORMAL "" ""
 SectionEnd
@@ -278,7 +276,7 @@ Section "Uninstall"
 
 	# Delete the application, the application data, and related libs.
 	Delete "$INSTDIR\COPYING"
-	Delete "$INSTDIR\pulseview.exe"
+	Delete "$INSTDIR\risetime.exe"
 	Delete "$INSTDIR\zadig.exe"
 	Delete "$INSTDIR\zadig_xp.exe"
 	Delete "$INSTDIR\python34.dll"
@@ -296,8 +294,8 @@ Section "Uninstall"
 	RMDir /r "$INSTDIR\examples\*"
 
 	# Delete the URL files for the manual.
-	Delete "$INSTDIR\PulseView HTML manual.url"
-	Delete "$INSTDIR\PulseView PDF manual.url"
+	Delete "$INSTDIR\Risetime HTML manual.url"
+	Delete "$INSTDIR\Risetime PDF manual.url"
 
 	# Delete the install directory and its sub-directories.
 	RMDir "$INSTDIR\share"
@@ -305,20 +303,20 @@ Section "Uninstall"
 	RMDir "$INSTDIR"
 
 	# Delete the links from the start menu.
-	Delete "$SMPROGRAMS\sigrok\PulseView\PulseView.lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\PulseView (Safe Mode).lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\PulseView (Debug).lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\Uninstall PulseView.lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\Zadig (PulseView).lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\Zadig (PulseView, Win XP).lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\Examples (PulseView).lnk"
+	Delete "$SMPROGRAMS\Risetime\Risetime.lnk"
+	Delete "$SMPROGRAMS\Risetime\Risetime (Safe Mode).lnk"
+	Delete "$SMPROGRAMS\Risetime\Risetime (Debug).lnk"
+	Delete "$SMPROGRAMS\Risetime\Uninstall Risetime.lnk"
+	Delete "$SMPROGRAMS\Risetime\Zadig (Risetime).lnk"
+	Delete "$SMPROGRAMS\Risetime\Zadig (Risetime, Win XP).lnk"
+	Delete "$SMPROGRAMS\Risetime\Examples (Risetime).lnk"
 
 	# Delete the links to the manual.
-	Delete "$SMPROGRAMS\sigrok\PulseView\PulseView HTML manual.lnk"
-	Delete "$SMPROGRAMS\sigrok\PulseView\PulseView PDF manual.lnk"
+	Delete "$SMPROGRAMS\Risetime\Risetime HTML manual.lnk"
+	Delete "$SMPROGRAMS\Risetime\Risetime PDF manual.lnk"
 
 	# Delete the sub-directory in the start menu.
-	RMDir "$SMPROGRAMS\sigrok\PulseView"
+	RMDir "$SMPROGRAMS\Risetime"
 	RMDir "$SMPROGRAMS\sigrok"
 
 	# Delete the registry key(s).
@@ -334,7 +332,7 @@ SectionEnd
 
 # --- Component selection section descriptions --------------------------------
 
-LangString DESC_Section1 ${LANG_ENGLISH} "This installs the PulseView sigrok GUI, some firmware files, the protocol decoders, and all required libraries."
+LangString DESC_Section1 ${LANG_ENGLISH} "This installs the Risetime sigrok GUI, some firmware files, the protocol decoders, and all required libraries."
 LangString DESC_Section2 ${LANG_ENGLISH} "This installs some example files that you can use to try out the features sigrok has to offer."
 
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN

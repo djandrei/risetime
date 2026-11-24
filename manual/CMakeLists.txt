@@ -88,7 +88,7 @@ endif ()
 add_custom_target(manual)
 add_dependencies(manual manual-html manual-pdf)
 
-set(MANUAL_INST_SUBDIR "share/doc/pulseview")
+set(MANUAL_INST_SUBDIR "share/doc/risetime")
 install(
 	FILES ${MANUAL_OUT_HTML} ${MANUAL_OUT_PDF}
 	DESTINATION ${MANUAL_INST_SUBDIR}

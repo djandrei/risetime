@@ -207,10 +207,10 @@ if(NOT WIN32)
 	add_definitions(-DBOOST_TEST_DYN_LINK)
 endif()
 
-add_executable(pulseview-test
+add_executable(risetime-test
 	${pulseview_TEST_SOURCES}
 	${pulseview_TEST_HEADERS_MOC}
 )
 
-target_link_libraries(pulseview-test ${PULSEVIEW_LINK_LIBS})
+target_link_libraries(risetime-test ${PULSEVIEW_LINK_LIBS})
 

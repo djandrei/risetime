@@ -67,7 +67,7 @@ namespace pv {
 
 using toolbars::MainBar;
 
-const QString MainWindow::WindowTitle = tr("PulseView");
+const QString MainWindow::WindowTitle = tr("Risetime");
 
 MainWindow::MainWindow(DeviceManager &device_manager, QWidget *parent) :
 	QMainWindow(parent),
@@ -496,7 +496,7 @@ void MainWindow::setup_ui()
 
 	// Set the window icon
 	QIcon icon;
-	icon.addFile(QString(":/icons/pulseview.png"));
+	icon.addFile(QString(":/icons/risetime.png"));
 	setWindowIcon(icon);
 
 	// Set up keyboard shortcuts that affect all views at once

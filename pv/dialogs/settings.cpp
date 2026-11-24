@@ -251,7 +251,7 @@ QWidget *Settings::get_general_settings_form(QWidget *parent) const
 		this, SLOT(on_general_theme_changed(int)));
 	general_layout->addRow(tr("User interface theme"), theme_cb);
 
-	QLabel *description_1 = new QLabel(tr("(You may need to restart PulseView for all UI elements to update)"));
+	QLabel *description_1 = new QLabel(tr("(You may need to restart Risetime for all UI elements to update)"));
 	description_1->setAlignment(Qt::AlignRight);
 	general_layout->addRow(description_1);
 
@@ -452,13 +452,14 @@ QWidget *Settings::get_about_page(QWidget *parent) const
 	Application* a = qobject_cast<Application*>(QApplication::instance());
 
 	QLabel *icon = new QLabel();
-	icon->setPixmap(QPixmap(QString::fromUtf8(":/icons/pulseview.svg")));
+	icon->setPixmap(QPixmap(QString::fromUtf8(":/icons/risetime.svg")));
 
 	// Setup the license field with the project homepage link
 	QLabel *gpl_home_info = new QLabel();
-	gpl_home_info->setText(tr("%1<br /><a href=\"http://%2\">%2</a>").arg(
+	gpl_home_info->setText(tr("%1<br />%2 <a href=\"https://%3\">%3</a>").arg(
 		tr("GNU GPL, version 3 or later"),
-		QApplication::organizationDomain()));
+		tr("Based on sigrok PulseView,"),
+		QString("sigrok.org")));
 	gpl_home_info->setOpenExternalLinks(true);
 
 	QString s;
@@ -666,13 +667,13 @@ void Settings::on_general_theme_changed(int value)
 	if (settings.current_theme_is_dark()) {
 		msg.setText(tr("You selected a dark theme.\n" \
 			"Should I set the user-adjustable colors to better suit your choice?\n\n" \
-			"Please keep in mind that PulseView may need a restart to display correctly."));
+			"Please keep in mind that Risetime may need a restart to display correctly."));
 		if (msg.exec() == QMessageBox::Yes)
 			settings.set_dark_theme_default_colors();
 	} else {
 		msg.setText(tr("You selected a bright theme.\n" \
 			"Should I set the user-adjustable colors to better suit your choice?\n\n" \
-			"Please keep in mind that PulseView may need a restart to display correctly."));
+			"Please keep in mind that Risetime may need a restart to display correctly."));
 		if (msg.exec() == QMessageBox::Yes)
 			settings.set_bright_theme_default_colors();
 	}

@@ -62,9 +62,8 @@ Application::Application(int &argc, char* argv[]) :
 	QApplication(argc, argv)
 {
 	setApplicationVersion(PV_VERSION_STRING);
-	setApplicationName("PulseView");
-	setOrganizationName("sigrok");
-	setOrganizationDomain("sigrok.org");
+	setApplicationName("Risetime");
+	setOrganizationName("Risetime");
 }
 
 const QStringList Application::get_languages() const

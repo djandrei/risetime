@@ -1,25 +1,25 @@
-.TH PULSEVIEW 1 "March 31, 2020"
+.TH RISETIME 1 "March 31, 2020"
 .SH "NAME"
-PulseView \- Qt-based LA/scope/MSO GUI for sigrok
+Risetime \- Qt-based LA/scope/MSO GUI for sigrok
 .SH "SYNOPSIS"
-.B pulseview \fR[\fBOPTIONS\fR] [\fBFILE\fR]
+.B risetime \fR[\fBOPTIONS\fR] [\fBFILE\fR]
 .SH "DESCRIPTION"
-.B PulseView
+.B Risetime
 is a cross-platform Qt-based GUI for the
 .B sigrok
 software suite for test and measurement equipment such as logic analyzers,
 oscilloscopes, MSOs, and more.
 .SH "OPTIONS"
-.B PulseView
+.B Risetime
 has very few command line options, as most configuration elements are
 available from the GUI itself.
 .sp
-If the optional \fBFILE\fR argument is supplied, PulseView tries to open
+If the optional \fBFILE\fR argument is supplied, Risetime tries to open
 the specified file. It has to be in the "libsigrok session" format (.sr)
 unless -I is used to specify the input file format.
 .TP
 .B "\-l, \-\-loglevel"
-Set the libsigrok and libsigrokdecode loglevel. At the moment PulseView
+Set the libsigrok and libsigrokdecode loglevel. At the moment Risetime
 doesn't support setting the two loglevels independently. The higher the
 number, the more debug output will be printed. Valid loglevels are:
 .sp
@@ -44,29 +44,29 @@ Show version information and exit.
 .BR "\-d, \-\-driver " <drivername>
 Specify the capture device to connect to. If the
 .B \-\-driver
-option is not supplied, PulseView attempts to re-connect to the
+option is not supplied, Risetime attempts to re-connect to the
 most recently used device, or auto-detect available devices.
 .TP
 .BR "\-D, \-\-dont\-scan "
-Usually PulseView automatically scans all drivers to find suitable
+Usually Risetime automatically scans all drivers to find suitable
 devices during program startup. This option disables the auto-scan.
 Users can either specify the
 .B \-\-driver
 option to pick a device at startup, or interactively scan for devices
-after PulseView has finished starting up.
+after Risetime has finished starting up.
 .TP
 .BR "\-i, \-\-input\-file " <filename>
 Load input from a file. If the
 .B \-\-input\-format
-option is not supplied, PulseView attempts to load the file as a sigrok session
+option is not supplied, Risetime attempts to load the file as a sigrok session
 file.
 .TP
 .BR "\-I, \-\-input\-format " <format>
 Specifies the format of the input file to be loaded.
 .TP
 .BR "\-s, \-\-settings " <filename>
-Load PulseView session setup to use with the input file. The setup file must be
-in the "PulseView session setup" format (.pvs).
+Load Risetime session setup to use with the input file. The setup file must be
+in the "Risetime session setup" format (.pvs).
 .TP
 .BR "\-c, \-\-clean"
 Prevents the previously used sessions to be restored from settings storage.
@@ -134,7 +134,7 @@ Ungroup the traces in the currently selected trace group.
 Scroll down/up.
 .TP
 .B "CTRL+q"
-Quit, i.e. shutdown PulseView (closing all session tabs).
+Quit, i.e. shutdown Risetime (closing all session tabs).
 .TP
 .B "CTRL+w"
 Close the current session tab.
@@ -142,17 +142,12 @@ Close the current session tab.
 .B "SHIFT+mouse wheel"
 Scroll horizontally instead of zooming in/out.
 .SH "EXIT STATUS"
-.B PulseView
+.B Risetime
 exits with 0 on success, 1 on most failures.
 .SH "SEE ALSO"
 \fBsigrok\-cli\fP(1)
-.SH "BUGS"
-Please report any bugs via Bugzilla
-.RB "(" http://sigrok.org/bugzilla ")"
-or on the sigrok\-devel mailing list
-.RB "(" sigrok\-devel@lists.souceforge.net ")."
 .SH "LICENSE"
-.B PulseView
+.B Risetime
 is covered by the GNU General Public License (GPL), version 3 or later.
 .SH "AUTHORS"
 Please see the individual source code files.

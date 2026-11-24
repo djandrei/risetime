@@ -2,9 +2,9 @@
 *.swp
 .*.swo
 
-pulseview
-pulseview-test
-libpulseview.so
+risetime
+risetime-test
+librisetime.so
 
 # CMake cruft
 /*.cmake
