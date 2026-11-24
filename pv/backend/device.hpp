@@ -46,7 +46,7 @@ enum class Capability {
 	SerialTrigger,
 	AnalogTrigger,
 	StreamMode,
-	LoopCapture,
+	ContinuousCapture,
 	Calibration
 };
 

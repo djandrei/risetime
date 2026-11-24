@@ -25,6 +25,7 @@
 #include <algorithm>
 
 #include <QApplication>
+#include <QDoubleSpinBox>
 #include <QFormLayout>
 #include <QToolBar>
 
@@ -602,6 +603,18 @@ void LogicSignal::populate_popup_form(QWidget *parent, QFormLayout *form)
 		this, SLOT(on_signal_height_changed(int)));
 	form->addRow(tr("Trace height"), signal_height_sb_);
 
+	QDoubleSpinBox *const glitch_width = new QDoubleSpinBox(parent);
+	glitch_width->setRange(0, 1e6);
+	glitch_width->setDecimals(3);
+	glitch_width->setSuffix(tr(" \u00b5s"));
+	glitch_width->setSpecialValueText(tr("Off"));
+	glitch_width->setToolTip(tr("Pulses shorter than this are removed "
+		"while capturing. Applies to the next capture."));
+	glitch_width->setValue(base_->glitch_filter_width() * 1e6);
+	connect(glitch_width, SIGNAL(valueChanged(double)),
+		this, SLOT(on_glitch_width_changed(double)));
+	form->addRow(tr("Glitch filter"), glitch_width);
+
 	// Trigger settings
 	const vector<int32_t> trig_types = get_trigger_types();
 
@@ -717,6 +730,11 @@ void LogicSignal::on_trigger()
 	trigger_match_ = trigger_type_from_action(action);
 
 	modify_trigger();
+}
+
+void LogicSignal::on_glitch_width_changed(double microseconds)
+{
+	base_->set_glitch_filter_width(microseconds / 1e6);
 }
 
 void LogicSignal::on_signal_height_changed(int height)

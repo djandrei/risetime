@@ -19,6 +19,7 @@
 #define RISETIME_PV_SUBWINDOWS_TRIGGER_SUBWINDOW_HPP
 
 #include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QLabel>
 #include <QLineEdit>
 #include <QSpinBox>
@@ -60,6 +61,15 @@ private:
 	QTableWidget *stages_;
 	QLineEdit *serial_start_, *serial_stop_, *serial_clock_, *serial_value_;
 	QSpinBox *serial_channel_, *serial_bits_;
+	QSpinBox *pulse_channel_;
+	QComboBox *pulse_polarity_;
+	QDoubleSpinBox *pulse_min_, *pulse_max_;
+	QLineEdit *pulse_linked_;
+	QComboBox *protocol_signal_;
+	QLineEdit *protocol_text_;
+	QSpinBox *protocol_holdoff_;
+	QWidget *software_box_;
+	QSpinBox *software_before_, *software_after_;
 	QLabel *status_;
 };
 

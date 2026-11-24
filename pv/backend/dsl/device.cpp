@@ -590,7 +590,7 @@ set<Capability> DslDevice::capabilities() const
 		&data) == SR_OK) && data) {
 		result.insert(Capability::StreamMode);
 		if (g_variant_get_int16(data) == LO_OP_STREAM)
-			result.insert(Capability::LoopCapture);
+			result.insert(Capability::ContinuousCapture);
 		g_variant_unref(data);
 	}
 
@@ -735,7 +735,7 @@ bool DslDevice::set_continuous(bool enable)
 	if (!active_ || is_file_)
 		return !enable;
 
-	if (enable && !capabilities().count(Capability::LoopCapture))
+	if (enable && !capabilities().count(Capability::ContinuousCapture))
 		return false;
 
 	if (ds_set_actived_device_config(nullptr, nullptr, SR_CONF_LOOP_MODE,

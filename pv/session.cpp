@@ -124,6 +124,18 @@ Session::Session(DeviceManager &device_manager, QString name) :
 	repeat_interval_ms_(1000),
 	ignore_trigger_(false),
 	loop_capacity_(0),
+	memory_limit_mb_(0),
+	trim_after_stop_ms_(0),
+	memory_limit_samples_(0),
+	memory_limit_reached_(false),
+	decoder_behind_(false),
+	soft_trigger_kind_(0),
+	soft_triggered_(false),
+	soft_trigger_sample_(0),
+	soft_before_samples_(0),
+	soft_after_samples_(0),
+	protocol_holdoff_samples_(0),
+	soft_stop_sent_(false),
 	stop_requested_(false)
 {
 	// Use this name also for the QObject instance
@@ -240,6 +252,9 @@ void Session::apply_trigger_setup()
 	if (!device_ || !device_->is_valid())
 		throw Error(tr("No device").toStdString());
 
+	if (trigger_setup_.kind >= TriggerSetupPulse)
+		return;
+
 	const size_t num_channels = device_->channels().size();
 
 	backend::TriggerSpec spec;
@@ -311,6 +326,8 @@ void Session::save_setup(QSettings &settings) const
 
 	settings.setValue("collect_mode", (int)collect_mode_);
 	settings.setValue("repeat_interval", repeat_interval_ms_);
+	settings.setValue("memory_limit", memory_limit_mb_);
+	settings.setValue("trim_after_stop", trim_after_stop_ms_);
 
 	settings.beginGroup("analysis_measure");
 	measure_setup_.save(settings);
@@ -453,6 +470,8 @@ void Session::restore_setup(QSettings &settings)
 		collect_mode_ = (CollectMode)settings.value("collect_mode").toInt();
 	if (settings.contains("repeat_interval"))
 		set_repeat_interval(settings.value("repeat_interval").toInt());
+	set_memory_limit(settings.value("memory_limit", 0).toInt());
+	set_trim_after_stop(settings.value("trim_after_stop", 0).toInt());
 
 	settings.beginGroup("analysis_measure");
 	measure_setup_.restore(settings);
@@ -896,6 +915,26 @@ void Session::set_repeat_interval(int milliseconds)
 	repeat_interval_ms_ = max(milliseconds, 100);
 }
 
+int Session::memory_limit() const
+{
+	return memory_limit_mb_;
+}
+
+void Session::set_memory_limit(int megabytes)
+{
+	memory_limit_mb_ = max(megabytes, 0);
+}
+
+int Session::trim_after_stop() const
+{
+	return trim_after_stop_ms_;
+}
+
+void Session::set_trim_after_stop(int milliseconds)
+{
+	trim_after_stop_ms_ = max(milliseconds, 0);
+}
+
 void Session::start_capture(function<void (const QString)> error_handler,
 	bool ignore_trigger)
 {
@@ -1115,6 +1154,11 @@ shared_ptr<data::DecodeSignal> Session::add_decode_signal()
 	try {
 		// Create the decode signal
 		signal = make_shared<data::DecodeSignal>(*this);
+
+		connect(signal.get(), SIGNAL(fell_behind()),
+			this, SLOT(on_decoder_fell_behind()), Qt::QueuedConnection);
+		connect(signal.get(), SIGNAL(new_annotations()),
+			this, SLOT(on_protocol_annotations()), Qt::QueuedConnection);
 
 		signalbases_.push_back(signal);
 
@@ -1386,28 +1430,120 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 	const bool file_device = (device_->kind() != backend::DeviceKind::Hardware);
 	const CollectMode mode = file_device ? CollectSingle : collect_mode_;
 
+	const bool software_trigger = !file_device && !ignore_trigger_ &&
+		(trigger_setup_.kind >= TriggerSetupPulse);
+	const bool continuous = (mode == CollectLoop) || software_trigger;
+
+	unsigned int logic_bits = 0, analog_channels = 0;
+	for (const shared_ptr<Channel> &channel : device_->channels()) {
+		if (!channel->enabled())
+			continue;
+		if (channel->type() == backend::ChannelType::Logic)
+			logic_bits = max(logic_bits, channel->index() + 1);
+		else if (channel->type() == backend::ChannelType::Analog)
+			analog_channels++;
+	}
+	const uint64_t bytes_per_sample = max((uint64_t)1,
+		(uint64_t)((logic_bits + 7) / 8) + (uint64_t)analog_channels * sizeof(float));
+	const uint64_t memory_samples = (memory_limit_mb_ > 0) ?
+		max((uint64_t)1, (uint64_t)memory_limit_mb_ * 1000000 / bytes_per_sample) : 0;
+
 	loop_capacity_ = 0;
-	if (mode == CollectLoop) {
+	memory_limit_samples_ = 0;
+	memory_limit_reached_ = false;
+	decoder_behind_ = false;
+	soft_trigger_kind_ = 0;
+	soft_triggered_ = false;
+	soft_stop_sent_ = false;
+	pulse_evaluator_.reset();
+	glitch_filter_.reset();
+	glitch_widths_.clear();
+
+	if (!file_device)
+		for (const shared_ptr<data::SignalBase> &base : signalbases_)
+			if ((base->type() == data::SignalBase::LogicChannel) &&
+				(base->glitch_filter_width() > 0))
+				glitch_widths_[base->logic_bit_index()] = (uint64_t)std::llround(
+					base->glitch_filter_width() * cur_samplerate_);
+
+	if (continuous) {
+		uint64_t capacity = memory_samples;
+		if (capacity == 0)
+			capacity = device_->config_can_get(ConfigId::LimitSamples) ?
+				device_->read_config(ConfigId::LimitSamples) : 0;
+		if (capacity == 0)
+			capacity = DefaultLoopCapacity;
+
+		if (software_trigger) {
+			soft_before_samples_ = (uint64_t)max(trigger_setup_.software_before_ms, 0) *
+				cur_samplerate_ / 1000;
+			soft_after_samples_ = (uint64_t)max(trigger_setup_.software_after_ms, 0) *
+				cur_samplerate_ / 1000;
+			protocol_holdoff_samples_ =
+				(uint64_t)max(trigger_setup_.protocol_holdoff_ms, 0) *
+				cur_samplerate_ / 1000;
+
+			if (soft_before_samples_ + soft_after_samples_ > capacity) {
+				error_handler(tr("The memory buffer is too small for the "
+					"trigger's before and after durations."));
+				return;
+			}
+
+			if (trigger_setup_.kind == TriggerSetupPulse) {
+				data::PulseTrigger pulse;
+				pulse.channel = max(trigger_setup_.pulse_channel, 0);
+				pulse.high = trigger_setup_.pulse_high;
+				pulse.min_samples = (uint64_t)std::ceil(
+					max(trigger_setup_.pulse_min_us, 0.0) * cur_samplerate_ / 1e6);
+				pulse.max_samples = (uint64_t)std::floor(
+					max(trigger_setup_.pulse_max_us, 0.0) * cur_samplerate_ / 1e6);
+				if ((trigger_setup_.pulse_max_us > 0) && (pulse.max_samples == 0))
+					pulse.max_samples = 1;
+
+				const string linked = trigger_conditions(
+					trigger_setup_.pulse_linked, 0);
+				for (size_t i = 0; i < linked.size(); i++)
+					if ((linked[i] == '0') || (linked[i] == '1'))
+						pulse.linked.emplace_back(i, linked[i] == '1');
+
+				pulse_evaluator_.reset(new data::PulseTriggerEvaluator(pulse));
+			} else {
+				bool decoder_found = false;
+				for (const shared_ptr<data::SignalBase> &base : signalbases_)
+					if (base->is_decode_signal() &&
+						(base->name() == trigger_setup_.protocol_signal))
+						decoder_found = true;
+
+				if (!decoder_found || trigger_setup_.protocol_text.isEmpty()) {
+					error_handler(tr("The protocol trigger needs a decoder "
+						"and a text to look for."));
+					return;
+				}
+			}
+		}
+
 		if (!device_->set_continuous(true)) {
 			error_handler(tr("The device cannot capture continuously, "
-				"which loop mode needs."));
+				"which loop mode and software triggers need."));
+			pulse_evaluator_.reset();
 			return;
 		}
 
-		loop_capacity_ = device_->config_can_get(ConfigId::LimitSamples) ?
-			device_->read_config(ConfigId::LimitSamples) : 0;
-		if (loop_capacity_ == 0)
-			loop_capacity_ = DefaultLoopCapacity;
-	}
+		loop_capacity_ = capacity;
+		if (software_trigger)
+			soft_trigger_kind_ = trigger_setup_.kind;
+	} else if (!file_device)
+		memory_limit_samples_ = memory_samples;
 
 	const backend::TriggerSpec saved_trigger = device_->trigger();
-	const bool trigger_ignored = ignore_trigger_ && !saved_trigger.empty();
+	const bool trigger_ignored = (ignore_trigger_ || software_trigger) &&
+		!saved_trigger.empty();
 
 	const auto finish = [&]() {
 		try {
 			if (trigger_ignored)
 				device_->set_trigger(saved_trigger);
-			if (mode == CollectLoop)
+			if (continuous)
 				device_->set_continuous(false);
 		} catch (Error& e) {
 			qWarning() << "Restoring the device after the capture failed:" << e.what();
@@ -1434,7 +1570,7 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 			return;
 		}
 
-		set_capture_state(device_->trigger().empty() ?
+		set_capture_state((device_->trigger().empty() && !soft_trigger_kind_) ?
 			Running : AwaitingTrigger);
 
 		try {
@@ -1451,7 +1587,8 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 			return;
 		}
 
-		if ((mode != CollectRepetitive) || stop_requested_ || out_of_memory_)
+		if ((mode != CollectRepetitive) || stop_requested_ || out_of_memory_ ||
+			software_trigger || memory_limit_reached_ || decoder_behind_)
 			break;
 
 		std::unique_lock<mutex> lock(repeat_mutex_);
@@ -1462,6 +1599,8 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 	}
 
 	finish();
+
+	finish_software_capture(file_device);
 
 	set_capture_state(Stopped);
 
@@ -1479,6 +1618,151 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 
 	if (out_of_memory_)
 		error_handler(tr("Out of memory, acquisition stopped."));
+	if (memory_limit_reached_)
+		error_handler(tr("The memory buffer limit was reached, "
+			"acquisition stopped."));
+	if (decoder_behind_)
+		error_handler(tr("A decoder could not keep up with the capture, "
+			"acquisition stopped."));
+}
+
+void Session::finish_software_capture(bool file_device)
+{
+	const int kind = soft_trigger_kind_;
+	soft_trigger_kind_ = 0;
+	pulse_evaluator_.reset();
+
+	if (file_device || (highest_segment_id_ != 0) || (cur_samplerate_ == 0))
+		return;
+
+	uint64_t sample_count = 0;
+	for (const shared_ptr<data::SignalData> &d : all_signal_data_)
+		sample_count = max(sample_count, d->max_sample_count());
+
+	if (kind && soft_triggered_) {
+		const uint64_t trigger = soft_trigger_sample_;
+		const uint64_t start = (trigger > soft_before_samples_) ?
+			(trigger - soft_before_samples_) : 0;
+		const uint64_t kept_start =
+			keep_sample_range(start, trigger + soft_after_samples_);
+
+		const util::Timestamp timestamp =
+			util::Timestamp(max(trigger, kept_start) - kept_start) / cur_samplerate_;
+		trigger_list_.emplace_back(0, timestamp);
+		trigger_event(0, timestamp);
+	} else if ((trim_after_stop_ms_ > 0) && trigger_list_.empty()) {
+		const uint64_t wanted =
+			(uint64_t)trim_after_stop_ms_ * cur_samplerate_ / 1000;
+		if (sample_count > wanted)
+			keep_sample_range(sample_count - wanted, sample_count);
+	}
+}
+
+uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample)
+{
+	static const uint64_t CopyBlock = 1 << 20;
+
+	lock_guard<recursive_mutex> lock(data_mutex_);
+
+	uint64_t kept_start = start_sample;
+	uint64_t kept_count = 0;
+
+	if (logic_data_ && (logic_data_->logic_segments().size() == 1)) {
+		const shared_ptr<data::LogicSegment> old = logic_data_->logic_segments().front();
+		const uint64_t first = max(start_sample, old->first_sample());
+		const uint64_t last = std::min(end_sample, old->get_sample_count());
+		kept_start = first;
+
+		shared_ptr<data::LogicSegment> kept = make_shared<data::LogicSegment>(
+			*logic_data_, 0, old->unit_size(), old->samplerate(), 0);
+		logic_data_->clear();
+		logic_data_->push_segment(kept);
+
+		vector<uint8_t> block(CopyBlock * old->unit_size());
+		for (uint64_t i = first; i < last; i += CopyBlock) {
+			const uint64_t count = std::min(CopyBlock, last - i);
+			old->get_samples(i, i + count, block.data());
+			kept->append_payload(block.data(), count * old->unit_size());
+		}
+		kept->set_complete();
+		kept_count = max(kept_count, kept->get_sample_count());
+	}
+
+	for (const shared_ptr<data::SignalBase> &base : signalbases_) {
+		if ((base->type() != data::SignalBase::AnalogChannel) || !base->analog_data())
+			continue;
+
+		const shared_ptr<data::Analog> analog = base->analog_data();
+		if (analog->analog_segments().size() != 1)
+			continue;
+
+		const shared_ptr<data::AnalogSegment> old = analog->analog_segments().front();
+		const uint64_t first = max(start_sample, old->first_sample());
+		const uint64_t last = std::min(end_sample, old->get_sample_count());
+		if (!logic_data_ || logic_data_->logic_segments().empty())
+			kept_start = first;
+
+		shared_ptr<data::AnalogSegment> kept = make_shared<data::AnalogSegment>(
+			*analog, 0, old->samplerate(), 0);
+		analog->clear();
+		analog->push_segment(kept);
+
+		vector<float> block(CopyBlock);
+		for (uint64_t i = first; i < last; i += CopyBlock) {
+			const uint64_t count = std::min(CopyBlock, last - i);
+			old->get_samples(i, i + count, block.data());
+			kept->append_interleaved_samples(block.data(), count, 1);
+		}
+		kept->set_complete();
+		kept_count = max(kept_count, kept->get_sample_count());
+	}
+
+	segment_sample_count_[0] = kept_count;
+	data_received();
+
+	return kept_start;
+}
+
+void Session::on_decoder_fell_behind()
+{
+	if (get_capture_state() == Stopped)
+		return;
+
+	decoder_behind_ = true;
+	device_->stop();
+}
+
+void Session::on_protocol_annotations()
+{
+#ifdef ENABLE_DECODE
+	if ((soft_trigger_kind_ != TriggerSetupProtocol) || soft_triggered_)
+		return;
+
+	const data::DecodeSignal *const signal =
+		qobject_cast<data::DecodeSignal*>(sender());
+	if (!signal || (signal->name() != trigger_setup_.protocol_signal))
+		return;
+
+	deque<const data::decode::Annotation*> annotations;
+	signal->get_annotation_subset(annotations, 0, 0,
+		std::numeric_limits<int64_t>::max());
+
+	vector<data::AnnotationEvent> events;
+	events.reserve(annotations.size());
+	for (const data::decode::Annotation *annotation : annotations)
+		events.push_back({annotation->start_sample(),
+			annotation->longest_annotation().toStdString()});
+
+	uint64_t trigger_sample = 0;
+	if (!data::find_protocol_trigger(events,
+		trigger_setup_.protocol_text.toStdString(), protocol_holdoff_samples_,
+		trigger_sample))
+		return;
+
+	soft_trigger_sample_ = trigger_sample;
+	soft_triggered_ = true;
+	set_capture_state(Running);
+#endif
 }
 
 void Session::free_unused_memory()
@@ -1669,7 +1953,18 @@ void Session::feed_logic(const uint8_t *data, size_t data_size,
 	unsigned int unit_size)
 {
 	try {
-		append_logic(data, data_size, unit_size);
+		if (glitch_widths_.empty()) {
+			append_logic(data, data_size, unit_size);
+			return;
+		}
+
+		if (!glitch_filter_)
+			glitch_filter_.reset(new data::GlitchFilter(unit_size, glitch_widths_));
+
+		vector<uint8_t> filtered;
+		glitch_filter_->process(data, data_size / unit_size, filtered);
+		if (!filtered.empty())
+			append_logic(filtered.data(), filtered.size(), unit_size);
 	} catch (bad_alloc&) {
 		out_of_memory_ = true;
 		device_->stop();
@@ -1716,7 +2011,8 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 
 	if (!cur_logic_segment_) {
 		// This could be the first packet after a trigger
-		set_capture_state(Running);
+		if (!soft_trigger_kind_)
+			set_capture_state(Running);
 
 		// Create a new data segment
 		cur_logic_segment_ = make_shared<data::LogicSegment>(
@@ -1727,7 +2023,40 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 		signal_new_segment();
 	}
 
-	cur_logic_segment_->append_payload((void*)data, data_size);
+	const uint64_t first_sample = cur_logic_segment_->get_sample_count();
+	uint64_t sample_count = data_size / unit_size;
+
+	if (memory_limit_samples_ &&
+		(first_sample + sample_count >= memory_limit_samples_)) {
+		sample_count = (memory_limit_samples_ > first_sample) ?
+			(memory_limit_samples_ - first_sample) : 0;
+		if (!memory_limit_reached_) {
+			memory_limit_reached_ = true;
+			device_->stop();
+		}
+		if (sample_count == 0)
+			return;
+	}
+
+	cur_logic_segment_->append_payload((void*)data, sample_count * unit_size);
+
+	if (soft_trigger_kind_) {
+		uint64_t trigger_sample = 0;
+		if (pulse_evaluator_ && !soft_triggered_ &&
+			pulse_evaluator_->feed(data, sample_count, unit_size, first_sample,
+				trigger_sample)) {
+			soft_trigger_sample_ = trigger_sample;
+			soft_triggered_ = true;
+			set_capture_state(Running);
+		}
+
+		if (soft_triggered_ && !soft_stop_sent_ &&
+			(first_sample + sample_count >=
+				soft_trigger_sample_ + soft_after_samples_)) {
+			soft_stop_sent_ = true;
+			device_->stop();
+		}
+	}
 
 	segment_sample_count_[highest_segment_id_] =
 		max(segment_sample_count_[highest_segment_id_], cur_logic_segment_->get_sample_count());
@@ -1796,6 +2125,12 @@ void Session::append_analog(const vector< shared_ptr<Channel> > &channels,
 		segment->append_interleaved_samples(channel_data++, num_samples,
 			channels.size());
 
+		if (memory_limit_samples_ && !memory_limit_reached_ &&
+			(segment->get_sample_count() >= memory_limit_samples_)) {
+			memory_limit_reached_ = true;
+			device_->stop();
+		}
+
 		segment_sample_count_[highest_segment_id_] =
 			max(segment_sample_count_[highest_segment_id_], segment->get_sample_count());
 	}
@@ -1813,6 +2148,18 @@ void Session::feed_end()
 	// Strictly speaking, this is performed when a frame end marker was
 	// received, so there's no point doing this again. However, not all
 	// devices use frames, and for those devices, we need to do it here.
+	if (glitch_filter_ && !logic_data_->logic_segments().empty()) {
+		vector<uint8_t> remaining;
+		glitch_filter_->flush(remaining);
+		if (!remaining.empty())
+			try {
+				append_logic(remaining.data(), remaining.size(),
+					logic_data_->logic_segments().back()->unit_size());
+			} catch (bad_alloc&) {
+				out_of_memory_ = true;
+			}
+	}
+
 	lock_guard<recursive_mutex> lock(data_mutex_);
 
 	if (cur_logic_segment_)

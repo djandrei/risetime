@@ -70,6 +70,14 @@ struct TriggerStageSetup
 	bool contiguous;
 };
 
+enum TriggerSetupKind {
+	TriggerSetupSimple = 0,
+	TriggerSetupStaged = 1,
+	TriggerSetupSerial = 2,
+	TriggerSetupPulse = 3,
+	TriggerSetupProtocol = 4
+};
+
 struct TriggerSetup
 {
 	int kind = 0;
@@ -80,6 +88,17 @@ struct TriggerSetup
 	int serial_data_channel = 0;
 	int serial_data_bits = 8;
 	QString serial_data_value;
+
+	int pulse_channel = 0;
+	bool pulse_high = true;
+	double pulse_min_us = 0;
+	double pulse_max_us = 0;
+	QString pulse_linked;
+	QString protocol_signal;
+	QString protocol_text;
+	int protocol_holdoff_ms = 0;
+	int software_before_ms = 100;
+	int software_after_ms = 100;
 
 	void save(QSettings &settings) const;
 	void restore(QSettings &settings);

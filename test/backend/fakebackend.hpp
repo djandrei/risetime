@@ -18,6 +18,7 @@
 #ifndef RISETIME_TEST_BACKEND_FAKEBACKEND_HPP
 #define RISETIME_TEST_BACKEND_FAKEBACKEND_HPP
 
+#include <atomic>
 #include <functional>
 #include <list>
 #include <map>
@@ -131,6 +132,7 @@ public:
 	int run_count;
 	std::vector<bool> triggered_runs;
 	int start_count;
+	std::atomic<int> stop_count;
 	std::function<void (backend::DataSink&)> script;
 
 private:

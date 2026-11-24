@@ -41,6 +41,8 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/segment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signalbase.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signaldata.cpp
+	${PROJECT_SOURCE_DIR}/pv/data/glitchfilter.cpp
+	${PROJECT_SOURCE_DIR}/pv/data/softtrigger.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/spectrum.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/config.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/device.cpp
@@ -118,6 +120,7 @@ set(pulseview_TEST_SOURCES
 	data/boundedsegment.cpp
 	data/logicanalysis.cpp
 	data/segment.cpp
+	data/softcapture.cpp
 	data/spectrum.cpp
 	view/ruler.cpp
 	test.cpp

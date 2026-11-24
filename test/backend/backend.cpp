@@ -502,6 +502,54 @@ BOOST_AUTO_TEST_CASE(SessionLoadsAndSavesSessionFile)
 	QDir(dir).removeRecursively();
 }
 
+BOOST_AUTO_TEST_CASE(SigrokDemoContinuousCapture)
+{
+	const shared_ptr<Backend> backend = sigrok::create_backend();
+	pv::DeviceManager manager({backend}, "", false);
+
+	const auto found = manager.driver_scan(backend.get(), "demo", {});
+	BOOST_REQUIRE(!found.empty());
+	const shared_ptr<Device> device = found.front();
+
+	pv::Session session(manager, "Demo");
+	session.set_device(device);
+
+	BOOST_CHECK(device->capabilities().count(Capability::ContinuousCapture) > 0);
+
+	device->config_set(ConfigId::Samplerate, Glib::Variant<guint64>::create(1000000));
+	device->config_set(ConfigId::LimitSamples, Glib::Variant<guint64>::create(5000));
+
+	BOOST_CHECK_THROW(device->config_set(ConfigId::LimitSamples,
+		Glib::Variant<guint64>::create(0)), Error);
+
+	BOOST_REQUIRE(device->set_continuous(true));
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 1000000000000000u);
+	BOOST_REQUIRE(device->set_continuous(false));
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 5000u);
+
+	session.set_collect_mode(pv::Session::CollectLoop);
+	session.set_memory_limit(1);
+
+	QString error;
+	session.start_capture([&](QString message) { error = message; });
+	std::this_thread::sleep_for(std::chrono::milliseconds(700));
+	const bool running = (session.get_capture_state() != pv::Session::Stopped);
+	session.stop_capture();
+
+	BOOST_CHECK(error.isEmpty());
+	BOOST_CHECK(running);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 5000u);
+
+	shared_ptr<pv::data::Logic> logic;
+	for (const auto &base : session.signalbases())
+		if (base->logic_data())
+			logic = base->logic_data();
+	BOOST_REQUIRE(logic);
+	BOOST_REQUIRE_EQUAL(logic->logic_segments().size(), 1u);
+	BOOST_CHECK_GT(logic->logic_segments().front()->get_sample_count(), 100000u);
+	BOOST_CHECK_GT(logic->logic_segments().front()->capacity(), 0u);
+}
+
 BOOST_AUTO_TEST_CASE(SigrokMissingFile)
 {
 	const shared_ptr<Backend> backend = sigrok::create_backend();

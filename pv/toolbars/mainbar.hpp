@@ -28,6 +28,7 @@
 
 #include <QComboBox>
 #include <QDoubleSpinBox>
+#include <QSpinBox>
 #include <QMenu>
 #include <QToolBar>
 #include <QComboBox>
@@ -148,6 +149,8 @@ private Q_SLOTS:
 	void on_collect_mode_changed(int index);
 	void on_device_mode_changed(int index);
 	void on_repeat_interval_changed(double seconds);
+	void on_memory_limit_changed(int megabytes);
+	void on_trim_after_stop_changed(double seconds);
 	void on_instant_clicked();
 	void on_duration_clicked();
 	void on_trigger_clicked();
@@ -204,6 +207,9 @@ private:
 	QComboBox *device_mode_;
 	QAction *device_mode_action_;
 	QDoubleSpinBox *repeat_interval_;
+	QSpinBox *memory_limit_;
+	QDoubleSpinBox *trim_after_stop_;
+	QAction *memory_limit_action_, *trim_after_stop_action_;
 	QAction *collect_mode_action_, *repeat_interval_action_;
 	QAction *instant_action_, *duration_action_, *trigger_action_;
 	QToolButton *search_button_;

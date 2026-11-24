@@ -122,6 +122,8 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	collect_mode_(new QComboBox()),
 	device_mode_(new QComboBox()),
 	repeat_interval_(new QDoubleSpinBox()),
+	memory_limit_(new QSpinBox()),
+	trim_after_stop_(new QDoubleSpinBox()),
 	search_button_(new QToolButton())
 {
 	setObjectName(QString::fromUtf8("MainBar"));
@@ -305,6 +307,24 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	repeat_interval_->setSuffix(tr(" s"));
 	connect(repeat_interval_, SIGNAL(valueChanged(double)),
 		this, SLOT(on_repeat_interval_changed(double)));
+
+	memory_limit_->setToolTip(tr("Memory buffer size for a capture"));
+	memory_limit_->setRange(0, 65536);
+	memory_limit_->setSingleStep(16);
+	memory_limit_->setPrefix(tr("Buffer "));
+	memory_limit_->setSuffix(tr(" MB"));
+	memory_limit_->setSpecialValueText(tr("Buffer: no limit"));
+	connect(memory_limit_, SIGNAL(valueChanged(int)),
+		this, SLOT(on_memory_limit_changed(int)));
+
+	trim_after_stop_->setToolTip(tr("Duration kept when a capture ends"));
+	trim_after_stop_->setRange(0, 86400);
+	trim_after_stop_->setDecimals(3);
+	trim_after_stop_->setPrefix(tr("Keep last "));
+	trim_after_stop_->setSuffix(tr(" s"));
+	trim_after_stop_->setSpecialValueText(tr("Keep all"));
+	connect(trim_after_stop_, SIGNAL(valueChanged(double)),
+		this, SLOT(on_trim_after_stop_changed(double)));
 
 	search_button_->setIcon(QIcon(":/icons/search.svg"));
 	search_button_->setToolTip(tr("Search panel"));
@@ -998,6 +1018,8 @@ void MainBar::add_toolbar_widgets()
 	addWidget(&sample_rate_);
 	collect_mode_action_ = addWidget(collect_mode_);
 	repeat_interval_action_ = addWidget(repeat_interval_);
+	memory_limit_action_ = addWidget(memory_limit_);
+	trim_after_stop_action_ = addWidget(trim_after_stop_);
 	instant_action_ = addWidget(instant_button_);
 	trigger_action_ = addWidget(trigger_button_);
 #ifdef ENABLE_DECODE
@@ -1033,7 +1055,7 @@ void MainBar::update_capture_mode_widgets()
 	if (hardware && device->is_valid()) {
 		try {
 			const auto capabilities = device->capabilities();
-			can_loop = capabilities.count(backend::Capability::LoopCapture) > 0;
+			can_loop = capabilities.count(backend::Capability::ContinuousCapture) > 0;
 			advanced_trigger =
 				(capabilities.count(backend::Capability::StageTrigger) > 0) ||
 				(capabilities.count(backend::Capability::SerialTrigger) > 0);
@@ -1057,8 +1079,13 @@ void MainBar::update_capture_mode_widgets()
 	repeat_interval_action_->setVisible(hardware &&
 		(session_.collect_mode() == Session::CollectRepetitive));
 
+	memory_limit_->setValue(session_.memory_limit());
+	memory_limit_action_->setVisible(hardware);
+	trim_after_stop_->setValue(session_.trim_after_stop() / 1000.0);
+	trim_after_stop_action_->setVisible(hardware && can_loop);
+
 	instant_action_->setVisible(hardware && has_trigger);
-	trigger_action_->setVisible(hardware && advanced_trigger);
+	trigger_action_->setVisible(hardware && (advanced_trigger || can_loop));
 
 	update_duration_button();
 }
@@ -1090,6 +1117,16 @@ void MainBar::on_collect_mode_changed(int index)
 void MainBar::on_repeat_interval_changed(double seconds)
 {
 	session_.set_repeat_interval((int)(seconds * 1000 + 0.5));
+}
+
+void MainBar::on_memory_limit_changed(int megabytes)
+{
+	session_.set_memory_limit(megabytes);
+}
+
+void MainBar::on_trim_after_stop_changed(double seconds)
+{
+	session_.set_trim_after_stop((int)(seconds * 1000 + 0.5));
 }
 
 void MainBar::on_instant_clicked()

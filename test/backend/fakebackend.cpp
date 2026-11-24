@@ -136,6 +136,7 @@ FakeDevice::FakeDevice(FakeBackend *backend, const string &model,
 	is_open(false),
 	continuous(false),
 	supports_continuous(true),
+	stop_count(0),
 	run_count(0),
 	start_count(0),
 	backend_(backend),
@@ -237,6 +238,7 @@ bool FakeDevice::set_continuous(bool enable)
 void FakeDevice::run()
 {
 	run_count++;
+	stop_count = 0;
 	triggered_runs.push_back(!trigger_.empty());
 
 	if (sink_ && script)
@@ -245,6 +247,7 @@ void FakeDevice::run()
 
 void FakeDevice::stop()
 {
+	stop_count++;
 }
 
 bool FakeDevice::is_valid() const
@@ -269,7 +272,10 @@ vector<shared_ptr<ConfigItem>> FakeDevice::config_items() const
 
 set<Capability> FakeDevice::capabilities() const
 {
-	return set<Capability>();
+	set<Capability> result;
+	if (supports_continuous)
+		result.insert(Capability::ContinuousCapture);
+	return result;
 }
 
 vector<TriggerMatch> FakeDevice::trigger_matches() const

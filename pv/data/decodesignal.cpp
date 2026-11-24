@@ -1229,6 +1229,7 @@ void DecodeSignal::mux_logic_samples(uint32_t segment_id, const int64_t start, c
 					delete[] buffer;
 				set_error_message(tr("The decoder fell behind the rolling "
 					"capture buffer"));
+				fell_behind();
 				logic_mux_interrupt_ = true;
 				return;
 			}
@@ -1406,6 +1407,7 @@ void DecodeSignal::decode_data(
 			delete[] chunk;
 			set_error_message(tr("The decoder fell behind the rolling "
 				"capture buffer"));
+			fell_behind();
 			decode_interrupt_ = true;
 			break;
 		}

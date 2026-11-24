@@ -111,7 +111,9 @@ vector<shared_ptr<ConfigItem>> SigrokChannelGroup::config_items() const
 
 SigrokDevice::SigrokDevice(SigrokBackend *backend) :
 	backend_(backend),
-	sink_(nullptr)
+	sink_(nullptr),
+	continuous_(false),
+	saved_sample_limit_(0)
 {
 }
 
@@ -245,7 +247,12 @@ vector<shared_ptr<ConfigItem>> SigrokDevice::config_items() const
 
 set<Capability> SigrokDevice::capabilities() const
 {
-	return set<Capability>();
+	set<Capability> result;
+
+	if ((kind() == DeviceKind::Hardware) && config_can_set(ConfigId::LimitSamples))
+		result.insert(Capability::ContinuousCapture);
+
+	return result;
 }
 
 vector<TriggerMatch> SigrokDevice::trigger_matches() const
@@ -331,9 +338,31 @@ void SigrokDevice::set_data_sink(DataSink *sink)
 	sink_ = sink;
 }
 
+static const uint64_t ContinuousSampleLimit = 1000000000000000ULL;
+
 bool SigrokDevice::set_continuous(bool enable)
 {
-	return !enable;
+	if (enable == continuous_)
+		return true;
+
+	if (!config_can_set(ConfigId::LimitSamples))
+		return !enable;
+
+	try {
+		if (enable) {
+			saved_sample_limit_ = read_config(ConfigId::LimitSamples);
+			config_set(ConfigId::LimitSamples,
+				Glib::Variant<guint64>::create(ContinuousSampleLimit));
+		} else {
+			config_set(ConfigId::LimitSamples,
+				Glib::Variant<guint64>::create(saved_sample_limit_));
+		}
+	} catch (Error&) {
+		return false;
+	}
+
+	continuous_ = enable;
+	return true;
 }
 
 vector<DeviceMode> SigrokDevice::modes() const

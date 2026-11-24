@@ -131,6 +131,8 @@ protected Q_SLOTS:
 
 	void on_signal_height_changed(int height);
 
+	void on_glitch_width_changed(double microseconds);
+
 protected:
 	QColor high_fill_color_;
 	bool show_sampling_points_, fill_high_areas_;

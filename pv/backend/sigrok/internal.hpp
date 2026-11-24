@@ -158,6 +158,8 @@ protected:
 
 private:
 	DataSink *sink_;
+	bool continuous_;
+	uint64_t saved_sample_limit_;
 	mutable std::map<::sigrok::Channel*, std::shared_ptr<Channel>> channel_map_;
 	mutable std::map<::sigrok::ChannelGroup*, std::shared_ptr<ChannelGroup>> group_map_;
 	std::vector<float> analog_buffer_;

@@ -25,6 +25,7 @@
 
 #include <pv/session.hpp>
 #include <pv/backend/error.hpp>
+#include <pv/data/signalbase.hpp>
 
 namespace pv {
 namespace subwindows {
@@ -60,6 +61,8 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	kind_->addItem(tr("Simple trigger (set on each channel)"));
 	kind_->addItem(tr("Stage trigger"));
 	kind_->addItem(tr("Serial trigger"));
+	kind_->addItem(tr("Pulse trigger (software)"));
+	kind_->addItem(tr("Protocol trigger (software)"));
 	layout->addWidget(kind_);
 
 	QLabel *const hint = new QLabel(tr("Conditions give one character per "
@@ -104,7 +107,55 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	serial_form->addRow(tr("Data value (X, 0, 1)"), serial_value_);
 	pages_->addWidget(serial_page);
 
+	QWidget *const pulse_page = new QWidget(pages_);
+	QFormLayout *const pulse_form = new QFormLayout(pulse_page);
+	pulse_channel_ = new QSpinBox(pulse_page);
+	pulse_channel_->setRange(0, 63);
+	pulse_polarity_ = new QComboBox(pulse_page);
+	pulse_polarity_->addItem(tr("High pulse"));
+	pulse_polarity_->addItem(tr("Low pulse"));
+	pulse_min_ = new QDoubleSpinBox(pulse_page);
+	pulse_max_ = new QDoubleSpinBox(pulse_page);
+	for (QDoubleSpinBox *box : {pulse_min_, pulse_max_}) {
+		box->setRange(0, 1e9);
+		box->setDecimals(3);
+		box->setSuffix(tr(" \u00b5s"));
+		box->setSpecialValueText(tr("No limit"));
+	}
+	pulse_linked_ = new QLineEdit(pulse_page);
+	pulse_form->addRow(tr("Channel"), pulse_channel_);
+	pulse_form->addRow(tr("Pulse"), pulse_polarity_);
+	pulse_form->addRow(tr("Minimum width"), pulse_min_);
+	pulse_form->addRow(tr("Maximum width"), pulse_max_);
+	pulse_form->addRow(tr("Other channels (X, 0, 1)"), pulse_linked_);
+	pages_->addWidget(pulse_page);
+
+	QWidget *const protocol_page = new QWidget(pages_);
+	QFormLayout *const protocol_form = new QFormLayout(protocol_page);
+	protocol_signal_ = new QComboBox(protocol_page);
+	protocol_signal_->setEditable(true);
+	protocol_text_ = new QLineEdit(protocol_page);
+	protocol_holdoff_ = new QSpinBox(protocol_page);
+	protocol_holdoff_->setRange(0, 3600000);
+	protocol_holdoff_->setSuffix(tr(" ms"));
+	protocol_form->addRow(tr("Decoder"), protocol_signal_);
+	protocol_form->addRow(tr("Annotation contains"), protocol_text_);
+	protocol_form->addRow(tr("Ignore matches in the first"), protocol_holdoff_);
+	pages_->addWidget(protocol_page);
+
 	layout->addWidget(pages_, 1);
+
+	software_box_ = new QWidget(this);
+	QFormLayout *const software_form = new QFormLayout(software_box_);
+	software_before_ = new QSpinBox(software_box_);
+	software_after_ = new QSpinBox(software_box_);
+	for (QSpinBox *box : {software_before_, software_after_}) {
+		box->setRange(0, 3600000);
+		box->setSuffix(tr(" ms"));
+	}
+	software_form->addRow(tr("Keep before the trigger"), software_before_);
+	software_form->addRow(tr("Record after the trigger"), software_after_);
+	layout->addWidget(software_box_);
 
 	QPushButton *const apply = new QPushButton(tr("Apply"), this);
 	layout->addWidget(apply);
@@ -195,8 +246,26 @@ void SubWindow::load_setup()
 	serial_bits_->setValue(setup.serial_data_bits);
 	serial_value_->setText(setup.serial_data_value);
 
+	pulse_channel_->setValue(setup.pulse_channel);
+	pulse_polarity_->setCurrentIndex(setup.pulse_high ? 0 : 1);
+	pulse_min_->setValue(setup.pulse_min_us);
+	pulse_max_->setValue(setup.pulse_max_us);
+	pulse_linked_->setText(setup.pulse_linked);
+
+	protocol_signal_->clear();
+	for (const std::shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if (base->is_decode_signal())
+			protocol_signal_->addItem(base->name());
+	protocol_signal_->setEditText(setup.protocol_signal);
+	protocol_text_->setText(setup.protocol_text);
+	protocol_holdoff_->setValue(setup.protocol_holdoff_ms);
+
+	software_before_->setValue(setup.software_before_ms);
+	software_after_->setValue(setup.software_after_ms);
+
 	kind_->setCurrentIndex(setup.kind);
 	pages_->setCurrentIndex(setup.kind);
+	software_box_->setVisible(setup.kind >= TriggerSetupPulse);
 }
 
 void SubWindow::store_setup()
@@ -215,11 +284,23 @@ void SubWindow::store_setup()
 	setup.serial_data_channel = serial_channel_->value();
 	setup.serial_data_bits = serial_bits_->value();
 	setup.serial_data_value = serial_value_->text();
+
+	setup.pulse_channel = pulse_channel_->value();
+	setup.pulse_high = (pulse_polarity_->currentIndex() == 0);
+	setup.pulse_min_us = pulse_min_->value();
+	setup.pulse_max_us = pulse_max_->value();
+	setup.pulse_linked = pulse_linked_->text();
+	setup.protocol_signal = protocol_signal_->currentText();
+	setup.protocol_text = protocol_text_->text();
+	setup.protocol_holdoff_ms = protocol_holdoff_->value();
+	setup.software_before_ms = software_before_->value();
+	setup.software_after_ms = software_after_->value();
 }
 
 void SubWindow::on_kind_changed(int index)
 {
 	pages_->setCurrentIndex(index);
+	software_box_->setVisible(index >= TriggerSetupPulse);
 }
 
 void SubWindow::on_stage_count_changed(int count)

@@ -37,6 +37,8 @@
 #include <pv/data/decode/annotation.hpp>
 #include <pv/data/decode/decoder.hpp>
 #include <pv/data/decode/row.hpp>
+#include <pv/data/logic.hpp>
+#include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/views/tabular_decoder/view.hpp>
 
@@ -334,6 +336,132 @@ BOOST_AUTO_TEST_CASE(AnnotationSearch)
 
 	BOOST_CHECK_EQUAL(find_annotation_rows(text, count, {}, 0, true), -1);
 	BOOST_CHECK_EQUAL(find_annotation_rows(text, 1, {"a", "b"}, 0, true), -1);
+}
+
+BOOST_AUTO_TEST_CASE(ProtocolTriggerAndDecoderBehind)
+{
+	const shared_ptr<FakeBackend> backend = make_shared<FakeBackend>();
+	pv::DeviceManager manager({backend}, "", true);
+
+	shared_ptr<FakeDevice> device;
+	for (const shared_ptr<Device> &d : manager.devices())
+		if (d->full_name() == "Fake LA8")
+			device = dynamic_pointer_cast<FakeDevice>(d);
+	BOOST_REQUIRE(device);
+
+	const uint64_t total = 400000;
+	vector<uint8_t> data(total, 1);
+	for (int k = 0; k < 190; k++)
+		append_uart_byte(data, 10000 + k * 2000, 'A' + (k % 26), 10);
+
+	uint64_t fed = 0;
+	bool paced = true;
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		fed = 0;
+		const auto begin = std::chrono::steady_clock::now();
+		while ((device->stop_count == 0) &&
+			(std::chrono::steady_clock::now() - begin < std::chrono::seconds(10))) {
+			if (paced && (fed >= total))
+				break;
+			sink.feed_logic(data.data() + (fed % total), 1000, 1);
+			fed += 1000;
+			if (paced)
+				std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		sink.feed_end();
+	};
+
+	pv::Session session(manager, "Test");
+	session.set_device(device);
+
+	const struct srd_decoder *const uart = srd_decoder_get_by_id("uart");
+	BOOST_REQUIRE(uart);
+
+	const shared_ptr<DecodeSignal> signal = session.add_decode_signal();
+	BOOST_REQUIRE(signal);
+	signal->stack_decoder(uart, false);
+	signal->set_name("Serial");
+	signal->decoder_stack().front()->set_option("baudrate",
+		g_variant_new_int64(100000));
+	for (const auto &channel : signal->get_channels())
+		if (channel.name.startsWith("RX"))
+			signal->assign_signal(channel.id, session.signalbases().front());
+
+	const auto run_capture = [&](QString &error) {
+		error.clear();
+		device->stop_count = 0;
+		fed = 0;
+		session.start_capture([&](QString message) { error = message; });
+		for (int i = 0; i < 3000; i++) {
+			QApplication::processEvents();
+			if ((device->stop_count > 0) || (paced && (fed >= total)))
+				break;
+			std::this_thread::sleep_for(std::chrono::milliseconds(5));
+		}
+		session.stop_capture();
+		QApplication::processEvents();
+	};
+
+	const auto logic_segment = [&]() {
+		return session.signalbases().front()->logic_data()->logic_segments().front();
+	};
+
+	pv::TriggerSetup &setup = session.trigger_setup();
+	setup.kind = pv::TriggerSetupProtocol;
+	setup.protocol_signal = "Serial";
+	setup.protocol_text = "4b";
+	setup.software_before_ms = 5;
+	setup.software_after_ms = 8;
+	session.set_memory_limit(1);
+
+	QString error;
+	run_capture(error);
+
+	BOOST_REQUIRE_MESSAGE(error.isEmpty(), error.toStdString() + " / " +
+		signal->name().toStdString());
+	BOOST_CHECK_LT(fed, total);
+	BOOST_REQUIRE_EQUAL(logic_segment()->get_sample_count(), 13000u);
+	vector<uint8_t> kept(13000);
+	logic_segment()->get_samples(0, 13000, kept.data());
+	const uint64_t first_match = 10000 + 10 * 2000 + 10;
+	for (uint64_t i = 0; i < 13000; i++)
+		BOOST_REQUIRE_EQUAL(kept[i], data[first_match - 5000 + i]);
+	auto triggers = session.get_triggers(0);
+	BOOST_REQUIRE_EQUAL(triggers.size(), 1u);
+	BOOST_CHECK_CLOSE(triggers.front().convert_to<double>(), 0.005, 1e-6);
+
+	setup.protocol_holdoff_ms = 40;
+	run_capture(error);
+
+	BOOST_CHECK(error.isEmpty());
+	BOOST_REQUIRE_EQUAL(logic_segment()->get_sample_count(), 13000u);
+	logic_segment()->get_samples(0, 13000, kept.data());
+	const uint64_t second_match = 10000 + 36 * 2000 + 10;
+	for (uint64_t i = 0; i < 13000; i++)
+		BOOST_REQUIRE_EQUAL(kept[i], data[second_match - 5000 + i]);
+
+	setup.protocol_holdoff_ms = 0;
+	setup.protocol_text = "no such text";
+	run_capture(error);
+
+	BOOST_CHECK(error.isEmpty());
+	BOOST_CHECK_EQUAL(fed, total);
+	BOOST_CHECK(session.get_triggers(0).empty());
+	BOOST_CHECK_EQUAL(logic_segment()->get_sample_count(), total);
+
+	setup.protocol_signal = "Missing";
+	run_capture(error);
+	BOOST_CHECK(error.contains("protocol trigger"));
+
+	setup.kind = pv::TriggerSetupSimple;
+	session.set_memory_limit(0);
+	session.set_collect_mode(pv::Session::CollectLoop);
+	paced = false;
+	run_capture(error);
+
+	BOOST_CHECK(error.contains("could not keep up"));
+	BOOST_CHECK_GT(device->stop_count, 0);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

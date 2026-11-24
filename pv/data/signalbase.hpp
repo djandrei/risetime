@@ -144,6 +144,9 @@ public:
 	const analogmeasure::UnitMapping& unit_mapping() const;
 	void set_unit_mapping(const analogmeasure::UnitMapping &mapping);
 
+	double glitch_filter_width() const;
+	void set_glitch_filter_width(double seconds);
+
 	/**
 	 * Sets the enabled status of this channel.
 	 * @param value Boolean value to set.
@@ -427,6 +430,7 @@ protected:
 
 	QString error_message_;
 	analogmeasure::UnitMapping unit_mapping_;
+	double glitch_filter_width_ = 0;
 };
 
 } // namespace data

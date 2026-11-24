@@ -573,8 +573,19 @@ void SignalBase::set_unit_mapping(const analogmeasure::UnitMapping &mapping)
 	unit_mapping_ = mapping;
 }
 
+double SignalBase::glitch_filter_width() const
+{
+	return glitch_filter_width_;
+}
+
+void SignalBase::set_glitch_filter_width(double seconds)
+{
+	glitch_filter_width_ = (seconds > 0) ? seconds : 0;
+}
+
 void SignalBase::save_settings(QSettings &settings) const
 {
+	settings.setValue("glitch_filter_width", glitch_filter_width_);
 	settings.setValue("unit_map_enabled", unit_mapping_.enabled);
 	settings.setValue("unit_map_input_min", unit_mapping_.input_min);
 	settings.setValue("unit_map_input_max", unit_mapping_.input_max);
@@ -598,6 +609,7 @@ void SignalBase::save_settings(QSettings &settings) const
 
 void SignalBase::restore_settings(QSettings &settings)
 {
+	set_glitch_filter_width(settings.value("glitch_filter_width", 0.0).toDouble());
 	unit_mapping_.enabled = settings.value("unit_map_enabled", false).toBool();
 	unit_mapping_.input_min = settings.value("unit_map_input_min", 0.0).toDouble();
 	unit_mapping_.input_max = settings.value("unit_map_input_max", 1.0).toDouble();

@@ -112,6 +112,16 @@ void TriggerSetup::save(QSettings &settings) const
 	settings.setValue("serial_data_channel", serial_data_channel);
 	settings.setValue("serial_data_bits", serial_data_bits);
 	settings.setValue("serial_data_value", serial_data_value);
+	settings.setValue("pulse_channel", pulse_channel);
+	settings.setValue("pulse_high", pulse_high);
+	settings.setValue("pulse_min_us", pulse_min_us);
+	settings.setValue("pulse_max_us", pulse_max_us);
+	settings.setValue("pulse_linked", pulse_linked);
+	settings.setValue("protocol_signal", protocol_signal);
+	settings.setValue("protocol_text", protocol_text);
+	settings.setValue("protocol_holdoff_ms", protocol_holdoff_ms);
+	settings.setValue("software_before_ms", software_before_ms);
+	settings.setValue("software_after_ms", software_after_ms);
 
 	settings.beginWriteArray("stages");
 	for (size_t i = 0; i < stages.size(); i++) {
@@ -138,6 +148,16 @@ void TriggerSetup::restore(QSettings &settings)
 	serial_data_channel = settings.value("serial_data_channel", 0).toInt();
 	serial_data_bits = settings.value("serial_data_bits", 8).toInt();
 	serial_data_value = settings.value("serial_data_value").toString();
+	pulse_channel = settings.value("pulse_channel", 0).toInt();
+	pulse_high = settings.value("pulse_high", true).toBool();
+	pulse_min_us = settings.value("pulse_min_us", 0.0).toDouble();
+	pulse_max_us = settings.value("pulse_max_us", 0.0).toDouble();
+	pulse_linked = settings.value("pulse_linked").toString();
+	protocol_signal = settings.value("protocol_signal").toString();
+	protocol_text = settings.value("protocol_text").toString();
+	protocol_holdoff_ms = settings.value("protocol_holdoff_ms", 0).toInt();
+	software_before_ms = settings.value("software_before_ms", 100).toInt();
+	software_after_ms = settings.value("software_after_ms", 100).toInt();
 
 	const int count = settings.beginReadArray("stages");
 	for (int i = 0; i < count; i++) {

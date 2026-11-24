@@ -53,6 +53,8 @@
 #include "analysissetup.hpp"
 #include "metadata_obj.hpp"
 #include "backend/datasink.hpp"
+#include "data/glitchfilter.hpp"
+#include "data/softtrigger.hpp"
 #include "util.hpp"
 #include "views/viewbase.hpp"
 
@@ -194,6 +196,12 @@ public:
 
 	int repeat_interval() const;
 	void set_repeat_interval(int milliseconds);
+
+	int memory_limit() const;
+	void set_memory_limit(int megabytes);
+
+	int trim_after_stop() const;
+	void set_trim_after_stop(int milliseconds);
 	void stop_capture();
 
 	double get_samplerate() const;
@@ -236,6 +244,9 @@ private:
 	void sample_thread_proc(function<void (const QString)> error_handler);
 
 	void free_unused_memory();
+
+	uint64_t keep_sample_range(uint64_t start_sample, uint64_t end_sample);
+	void finish_software_capture(bool file_device);
 
 	void signal_new_segment();
 	void signal_segment_completed();
@@ -285,6 +296,8 @@ Q_SIGNALS:
 
 public Q_SLOTS:
 	void on_data_saved();
+	void on_decoder_fell_behind();
+	void on_protocol_annotations();
 
 #ifdef ENABLE_DECODE
 	void on_new_decoders_selected(vector<const srd_decoder*> decoders);
@@ -306,6 +319,21 @@ private:
 	int repeat_interval_ms_;
 	bool ignore_trigger_;
 	uint64_t loop_capacity_;
+	int memory_limit_mb_;
+	int trim_after_stop_ms_;
+	uint64_t memory_limit_samples_;
+	std::atomic<bool> memory_limit_reached_;
+	std::atomic<bool> decoder_behind_;
+	std::map<unsigned int, uint64_t> glitch_widths_;
+	std::unique_ptr<data::GlitchFilter> glitch_filter_;
+	std::atomic<int> soft_trigger_kind_;
+	std::unique_ptr<data::PulseTriggerEvaluator> pulse_evaluator_;
+	std::atomic<bool> soft_triggered_;
+	std::atomic<uint64_t> soft_trigger_sample_;
+	uint64_t soft_before_samples_;
+	uint64_t soft_after_samples_;
+	uint64_t protocol_holdoff_samples_;
+	bool soft_stop_sent_;
 	std::atomic<bool> stop_requested_;
 	std::mutex repeat_mutex_;
 	std::condition_variable repeat_cond_;

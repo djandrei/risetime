@@ -417,6 +417,8 @@ set(pulseview_SOURCES
 	pv/data/mathsignal.cpp
 	pv/data/signalbase.cpp
 	pv/data/signaldata.cpp
+	pv/data/glitchfilter.cpp
+	pv/data/softtrigger.cpp
 	pv/data/spectrum.cpp
 	pv/data/segment.cpp
 	pv/backend/config.cpp

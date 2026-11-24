@@ -15,6 +15,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -25,6 +26,9 @@
 #include <boost/test/unit_test.hpp>
 
 #include <QApplication>
+#include <QDir>
+#include <QFile>
+#include <QSettings>
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
@@ -34,6 +38,8 @@
 #include <pv/data/logic.hpp>
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
+#include <pv/subwindows/trigger/subwindow.hpp>
+#include <pv/views/trace/view.hpp>
 
 #ifdef ENABLE_DSL
 #include <pv/backend/dsl/convert.hpp>
@@ -210,6 +216,350 @@ BOOST_AUTO_TEST_CASE(LoopModeNeedsContinuousCapture)
 
 	BOOST_CHECK(!error.isEmpty());
 	BOOST_CHECK_EQUAL(device->run_count, 0);
+}
+
+BOOST_AUTO_TEST_CASE(GlitchFilterInCapture)
+{
+	vector<uint8_t> data(3000, 0);
+	for (size_t i = 0; i < data.size(); i++)
+		data[i] = (i % 2) ? 2 : 0;
+	for (size_t i = 500; i < 503; i++)
+		data[i] |= 1;
+	for (size_t i = 998; i < 1002; i++)
+		data[i] |= 1;
+	for (size_t i = 2000; i < 2040; i++)
+		data[i] |= 1;
+
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		size_t position = 0, block = 1;
+		while (position < data.size()) {
+			const size_t count = std::min(block, data.size() - position);
+			sink.feed_logic(data.data() + position, count, 1);
+			position += count;
+			block = (block * 3) % 257 + 1;
+		}
+		sink.feed_end();
+	};
+
+	session->signalbases()[0]->set_glitch_filter_width(4e-6);
+
+	session->start_capture([](QString) {});
+	session->stop_capture();
+
+	const auto segment = segments().front();
+	BOOST_REQUIRE_EQUAL(segment->get_sample_count(), data.size());
+
+	vector<uint8_t> stored(data.size());
+	segment->get_samples(0, data.size(), stored.data());
+	for (size_t i = 0; i < data.size(); i++) {
+		const bool expected = ((i >= 998) && (i < 1002)) || ((i >= 2000) && (i < 2040));
+		BOOST_REQUIRE_EQUAL((stored[i] & 1) != 0, expected);
+		BOOST_REQUIRE_EQUAL(stored[i] & 2, data[i] & 2);
+	}
+
+	session->signalbases()[0]->set_glitch_filter_width(0);
+	session->start_capture([](QString) {});
+	session->stop_capture();
+	segments().front()->get_samples(0, data.size(), stored.data());
+	BOOST_CHECK(stored == data);
+}
+
+BOOST_AUTO_TEST_CASE(MemoryLimit)
+{
+	const uint64_t total = 2500000;
+	vector<uint8_t> data(total);
+	for (uint64_t i = 0; i < total; i++)
+		data[i] = (uint8_t)(i * 13);
+
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		for (uint64_t i = 0; (i < total) && (device->stop_count == 0); i += 7000)
+			sink.feed_logic(data.data() + i, std::min((uint64_t)7000, total - i), 1);
+		sink.feed_end();
+	};
+
+	session->set_memory_limit(1);
+
+	QString error;
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+
+	BOOST_CHECK(error.contains("memory buffer limit"));
+	BOOST_REQUIRE_EQUAL(segments().size(), 1u);
+	BOOST_CHECK_EQUAL(segments().front()->get_sample_count(), 1000000u);
+	BOOST_CHECK_EQUAL(segments().front()->capacity(), 0u);
+
+	session->set_collect_mode(pv::Session::CollectLoop);
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		for (uint64_t i = 0; i < total; i += 7000)
+			sink.feed_logic(data.data() + i, std::min((uint64_t)7000, total - i), 1);
+		sink.feed_end();
+	};
+
+	error.clear();
+	session->start_capture([&](QString message) { error = message; });
+	std::this_thread::sleep_for(std::chrono::milliseconds(300));
+	session->stop_capture();
+
+	BOOST_CHECK(error.isEmpty());
+	const auto segment = segments().front();
+	BOOST_CHECK_EQUAL(segment->capacity(), 1000000u);
+	BOOST_CHECK_EQUAL(segment->get_sample_count(), total);
+	BOOST_CHECK_EQUAL(segment->first_sample(), total - 1000000);
+
+	session->set_memory_limit(0);
+	session->set_collect_mode(pv::Session::CollectSingle);
+	error.clear();
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+	BOOST_CHECK(error.isEmpty());
+	BOOST_CHECK_EQUAL(segments().front()->get_sample_count(), total);
+}
+
+BOOST_AUTO_TEST_CASE(TrimAfterStop)
+{
+	const uint64_t total = 50000;
+	vector<uint8_t> data(total);
+	for (uint64_t i = 0; i < total; i++)
+		data[i] = (uint8_t)(i * 7);
+
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		for (uint64_t i = 0; i < total; i += 1000)
+			sink.feed_logic(data.data() + i, 1000, 1);
+		sink.feed_end();
+	};
+
+	session->set_collect_mode(pv::Session::CollectLoop);
+	session->set_memory_limit(1);
+	session->set_trim_after_stop(3);
+
+	session->start_capture([](QString) {});
+	std::this_thread::sleep_for(std::chrono::milliseconds(200));
+	session->stop_capture();
+
+	BOOST_REQUIRE_EQUAL(segments().size(), 1u);
+	const auto segment = segments().front();
+	BOOST_REQUIRE_EQUAL(segment->get_sample_count(), 3000u);
+	BOOST_CHECK_EQUAL(segment->first_sample(), 0u);
+	BOOST_CHECK_EQUAL(segment->capacity(), 0u);
+
+	vector<uint8_t> kept(3000);
+	segment->get_samples(0, 3000, kept.data());
+	for (uint64_t i = 0; i < 3000; i++)
+		BOOST_REQUIRE_EQUAL(kept[i], data[total - 3000 + i]);
+
+	session->set_trim_after_stop(1000);
+	session->start_capture([](QString) {});
+	std::this_thread::sleep_for(std::chrono::milliseconds(200));
+	session->stop_capture();
+	BOOST_CHECK_EQUAL(segments().front()->get_sample_count(), total);
+}
+
+BOOST_AUTO_TEST_CASE(PulseTriggerCapture)
+{
+	const uint64_t total = 200000;
+	const auto make_data = [&](uint64_t pulse_start, uint64_t pulse_length) {
+		vector<uint8_t> data(total);
+		for (uint64_t i = 0; i < total; i++)
+			data[i] = (uint8_t)((i / 16) & 0x3) |
+				(((i >= 20000) && (i < 20003)) ? 4 : 0) |
+				(((i >= pulse_start) && (i < pulse_start + pulse_length)) ? 4 : 0);
+		return data;
+	};
+
+	vector<uint8_t> data = make_data(100000, 50);
+	uint64_t fed = 0;
+	bool continuous_during_run = false;
+	device->script = [&](DataSink &sink) {
+		continuous_during_run = device->continuous;
+		sink.feed_header();
+		fed = 0;
+		while ((fed < total) && (device->stop_count == 0)) {
+			sink.feed_logic(data.data() + fed, 500, 1);
+			fed += 500;
+		}
+		sink.feed_end();
+	};
+
+	TriggerSpec device_trigger;
+	device_trigger.stages.emplace_back();
+	device_trigger.stages.back().push_back({device->channels()[1], TriggerMatch::Rising});
+	device->set_trigger(device_trigger);
+
+	pv::TriggerSetup &setup = session->trigger_setup();
+	setup.kind = pv::TriggerSetupPulse;
+	setup.pulse_channel = 2;
+	setup.pulse_high = true;
+	setup.pulse_min_us = 10;
+	setup.pulse_max_us = 100;
+	setup.software_before_ms = 2;
+	setup.software_after_ms = 3;
+	session->set_memory_limit(1);
+
+	QString error;
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+
+	BOOST_CHECK(error.isEmpty());
+	BOOST_CHECK(continuous_during_run);
+	BOOST_CHECK(!device->continuous);
+	BOOST_CHECK_EQUAL(device->run_count, 1);
+	BOOST_CHECK(!device->triggered_runs.back());
+	BOOST_CHECK(!device->trigger().empty());
+	BOOST_CHECK_LT(fed, total);
+
+	const uint64_t trigger = 100050;
+	BOOST_REQUIRE_EQUAL(segments().size(), 1u);
+	auto segment = segments().front();
+	BOOST_REQUIRE_EQUAL(segment->get_sample_count(), 5000u);
+
+	vector<uint8_t> kept(5000);
+	segment->get_samples(0, 5000, kept.data());
+	for (uint64_t i = 0; i < 5000; i++)
+		BOOST_REQUIRE_EQUAL(kept[i], data[trigger - 2000 + i]);
+
+	auto triggers = session->get_triggers(0);
+	BOOST_REQUIRE_EQUAL(triggers.size(), 1u);
+	BOOST_CHECK_CLOSE(triggers.front().convert_to<double>(), 0.002, 1e-6);
+
+	data = make_data(700, 50);
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+
+	segment = segments().front();
+	BOOST_REQUIRE_EQUAL(segment->get_sample_count(), 750u + 3000u);
+	triggers = session->get_triggers(0);
+	BOOST_REQUIRE_EQUAL(triggers.size(), 1u);
+	BOOST_CHECK_CLOSE(triggers.front().convert_to<double>(), 0.00075, 1e-6);
+
+	data = make_data(100000, 5);
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+
+	BOOST_CHECK(error.isEmpty());
+	BOOST_CHECK_EQUAL(fed, total);
+	BOOST_CHECK(session->get_triggers(0).empty());
+	BOOST_CHECK_EQUAL(segments().front()->get_sample_count(), total);
+
+	setup.pulse_linked = "1X";
+	data = make_data(100000, 50);
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+	BOOST_CHECK(session->get_triggers(0).empty());
+
+	setup.pulse_linked = "";
+	data = make_data(100000, 50);
+	session->start_capture([&](QString message) { error = message; }, true);
+	session->stop_capture();
+	BOOST_CHECK(session->get_triggers(0).empty());
+	BOOST_CHECK_EQUAL(fed, total);
+
+	setup.software_before_ms = 20000;
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+	BOOST_CHECK(error.contains("too small"));
+
+	device->supports_continuous = false;
+	setup.software_before_ms = 2;
+	error.clear();
+	session->start_capture([&](QString message) { error = message; });
+	session->stop_capture();
+	BOOST_CHECK(error.contains("continuously"));
+}
+
+BOOST_AUTO_TEST_CASE(SoftwareCaptureSettings)
+{
+	session->set_memory_limit(64);
+	session->set_trim_after_stop(1500);
+	pv::TriggerSetup &setup = session->trigger_setup();
+	setup.kind = pv::TriggerSetupProtocol;
+	setup.pulse_channel = 5;
+	setup.pulse_high = false;
+	setup.pulse_min_us = 1.5;
+	setup.pulse_max_us = 20;
+	setup.pulse_linked = "X1X0";
+	setup.protocol_signal = "UART";
+	setup.protocol_text = "41";
+	setup.protocol_holdoff_ms = 7;
+	setup.software_before_ms = 11;
+	setup.software_after_ms = 13;
+	session->signalbases()[3]->set_glitch_filter_width(2.5e-6);
+
+	const shared_ptr<pv::views::ViewBase> view =
+		make_shared<pv::views::trace::View>(*session, true);
+	session->register_view(view);
+
+	const QString path = QDir::tempPath() + "/risetime-test-softcapture-" +
+		QString::number(QCoreApplication::applicationPid()) + ".ini";
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		session->save_setup(settings);
+	}
+
+	pv::Session other(*manager, "Other");
+	const shared_ptr<pv::views::ViewBase> other_view =
+		make_shared<pv::views::trace::View>(other, true);
+	other.register_view(other_view);
+	other.set_device(device);
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		other.restore_setup(settings);
+	}
+	QFile::remove(path);
+
+	BOOST_CHECK_EQUAL(other.memory_limit(), 64);
+	BOOST_CHECK_EQUAL(other.trim_after_stop(), 1500);
+	const pv::TriggerSetup &restored = other.trigger_setup();
+	BOOST_CHECK_EQUAL(restored.kind, (int)pv::TriggerSetupProtocol);
+	BOOST_CHECK_EQUAL(restored.pulse_channel, 5);
+	BOOST_CHECK(!restored.pulse_high);
+	BOOST_CHECK_CLOSE(restored.pulse_min_us, 1.5, 1e-9);
+	BOOST_CHECK_CLOSE(restored.pulse_max_us, 20.0, 1e-9);
+	BOOST_CHECK(restored.pulse_linked == "X1X0");
+	BOOST_CHECK(restored.protocol_signal == "UART");
+	BOOST_CHECK(restored.protocol_text == "41");
+	BOOST_CHECK_EQUAL(restored.protocol_holdoff_ms, 7);
+	BOOST_CHECK_EQUAL(restored.software_before_ms, 11);
+	BOOST_CHECK_EQUAL(restored.software_after_ms, 13);
+	BOOST_CHECK_CLOSE(other.signalbases()[3]->glitch_filter_width(), 2.5e-6, 1e-6);
+}
+
+BOOST_AUTO_TEST_CASE(TriggerPanelSoftwarePages)
+{
+	pv::TriggerSetup &setup = session->trigger_setup();
+	setup.kind = pv::TriggerSetupPulse;
+	setup.pulse_channel = 3;
+	setup.pulse_high = false;
+	setup.pulse_min_us = 2.5;
+	setup.pulse_max_us = 40;
+	setup.pulse_linked = "1X0";
+	setup.protocol_signal = "I2C";
+	setup.protocol_text = "62";
+	setup.protocol_holdoff_ms = 9;
+	setup.software_before_ms = 21;
+	setup.software_after_ms = 34;
+
+	pv::subwindows::trigger::SubWindow panel(*session);
+	session->trigger_setup() = pv::TriggerSetup();
+	panel.store_setup();
+
+	const pv::TriggerSetup &stored = session->trigger_setup();
+	BOOST_CHECK_EQUAL(stored.kind, (int)pv::TriggerSetupPulse);
+	BOOST_CHECK_EQUAL(stored.pulse_channel, 3);
+	BOOST_CHECK(!stored.pulse_high);
+	BOOST_CHECK_CLOSE(stored.pulse_min_us, 2.5, 1e-9);
+	BOOST_CHECK_CLOSE(stored.pulse_max_us, 40.0, 1e-9);
+	BOOST_CHECK(stored.pulse_linked == "1X0");
+	BOOST_CHECK(stored.protocol_signal == "I2C");
+	BOOST_CHECK(stored.protocol_text == "62");
+	BOOST_CHECK_EQUAL(stored.protocol_holdoff_ms, 9);
+	BOOST_CHECK_EQUAL(stored.software_before_ms, 21);
+	BOOST_CHECK_EQUAL(stored.software_after_ms, 34);
+
+	BOOST_CHECK_NO_THROW(session->apply_trigger_setup());
 }
 
 BOOST_AUTO_TEST_CASE(InstantCaptureIgnoresTrigger)
