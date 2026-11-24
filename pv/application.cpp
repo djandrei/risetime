@@ -39,6 +39,7 @@
 #include <pv/exprtk.hpp>
 
 #include "application.hpp"
+#include "backend/backend.hpp"
 #include "config.h"
 #include "globalsettings.hpp"
 
@@ -157,27 +158,9 @@ void Application::collect_version_info(pv::DeviceManager &device_manager)
 	version_info_.emplace_back("Boost", BOOST_LIB_VERSION);
 	version_info_.emplace_back("exprtk", QString::fromUtf8(exprtk::information::date));
 
-	version_info_.emplace_back("libsigrok", QString("%1/%2 (rt: %3/%4)")
-		.arg(SR_PACKAGE_VERSION_STRING, SR_LIB_VERSION_STRING,
-		sr_package_version_string_get(), sr_lib_version_string_get()));
-
-	GSList *l_orig = sr_buildinfo_libs_get();
-	for (GSList *l = l_orig; l; l = l->next) {
-		GSList *m = (GSList *)l->data;
-		const char *lib = (const char *)m->data;
-		const char *version = (const char *)m->next->data;
-		version_info_.emplace_back(QString(" - %1").arg(QString(lib)), QString(version));
-		g_slist_free_full(m, g_free);
-	}
-	g_slist_free(l_orig);
-
-	char *host = sr_buildinfo_host_get();
-	version_info_.emplace_back(" - Host", QString(host));
-	g_free(host);
-
-	char *scpi_backends = sr_buildinfo_scpi_backends_get();
-	version_info_.emplace_back(" - SCPI backends", QString(scpi_backends));
-	g_free(scpi_backends);
+	for (const shared_ptr<pv::backend::Backend> &backend : device_manager.backends())
+		for (const pair<QString, QString> &entry : backend->version_info())
+			version_info_.push_back(entry);
 
 #ifdef ENABLE_DECODE
 	struct srd_decoder *dec;
@@ -186,7 +169,7 @@ void Application::collect_version_info(pv::DeviceManager &device_manager)
 		.arg(SRD_PACKAGE_VERSION_STRING, SRD_LIB_VERSION_STRING,
 		srd_package_version_string_get(), srd_lib_version_string_get()));
 
-	l_orig = srd_buildinfo_libs_get();
+	GSList *l_orig = srd_buildinfo_libs_get();
 	for (GSList *l = l_orig; l; l = l->next) {
 		GSList *m = (GSList *)l->data;
 		const char *lib = (const char *)m->data;
@@ -196,16 +179,15 @@ void Application::collect_version_info(pv::DeviceManager &device_manager)
 	}
 	g_slist_free(l_orig);
 
-	host = srd_buildinfo_host_get();
+	char *host = srd_buildinfo_host_get();
 	version_info_.emplace_back(" - Host", QString(host));
 	g_free(host);
 #endif
 
 	// Firmware paths
-	l_orig = sr_resourcepaths_get(SR_RESOURCE_FIRMWARE);
-	for (GSList *l = l_orig; l; l = l->next)
-		fw_path_list_.emplace_back((char*)l->data);
-	g_slist_free_full(l_orig, g_free);
+	for (const shared_ptr<pv::backend::Backend> &backend : device_manager.backends())
+		for (const QString &path : backend->firmware_paths())
+			fw_path_list_.push_back(path);
 
 	// PD paths
 #ifdef ENABLE_DECODE
@@ -216,20 +198,21 @@ void Application::collect_version_info(pv::DeviceManager &device_manager)
 #endif
 
 	// Device drivers
-	for (auto& entry : device_manager.context()->drivers())
-		if (device_manager.driver_supported(entry.second))
-			driver_list_.emplace_back(QString::fromUtf8(entry.first.c_str()),
-				QString::fromUtf8(entry.second->long_name().c_str()));
+	for (const shared_ptr<pv::backend::Backend> &backend : device_manager.backends())
+		for (const pair<QString, QString> &entry : backend->driver_list())
+			driver_list_.push_back(entry);
 
 	// Input formats
-	for (auto& entry : device_manager.context()->input_formats())
-		input_format_list_.emplace_back(QString::fromUtf8(entry.first.c_str()),
-			QString::fromUtf8(entry.second->description().c_str()));
+	for (const shared_ptr<pv::backend::FileFormat> &format :
+		device_manager.file_backend().input_formats())
+		input_format_list_.emplace_back(QString::fromUtf8(format->name().c_str()),
+			QString::fromUtf8(format->description().c_str()));
 
 	// Output formats
-	for (auto& entry : device_manager.context()->output_formats())
-		output_format_list_.emplace_back(QString::fromUtf8(entry.first.c_str()),
-			QString::fromUtf8(entry.second->description().c_str()));
+	for (const shared_ptr<pv::backend::FileFormat> &format :
+		device_manager.file_backend().output_formats())
+		output_format_list_.emplace_back(QString::fromUtf8(format->name().c_str()),
+			QString::fromUtf8(format->description().c_str()));
 
 	// Protocol decoders
 #ifdef ENABLE_DECODE

@@ -39,11 +39,14 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/segment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signalbase.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signaldata.cpp
-	${PROJECT_SOURCE_DIR}/pv/devices/device.cpp
-	${PROJECT_SOURCE_DIR}/pv/devices/file.cpp
-	${PROJECT_SOURCE_DIR}/pv/devices/hardwaredevice.cpp
-	${PROJECT_SOURCE_DIR}/pv/devices/inputfile.cpp
-	${PROJECT_SOURCE_DIR}/pv/devices/sessionfile.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/config.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/device.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/trigger.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/sigrok/backend.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/sigrok/config.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/sigrok/device.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/sigrok/file.cpp
+	${PROJECT_SOURCE_DIR}/pv/backend/sigrok/strutil.cpp
 	${PROJECT_SOURCE_DIR}/pv/dialogs/connect.cpp
 	${PROJECT_SOURCE_DIR}/pv/dialogs/inputoutputoptions.cpp
 	${PROJECT_SOURCE_DIR}/pv/dialogs/settings.cpp
@@ -97,6 +100,8 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/widgets/wellarray.cpp
 	data/analogsegment.cpp
 	data/logicsegment.cpp
+	backend/backend.cpp
+	backend/fakebackend.cpp
 	data/segment.cpp
 	view/ruler.cpp
 	test.cpp
@@ -121,7 +126,6 @@ set(pulseview_TEST_HEADERS
 	${PROJECT_SOURCE_DIR}/pv/data/logicsegment.hpp
 	${PROJECT_SOURCE_DIR}/pv/data/mathsignal.hpp
 	${PROJECT_SOURCE_DIR}/pv/data/signalbase.hpp
-	${PROJECT_SOURCE_DIR}/pv/devices/device.hpp
 	${PROJECT_SOURCE_DIR}/pv/dialogs/connect.hpp
 	${PROJECT_SOURCE_DIR}/pv/dialogs/inputoutputoptions.hpp
 	${PROJECT_SOURCE_DIR}/pv/dialogs/settings.hpp
@@ -206,6 +210,8 @@ endif()
 if(NOT WIN32)
 	add_definitions(-DBOOST_TEST_DYN_LINK)
 endif()
+
+add_definitions(-DTEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 
 add_executable(risetime-test
 	${pulseview_TEST_SOURCES}

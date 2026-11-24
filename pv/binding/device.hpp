@@ -31,10 +31,13 @@
 
 #include <pv/prop/property.hpp>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
+
+#include <pv/backend/config.hpp>
 
 using std::function;
 using std::pair;
+#include <set>
 using std::set;
 using std::shared_ptr;
 
@@ -47,7 +50,7 @@ class Device : public Binding
 	Q_OBJECT
 
 public:
-	Device(shared_ptr<sigrok::Configurable> configurable);
+	Device(shared_ptr<backend::Configurable> configurable);
 
 Q_SIGNALS:
 	void config_changed();
@@ -56,8 +59,7 @@ private:
 	void bind_bool(const QString &name, const QString &desc,
 		prop::Property::Getter getter, prop::Property::Setter setter);
 	void bind_enum(const QString &name, const QString &desc,
-		const sigrok::ConfigKey *key,
-		set<const sigrok::Capability *> capabilities,
+		shared_ptr<backend::ConfigItem> item,
 		prop::Property::Getter getter, prop::Property::Setter setter,
 		function<QString (Glib::VariantBase)> printer = print_gvariant);
 	void bind_int(const QString &name, const QString &desc, QString suffix,
@@ -72,7 +74,7 @@ private:
 	static QString print_averages(Glib::VariantBase gvar);
 
 protected:
-	shared_ptr<sigrok::Configurable> configurable_;
+	shared_ptr<backend::Configurable> configurable_;
 };
 
 }  // namespace binding

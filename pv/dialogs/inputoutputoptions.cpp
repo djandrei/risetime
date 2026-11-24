@@ -27,13 +27,12 @@ using std::string;
 
 using Glib::VariantBase;
 
-using sigrok::Option;
 
 namespace pv {
 namespace dialogs {
 
 InputOutputOptions::InputOutputOptions(const QString &title,
-	const map<string, shared_ptr<Option>> &options, QWidget *parent) :
+	const vector<backend::FormatOption> &options, QWidget *parent) :
 	QDialog(parent),
 	layout_(this),
 	button_box_(QDialogButtonBox::Ok | QDialogButtonBox::Cancel,

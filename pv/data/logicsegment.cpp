@@ -30,7 +30,6 @@
 #include "logic.hpp"
 #include "logicsegment.hpp"
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 using std::lock_guard;
 using std::recursive_mutex;
@@ -39,7 +38,6 @@ using std::min;
 using std::shared_ptr;
 using std::vector;
 
-using sigrok::Logic;
 
 namespace pv {
 namespace data {
@@ -330,14 +328,6 @@ inline void LogicSegment::pack_sample(uint8_t *ptr, uint64_t value)
 		break;
 	}
 #endif
-}
-
-void LogicSegment::append_payload(shared_ptr<sigrok::Logic> logic)
-{
-	assert(unit_size_ == logic->unit_size());
-	assert((logic->data_length() % unit_size_) == 0);
-
-	append_payload(logic->data_pointer(), logic->data_length());
 }
 
 void LogicSegment::append_payload(void *data, uint64_t data_size)

@@ -39,13 +39,14 @@ using std::map;
 using std::shared_ptr;
 using std::vector;
 
-namespace sigrok {
-	class ChannelGroup;
-}
 
 namespace pv {
 
 class Session;
+
+namespace backend {
+class ChannelGroup;
+}
 
 namespace binding {
 class Device;
@@ -76,7 +77,7 @@ private:
 	void disable_channels_conditionally(
 		function<bool (const shared_ptr<data::SignalBase>)> cond_func);
 
-	void populate_group(shared_ptr<sigrok::ChannelGroup> group,
+	void populate_group(shared_ptr<backend::ChannelGroup> group,
 		const vector< shared_ptr<pv::data::SignalBase> > sigs);
 
 	void showEvent(QShowEvent *event);
@@ -108,7 +109,7 @@ private:
 
 	vector< shared_ptr<pv::binding::Device> > group_bindings_;
 	map< QCheckBox*, shared_ptr<pv::data::SignalBase> > check_box_signal_map_;
-	map< shared_ptr<sigrok::ChannelGroup>, QLabel*> group_label_map_;
+	map< shared_ptr<backend::ChannelGroup>, QLabel*> group_label_map_;
 
 	QGridLayout filter_buttons_bar_;
 	QPushButton enable_all_channels_, disable_all_channels_;

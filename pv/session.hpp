@@ -48,6 +48,7 @@
 #endif
 
 #include "metadata_obj.hpp"
+#include "backend/datasink.hpp"
 #include "util.hpp"
 #include "views/viewbase.hpp"
 
@@ -70,20 +71,6 @@ using Gst::Pipeline;
 struct srd_decoder;
 struct srd_channel;
 
-namespace sigrok {
-class Analog;
-class Channel;
-class Device;
-class InputFormat;
-class Logic;
-class Meta;
-class Option;
-class OutputFormat;
-class Packet;
-class Session;
-}  // namespace sigrok
-
-using sigrok::Option;
 
 namespace pv {
 
@@ -100,8 +87,10 @@ class SignalData;
 class SignalGroup;
 }
 
-namespace devices {
+namespace backend {
+class Channel;
 class Device;
+class FileFormat;
 }
 
 namespace toolbars {
@@ -114,7 +103,7 @@ class ViewBase;
 
 using pv::views::ViewType;
 
-class Session : public QObject
+class Session : public QObject, public backend::DataSink
 {
 	Q_OBJECT
 
@@ -125,8 +114,6 @@ public:
 		Running
 	};
 
-	static shared_ptr<sigrok::Context> sr_context;
-
 public:
 	Session(DeviceManager &device_manager, QString name);
 
@@ -136,9 +123,7 @@ public:
 
 	const DeviceManager& device_manager() const;
 
-	shared_ptr<sigrok::Session> session() const;
-
-	shared_ptr<devices::Device> device() const;
+	shared_ptr<backend::Device> device() const;
 
 	QString name() const;
 	void set_name(QString name);
@@ -165,12 +150,12 @@ public:
 	/**
 	 * Attempts to set device instance, may fall back to demo if needed
 	 */
-	void select_device(shared_ptr<devices::Device> device);
+	void select_device(shared_ptr<backend::Device> device);
 
 	/**
 	 * Sets device instance that will be used in the next capture session.
 	 */
-	void set_device(shared_ptr<devices::Device> device);
+	void set_device(shared_ptr<backend::Device> device);
 	void set_default_device();
 	bool using_file_device() const;
 
@@ -178,7 +163,7 @@ public:
 		const string &setup_file_name);
 
 	void load_file(QString file_name, QString setup_file_name = QString(),
-		shared_ptr<sigrok::InputFormat> format = nullptr,
+		shared_ptr<backend::FileFormat> format = nullptr,
 		const map<string, Glib::VariantBase> &options =
 			map<string, Glib::VariantBase>());
 
@@ -221,11 +206,7 @@ private:
 	void update_signals();
 
 	shared_ptr<data::SignalBase> signalbase_from_channel(
-		shared_ptr<sigrok::Channel> channel) const;
-
-	static map<string, Glib::VariantBase> input_format_options(
-		vector<string> user_spec,
-		map<string, shared_ptr<Option>> fmt_opts);
+		shared_ptr<backend::Channel> channel) const;
 
 	void sample_thread_proc(function<void (const QString)> error_handler);
 
@@ -240,16 +221,23 @@ private:
 	Gst::FlowReturn on_gst_new_sample();
 #endif
 
-	void feed_in_header();
-	void feed_in_meta(shared_ptr<sigrok::Meta> meta);
-	void feed_in_trigger();
-	void feed_in_frame_begin();
-	void feed_in_frame_end();
-	void feed_in_logic(shared_ptr<sigrok::Logic> logic);
-	void feed_in_analog(shared_ptr<sigrok::Analog> analog);
+	void feed_header() override;
+	void feed_samplerate(uint64_t samplerate) override;
+	void feed_trigger() override;
+	void feed_frame_begin() override;
+	void feed_frame_end() override;
+	void feed_logic(const uint8_t *data, size_t data_size,
+		unsigned int unit_size) override;
+	void feed_analog(
+		const vector< shared_ptr<backend::Channel> > &channels,
+		const float *data, size_t num_samples) override;
+	void feed_end() override;
 
-	void data_feed_in(shared_ptr<sigrok::Device> device,
-		shared_ptr<sigrok::Packet> packet);
+	void append_logic(const uint8_t *data, size_t data_size,
+		unsigned int unit_size);
+	void append_analog(
+		const vector< shared_ptr<backend::Channel> > &channels,
+		const float *data, size_t num_samples);
 
 Q_SIGNALS:
 	void capture_state_changed(int state);
@@ -280,7 +268,7 @@ private:
 	bool shutting_down_;
 
 	DeviceManager &device_manager_;
-	shared_ptr<devices::Device> device_;
+	shared_ptr<backend::Device> device_;
 	QString default_name_, name_, save_path_;
 
 	vector< shared_ptr<views::ViewBase> > views_;
@@ -303,7 +291,7 @@ private:
 	shared_ptr<data::Logic> logic_data_;
 	uint64_t cur_samplerate_;
 	shared_ptr<data::LogicSegment> cur_logic_segment_;
-	map< shared_ptr<sigrok::Channel>, shared_ptr<data::AnalogSegment> >
+	map< shared_ptr<backend::Channel>, shared_ptr<data::AnalogSegment> >
 		cur_analog_segments_;
 	int32_t highest_segment_id_;
 	vector<uint64_t> segment_sample_count_;

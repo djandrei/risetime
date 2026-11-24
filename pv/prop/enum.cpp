@@ -29,7 +29,9 @@
 #include <QLabel>
 #include <QSlider>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
+
+#include <pv/backend/error.hpp>
 
 #include "enum.hpp"
 
@@ -109,7 +111,7 @@ QWidget* Enum::get_widget(QWidget *parent, bool auto_commit)
 
 	try {
 		 variant = getter_();
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return nullptr;
 	}
@@ -172,7 +174,7 @@ void Enum::update_widget()
 
 	try {
 		variant = getter_();
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return;
 	}

@@ -26,16 +26,13 @@
 
 #include "binding.hpp"
 
+#include <pv/backend/backend.hpp>
 #include <pv/prop/property.hpp>
 
 using std::map;
 using std::shared_ptr;
 using std::string;
 using std::vector;
-
-namespace sigrok {
-class Option;
-}
 
 namespace pv {
 namespace binding {
@@ -50,7 +47,7 @@ public:
 	 * Constructs a new @c InputOutput binding.
 	 * @param options the map of options to use as a template.
 	 */
-	InputOutput(const map<string, shared_ptr<sigrok::Option>> &options);
+	InputOutput(const vector<backend::FormatOption> &options);
 
 	/**
 	 * Gets the map of selected options.

@@ -48,8 +48,11 @@ using std::set;
 using std::shared_ptr;
 using std::vector;
 
-namespace sigrok {
+namespace pv {
+namespace backend {
+class Channel;
 class ChannelGroup;
+}
 }
 
 namespace pv {
@@ -403,12 +406,12 @@ private:
 	void update_layout();
 
 	TraceTreeItemOwner* find_prevalent_trace_group(
-		const shared_ptr<sigrok::ChannelGroup> &group,
+		const shared_ptr<backend::ChannelGroup> &group,
 		const map<shared_ptr<data::SignalBase>, shared_ptr<Signal> > &signal_map);
 
 	static vector< shared_ptr<Trace> >
 		extract_new_traces_for_channels(
-		const vector< shared_ptr<sigrok::Channel> > &channels,
+		const vector< shared_ptr<backend::Channel> > &channels,
 		const map<shared_ptr<data::SignalBase>, shared_ptr<Signal> > &signal_map,
 		set< shared_ptr<Trace> > &add_list);
 

@@ -40,13 +40,6 @@
 
 using std::shared_ptr;
 
-namespace sigrok {
-class Device;
-class InputFormat;
-class OutputFormat;
-}
-
-Q_DECLARE_METATYPE(shared_ptr<sigrok::Device>)
 
 class QAction;
 
@@ -120,9 +113,9 @@ private:
 private Q_SLOTS:
 	void show_session_error(const QString text, const QString info_text);
 
-	void export_file(shared_ptr<sigrok::OutputFormat> format,
+	void export_file(shared_ptr<pv::backend::FileFormat> format,
 		bool selection_only = false, QString file_name = "");
-	void import_file(shared_ptr<sigrok::InputFormat> format);
+	void import_file(shared_ptr<pv::backend::FileFormat> format);
 
 	void on_device_selected();
 	void on_device_changed();

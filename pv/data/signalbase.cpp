@@ -34,6 +34,7 @@
 
 using std::dynamic_pointer_cast;
 using std::make_shared;
+using std::min;
 using std::out_of_range;
 using std::shared_ptr;
 using std::tie;
@@ -117,7 +118,7 @@ const QString SignalGroup::name() const
 }
 
 
-SignalBase::SignalBase(shared_ptr<sigrok::Channel> channel, ChannelType channel_type) :
+SignalBase::SignalBase(shared_ptr<backend::Channel> channel, ChannelType channel_type) :
 	channel_(channel),
 	channel_type_(channel_type),
 	group_(nullptr),
@@ -150,7 +151,7 @@ SignalBase::~SignalBase()
 	stop_conversion();
 }
 
-shared_ptr<sigrok::Channel> SignalBase::channel() const
+shared_ptr<backend::Channel> SignalBase::channel() const
 {
 	return channel_;
 }
@@ -635,91 +636,58 @@ void SignalBase::convert_single_segment_range(shared_ptr<AnalogSegment> asegment
 	if (end_sample > start_sample) {
 		tie(min_value_, max_value_) = asegment->get_min_max();
 
-		// Create sigrok::Analog instance
 		float *asamples = new float[ConversionBlockSize];
 		assert(asamples);
 		uint8_t *lsamples = new uint8_t[ConversionBlockSize];
 		assert(lsamples);
 
-		vector<shared_ptr<sigrok::Channel> > channels;
-		if (channel_)
-			channels.push_back(channel_);
-
-		vector<const sigrok::QuantityFlag*> mq_flags;
-		const sigrok::Quantity * const mq = sigrok::Quantity::VOLTAGE;
-		const sigrok::Unit * const unit = sigrok::Unit::VOLT;
-
-		shared_ptr<sigrok::Packet> packet =
-			Session::sr_context->create_analog_packet(channels,
-			asamples, ConversionBlockSize, mq, unit, mq_flags);
-
-		shared_ptr<sigrok::Analog> analog =
-			dynamic_pointer_cast<sigrok::Analog>(packet->payload());
-
 		// Convert
 		uint64_t i = start_sample;
 
 		if (conversion_type_ == A2LConversionByThreshold) {
-			const double threshold = get_conversion_thresholds()[0];
+			const float threshold = get_conversion_thresholds()[0];
 
-			// Convert as many sample blocks as we can
-			while ((end_sample - i) > ConversionBlockSize) {
-				asegment->get_samples(i, i + ConversionBlockSize, asamples);
+			while (i < end_sample) {
+				const uint64_t count =
+					min((uint64_t)ConversionBlockSize, end_sample - i);
 
-				shared_ptr<sigrok::Logic> logic =
-					analog->get_logic_via_threshold(threshold, lsamples);
+				asegment->get_samples(i, i + count, asamples);
 
-				lsegment->append_payload(logic->data_pointer(), logic->data_length());
-				samples_added(lsegment->segment_id(), i, i + ConversionBlockSize);
-				i += ConversionBlockSize;
+				for (uint64_t n = 0; n < count; n++)
+					lsamples[n] = (asamples[n] >= threshold) ? 1 : 0;
+
+				lsegment->append_payload(lsamples, count);
+				samples_added(lsegment->segment_id(), i, i + count);
+				i += count;
 			}
-
-			// Re-create sigrok::Analog and convert remaining samples
-			packet = Session::sr_context->create_analog_packet(channels,
-				asamples, end_sample - i, mq, unit, mq_flags);
-
-			analog = dynamic_pointer_cast<sigrok::Analog>(packet->payload());
-
-			asegment->get_samples(i, end_sample, asamples);
-			shared_ptr<sigrok::Logic> logic =
-				analog->get_logic_via_threshold(threshold, lsamples);
-			lsegment->append_payload(logic->data_pointer(), logic->data_length());
-			samples_added(lsegment->segment_id(), i, end_sample);
 		}
 
 		if (conversion_type_ == A2LConversionBySchmittTrigger) {
 			const vector<double> thresholds = get_conversion_thresholds();
-			const double lo_thr = thresholds[0];
-			const double hi_thr = thresholds[1];
+			const float lo_thr = thresholds[0];
+			const float hi_thr = thresholds[1];
 
 			uint8_t state = 0;  // TODO Use value of logic sample n-1 instead of 0
 
-			// Convert as many sample blocks as we can
-			while ((end_sample - i) > ConversionBlockSize) {
-				asegment->get_samples(i, i + ConversionBlockSize, asamples);
+			while (i < end_sample) {
+				const uint64_t count =
+					min((uint64_t)ConversionBlockSize, end_sample - i);
 
-				shared_ptr<sigrok::Logic> logic =
-					analog->get_logic_via_schmitt_trigger(lo_thr, hi_thr,
-						&state, lsamples);
+				asegment->get_samples(i, i + count, asamples);
 
-				lsegment->append_payload(logic->data_pointer(), logic->data_length());
-				samples_added(lsegment->segment_id(), i, i + ConversionBlockSize);
+				for (uint64_t n = 0; n < count; n++) {
+					if (asamples[n] < lo_thr)
+						state = 0;
+					else if (asamples[n] > hi_thr)
+						state = 1;
 
-				i += ConversionBlockSize;
+					lsamples[n] = state;
+				}
+
+				lsegment->append_payload(lsamples, count);
+				samples_added(lsegment->segment_id(), i, i + count);
+				i += count;
 			}
-
-			// Re-create sigrok::Analog and convert remaining samples
-			packet = Session::sr_context->create_analog_packet(channels,
-				asamples, end_sample - i, mq, unit, mq_flags);
-
-			analog = dynamic_pointer_cast<sigrok::Analog>(packet->payload());
-
-			asegment->get_samples(i, end_sample, asamples);
-			shared_ptr<sigrok::Logic> logic =
-				analog->get_logic_via_schmitt_trigger(lo_thr, hi_thr,
-					&state, lsamples);
-			lsegment->append_payload(logic->data_pointer(), logic->data_length());
-			samples_added(lsegment->segment_id(), i, end_sample);
 		}
 
 		// If acquisition is ongoing, start-/endsample may have changed

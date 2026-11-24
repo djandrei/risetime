@@ -22,7 +22,7 @@
 #include <string>
 #include <utility>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <pv/backend/backend.hpp>
 
 #include "importmenu.hpp"
 
@@ -33,20 +33,18 @@ using std::string;
 using std::shared_ptr;
 using std::vector;
 
-using sigrok::Context;
-using sigrok::InputFormat;
+using pv::backend::FileFormat;
 
 namespace pv {
 namespace widgets {
 
-ImportMenu::ImportMenu(QWidget *parent, shared_ptr<Context> context,
+ImportMenu::ImportMenu(QWidget *parent,
+	vector< shared_ptr<FileFormat> > formats,
 	vector<QAction *>open_actions) :
 	QMenu(parent),
-	context_(context),
+	formats_(formats),
 	mapper_(this)
 {
-	assert(context);
-
 	if (!open_actions.empty()) {
 		bool first_action = true;
 		for (auto open_action : open_actions) {
@@ -60,14 +58,11 @@ ImportMenu::ImportMenu(QWidget *parent, shared_ptr<Context> context,
 		addSeparator();
 	}
 
-	const map<string, shared_ptr<InputFormat> > formats =
-		context->input_formats();
-
-	for (const pair<const string, shared_ptr<InputFormat> > &f : formats) {
-		assert(f.second);
+	for (const shared_ptr<FileFormat> &f : formats_) {
+		assert(f);
 		QAction *const action =	addAction(tr("Import %1...")
-			.arg(QString::fromStdString(f.second->description())));
-		action->setData(QVariant::fromValue((void*)f.second.get()));
+			.arg(QString::fromStdString(f->description())));
+		action->setData(QVariant::fromValue((void*)f.get()));
 		mapper_.setMapping(action, action);
 		connect(action, SIGNAL(triggered()), &mapper_, SLOT(map()));
 	}
@@ -85,16 +80,14 @@ void ImportMenu::on_action(QObject *action)
 {
 	assert(action);
 
-	const map<string, shared_ptr<InputFormat> > formats =
-		context_->input_formats();
-	const auto iter = find_if(formats.cbegin(), formats.cend(),
-		[&](const pair<string, shared_ptr<InputFormat> > &f) {
-			return f.second.get() ==
+	const auto iter = find_if(formats_.cbegin(), formats_.cend(),
+		[&](const shared_ptr<FileFormat> &f) {
+			return f.get() ==
 				((QAction*)action)->data().value<void*>(); });
-	if (iter == formats.cend())
+	if (iter == formats_.cend())
 		return;
 
-	format_selected((*iter).second);
+	format_selected(*iter);
 }
 
 }  // namespace widgets

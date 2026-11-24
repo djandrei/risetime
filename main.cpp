@@ -31,7 +31,6 @@
 #include <libsigrokflow/libsigrokflow.hpp>
 #endif
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 #include <QCheckBox>
 #include <QDebug>
@@ -58,6 +57,7 @@
 #include "pv/globalsettings.hpp"
 #include "pv/logging.hpp"
 #include "pv/mainwindow.hpp"
+#include "pv/backend/sigrok/sigrokbackend.hpp"
 #include "pv/session.hpp"
 #include "pv/util.hpp"
 #include "pv/data/segment.hpp"
@@ -171,7 +171,8 @@ void usage()
 int main(int argc, char *argv[])
 {
 	int ret = 0;
-	shared_ptr<sigrok::Context> context;
+	shared_ptr<pv::backend::Backend> sigrok_backend;
+	int loglevel = -1;
 	string open_file_format, open_setup_file, driver;
 	vector<string> open_files;
 	bool restore_sessions = true;
@@ -191,7 +192,6 @@ int main(int argc, char *argv[])
 #ifdef ANDROID
 	srau_init_environment();
 	pv::AndroidLogHandler::install_callbacks();
-	pv::AndroidAssetReader asset_reader;
 #endif
 
 	// Parse arguments
@@ -227,16 +227,12 @@ int main(int argc, char *argv[])
 
 		case 'l':
 		{
-			const int loglevel = atoi(optarg);
+			loglevel = atoi(optarg);
 			if (loglevel < 0 || loglevel > 5) {
 				qDebug() << "ERROR: invalid log level spec.";
+				loglevel = -1;
 				break;
 			}
-			context->set_log_level(sigrok::LogLevel::get(loglevel));
-
-#ifdef ENABLE_DECODE
-			srd_log_loglevel_set(loglevel);
-#endif
 
 			if (loglevel >= 5) {
 				const QSettings settings;
@@ -292,9 +288,12 @@ int main(int argc, char *argv[])
 
 	pv::logging.init();
 
+	if (loglevel >= 0)
+		pv::logging.set_log_level(loglevel);
+
 	// Initialise libsigrok
-	context = sigrok::Context::create();
-	pv::Session::sr_context = context;
+	sigrok_backend = pv::backend::sigrok::create_backend();
+	pv::logging.attach_backend(sigrok_backend.get());
 
 #if ENABLE_STACKTRACE
 	QString temp_path = QStandardPaths::standardLocations(
@@ -309,9 +308,6 @@ int main(int argc, char *argv[])
 		process_stacktrace(temp_path);
 #endif
 
-#ifdef ANDROID
-	context->set_resource_reader(&asset_reader);
-#endif
 	do {
 
 #ifdef ENABLE_DECODE
@@ -330,7 +326,7 @@ int main(int argc, char *argv[])
 #endif
 
 		// Create the device manager, initialise the drivers
-		pv::DeviceManager device_manager(context, driver, do_scan);
+		pv::DeviceManager device_manager({sigrok_backend}, driver, do_scan);
 
 		a.collect_version_info(device_manager);
 		if (show_version) {
@@ -375,6 +371,8 @@ int main(int argc, char *argv[])
 #endif
 
 	} while (false);
+
+	pv::logging.detach_backends();
 
 	return ret;
 }

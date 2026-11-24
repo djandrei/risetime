@@ -40,7 +40,7 @@ namespace pv {
 
 class DeviceManager;
 
-namespace devices {
+namespace backend {
 class Device;
 }
 
@@ -63,7 +63,7 @@ public:
 	/**
 	 * Returns a reference to the selected device.
 	 */
-	shared_ptr<devices::Device> selected_device();
+	shared_ptr<backend::Device> selected_device();
 
 	/**
 	 * Sets the current list of devices.
@@ -71,8 +71,8 @@ public:
 	 * @param selected_device the currently active device.
 	 */
 	void set_device_list(
-		const list< shared_ptr<devices::Device> > &devices,
-		shared_ptr<devices::Device> selected);
+		const list< shared_ptr<backend::Device> > &devices,
+		shared_ptr<backend::Device> selected);
 
 	/**
 	 * Sets the current device to "no device". Useful for when a selected
@@ -103,8 +103,8 @@ private:
 	QMenu menu_;
 	QSignalMapper mapper_;
 
-	shared_ptr<devices::Device> selected_device_;
-	vector< weak_ptr<devices::Device> > devices_;
+	shared_ptr<backend::Device> selected_device_;
+	vector< weak_ptr<backend::Device> > devices_;
 
 	QString device_tooltip_;
 };

@@ -34,7 +34,7 @@
 #include <pv/data/logic.hpp>
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
-#include <pv/devices/device.hpp>
+#include <pv/backend/device.hpp>
 
 using std::make_shared;
 using std::map;
@@ -48,9 +48,8 @@ using pv::data::SignalBase;
 using pv::data::Logic;
 using pv::data::LogicSegment;
 
-using sigrok::Channel;
-using sigrok::ChannelGroup;
-using sigrok::Device;
+using pv::backend::Channel;
+using pv::backend::ChannelGroup;
 
 namespace pv {
 namespace popups {
@@ -74,7 +73,7 @@ Channels::Channels(Session &session, QWidget *parent) :
 	// Create the layout
 	setLayout(&layout_);
 
-	const shared_ptr<sigrok::Device> device = session_.device()->device();
+	const shared_ptr<backend::Device> device = session_.device();
 	assert(device);
 
 	// Collect a set of signals
@@ -88,8 +87,7 @@ Channels::Channels(Session &session, QWidget *parent) :
 		signal_map[sig->channel()] = sig;
 
 	// Populate channel groups
-	for (auto& entry : device->channel_groups()) {
-		const shared_ptr<ChannelGroup> group = entry.second;
+	for (const shared_ptr<ChannelGroup> &group : device->channel_groups()) {
 		// Make a set of signals and remove these signals from the signal map
 		vector< shared_ptr<SignalBase> > group_sigs;
 		for (auto& channel : group->channels()) {
@@ -331,12 +329,11 @@ void Channels::showEvent(QShowEvent *event)
 {
 	pv::widgets::Popup::showEvent(event);
 
-	const shared_ptr<sigrok::Device> device = session_.device()->device();
+	const shared_ptr<backend::Device> device = session_.device();
 	assert(device);
 
 	// Update group labels
-	for (auto& entry : device->channel_groups()) {
-		const shared_ptr<ChannelGroup> group = entry.second;
+	for (const shared_ptr<ChannelGroup> &group : device->channel_groups()) {
 
 		if (group_label_map_.count(group) > 0) {
 			QLabel* label = group_label_map_[group];

@@ -34,7 +34,9 @@
 #include <QTimer>
 #include <QVariant>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
+
+#include <pv/backend/channel.hpp>
 
 #include "segment.hpp"
 
@@ -47,10 +49,6 @@ using std::mutex;
 using std::pair;
 using std::shared_ptr;
 using std::vector;
-
-namespace sigrok {
-class Channel;
-}
 
 namespace pv {
 namespace data {
@@ -122,7 +120,7 @@ private:
 	static const uint32_t ConversionDelay;
 
 public:
-	SignalBase(shared_ptr<sigrok::Channel> channel, ChannelType channel_type);
+	SignalBase(shared_ptr<backend::Channel> channel, ChannelType channel_type);
 	virtual ~SignalBase();
 
 public:
@@ -130,7 +128,7 @@ public:
 	 * Returns the underlying SR channel.
 	 * Generated channels don't have a SR channel.
 	 */
-	shared_ptr<sigrok::Channel> channel() const;
+	shared_ptr<backend::Channel> channel() const;
 
 	/**
 	 * Returns whether this channel is generated or a channel associated with the device.
@@ -403,7 +401,7 @@ private Q_SLOTS:
 	void on_delayed_conversion_start();
 
 protected:
-	shared_ptr<sigrok::Channel> channel_;
+	shared_ptr<backend::Channel> channel_;
 	ChannelType channel_type_;
 	SignalGroup* group_;
 	shared_ptr<pv::data::SignalData> data_;

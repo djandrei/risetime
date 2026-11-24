@@ -36,13 +36,9 @@ using std::vector;
 class QIcon;
 class QToolBar;
 
-namespace sigrok {
-class TriggerMatchType;
-}
-
 namespace pv {
 
-namespace devices {
+namespace backend {
 class Device;
 }
 
@@ -116,9 +112,8 @@ protected:
 	void init_trigger_actions(QWidget *parent);
 
 	const vector<int32_t> get_trigger_types() const;
-	QAction* action_from_trigger_type(const sigrok::TriggerMatchType *type);
-	const sigrok::TriggerMatchType* trigger_type_from_action(
-		QAction *action);
+	QAction* action_from_trigger_type(int type);
+	int trigger_type_from_action(QAction *action);
 	void populate_popup_form(QWidget *parent, QFormLayout *form);
 	void modify_trigger();
 
@@ -141,7 +136,7 @@ protected:
 
 	QSpinBox *signal_height_sb_;
 
-	const sigrok::TriggerMatchType *trigger_match_;
+	int trigger_match_;
 	const vector<int32_t> trigger_types_;
 	QToolBar *trigger_bar_;
 	QAction *trigger_none_;

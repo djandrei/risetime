@@ -27,8 +27,6 @@
 #include <stdexcept>
 #include <string>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
-
 #include <QApplication>
 #include <QDebug>
 #include <QObject>
@@ -36,7 +34,8 @@
 
 #include <boost/filesystem.hpp>
 
-#include <pv/devices/hardwaredevice.hpp>
+#include <pv/backend/backend.hpp>
+#include <pv/backend/device.hpp>
 #include <pv/util.hpp>
 
 using std::bind;
@@ -49,20 +48,18 @@ using std::string;
 using std::unique_ptr;
 using std::vector;
 
-using Glib::VariantBase;
-
-using sigrok::ConfigKey;
-using sigrok::Context;
-using sigrok::Driver;
-
 namespace pv {
 
-DeviceManager::DeviceManager(shared_ptr<Context> context,
+DeviceManager::DeviceManager(vector< shared_ptr<backend::Backend> > backends,
 	std::string driver, bool do_scan) :
-	context_(context)
+	backends_(backends)
 {
+	int driver_count = 0;
+	for (const shared_ptr<backend::Backend> &backend : backends_)
+		driver_count += backend->drivers().size();
+
 	unique_ptr<QProgressDialog> progress(new QProgressDialog("",
-		QObject::tr("Cancel"), 0, context->drivers().size() + 1));
+		QObject::tr("Cancel"), 0, driver_count + 1));
 	progress->setWindowModality(Qt::WindowModal);
 	progress->setMinimumDuration(1);  // To show the dialog immediately
 
@@ -85,25 +82,27 @@ DeviceManager::DeviceManager(shared_ptr<Context> context,
 	 * Scan for devices. No specific options apply here, this is
 	 * best effort auto detection.
 	 */
-	for (auto& entry : context->drivers()) {
-		if (!do_scan)
+	bool canceled = false;
+	for (const shared_ptr<backend::Backend> &backend : backends_) {
+		if (!do_scan || canceled)
 			break;
 
-		// Skip drivers we won't scan anyway
-		if (!driver_supported(entry.second))
-			continue;
+		for (const backend::DriverInfo &entry : backend->drivers()) {
+			progress->setLabelText(QObject::tr("Scanning for devices that driver %1 can access...")
+				.arg(QString::fromStdString(entry.name)));
 
-		progress->setLabelText(QObject::tr("Scanning for devices that driver %1 can access...")
-			.arg(QString::fromStdString(entry.first)));
+			if (entry.name == user_name)
+				continue;
 
-		if (entry.first == user_name)
-			continue;
-		driver_scan(entry.second, map<const ConfigKey *, VariantBase>());
+			driver_scan(backend.get(), entry.name, vector<string>());
 
-		progress->setValue(entry_num++);
-		QApplication::processEvents();
-		if (progress->wasCanceled())
-			break;
+			progress->setValue(entry_num++);
+			QApplication::processEvents();
+			if (progress->wasCanceled()) {
+				canceled = true;
+				break;
+			}
+		}
 	}
 
 	/*
@@ -116,51 +115,46 @@ DeviceManager::DeviceManager(shared_ptr<Context> context,
 	 */
 	user_spec_device_.reset();
 	if (!driver.empty()) {
-		shared_ptr<sigrok::Driver> scan_drv;
-		map<const ConfigKey *, VariantBase> scan_opts;
+		for (const shared_ptr<backend::Backend> &backend : backends_) {
+			bool has_driver = false;
+			for (const backend::DriverInfo &entry : backend->drivers())
+				has_driver |= (entry.name == user_name);
+			if (!has_driver)
+				continue;
 
-		/*
-		 * Lookup the device driver name.
-		 */
-		map<string, shared_ptr<Driver>> drivers = context->drivers();
-		auto entry = drivers.find(user_name);
-		scan_drv = (entry != drivers.end()) ? entry->second : nullptr;
-
-		/*
-		 * Convert generic string representation of options
-		 * to the driver specific data types.
-		 */
-		if (scan_drv && !user_opts.empty()) {
-			auto drv_opts = scan_drv->scan_options();
-			scan_opts = drive_scan_options(user_opts, drv_opts);
-		}
-
-		/*
-		 * Run another scan for the specified driver, passing
-		 * user provided scan options this time.
-		 */
-		list< shared_ptr<devices::HardwareDevice> > found;
-		if (scan_drv) {
-			found = driver_scan(scan_drv, scan_opts);
+			list< shared_ptr<backend::Device> > found =
+				driver_scan(backend.get(), user_name, user_opts);
 			if (!found.empty())
 				user_spec_device_ = found.front();
+			break;
 		}
 	}
 	progress->setValue(entry_num++);
 }
 
-const shared_ptr<sigrok::Context>& DeviceManager::context() const
+const vector< shared_ptr<backend::Backend> >& DeviceManager::backends() const
 {
-	return context_;
+	return backends_;
 }
 
-shared_ptr<Context> DeviceManager::context()
+backend::Backend& DeviceManager::file_backend() const
 {
-	return context_;
+	assert(!backends_.empty());
+	return *backends_.front();
 }
 
-const list< shared_ptr<devices::HardwareDevice> >&
-DeviceManager::devices() const
+shared_ptr<backend::FileFormat> DeviceManager::output_format(
+	const string &name) const
+{
+	for (const shared_ptr<backend::FileFormat> &format :
+		file_backend().output_formats())
+		if (format->name() == name)
+			return format;
+
+	return nullptr;
+}
+
+const list< shared_ptr<backend::Device> >& DeviceManager::devices() const
 {
 	return devices_;
 }
@@ -168,145 +162,51 @@ DeviceManager::devices() const
 /**
  * Get the device that was detected with user provided scan options.
  */
-shared_ptr<devices::HardwareDevice>
-DeviceManager::user_spec_device() const
+shared_ptr<backend::Device> DeviceManager::user_spec_device() const
 {
 	return user_spec_device_;
 }
 
-/**
- * Convert generic options to data types that are specific to Driver::scan().
- *
- * @param[in] user_spec Vector of tokenized words, string format.
- * @param[in] driver_opts Driver's scan options, result of Driver::scan_options().
- *
- * @return Map of options suitable for Driver::scan().
- */
-map<const ConfigKey *, Glib::VariantBase>
-DeviceManager::drive_scan_options(vector<string> user_spec,
-	set<const ConfigKey *> driver_opts)
+list< shared_ptr<backend::Device> > DeviceManager::driver_scan(
+	backend::Backend *backend, const string &driver,
+	const vector<string> &options)
 {
-	map<const ConfigKey *, Glib::VariantBase> result;
-
-	for (auto& entry : user_spec) {
-		/*
-		 * Split key=value specs. Accept entries without separator
-		 * (for simplified boolean specifications).
-		 */
-		string key, val;
-		size_t pos = entry.find("=");
-		if (pos == std::string::npos) {
-			key = entry;
-			val = "";
-		} else {
-			key = entry.substr(0, pos);
-			val = entry.substr(pos + 1);
-		}
-
-		/*
-		 * Skip user specifications that are not a member of the
-		 * driver's set of supported options. Have the text format
-		 * input spec converted to the required driver specific type.
-		 */
-		const ConfigKey *cfg;
-		try {
-			cfg = ConfigKey::get_by_identifier(key);
-			if (!cfg)
-				continue;
-			if (driver_opts.find(cfg) == driver_opts.end())
-				continue;
-		} catch (...) {
-			continue;
-		}
-		result[cfg] = cfg->parse_string(val);
-	}
-
-	return result;
-}
-
-bool DeviceManager::driver_supported(shared_ptr<Driver> driver) const
-{
-	/*
-	 * We currently only support devices that can deliver samples at
-	 * a fixed samplerate (i.e. oscilloscopes and logic analysers).
-	 *
-	 * @todo Add support for non-monotonic devices (DMMs, sensors, etc).
-	 */
-	const auto keys = driver->config_keys();
-
-	return keys.count(ConfigKey::LOGIC_ANALYZER) | keys.count(ConfigKey::OSCILLOSCOPE);
-}
-
-list< shared_ptr<devices::HardwareDevice> >
-DeviceManager::driver_scan(
-	shared_ptr<Driver> driver, map<const ConfigKey *, VariantBase> drvopts)
-{
-	list< shared_ptr<devices::HardwareDevice> > driver_devices;
-
-	assert(driver);
-
-	if (!driver_supported(driver))
-		return driver_devices;
+	assert(backend);
 
 	// Remove any device instances from this driver from the device
 	// list. They will not be valid after the scan.
-	devices_.remove_if([&](shared_ptr<devices::HardwareDevice> device) {
-		return device->hardware_device()->driver() == driver; });
+	devices_.remove_if([&](shared_ptr<backend::Device> device) {
+		return device->backend() == backend &&
+			device->driver_name() == driver; });
 
-	try {
-		// Do the scan
-		auto devices = driver->scan(drvopts);
+	list< shared_ptr<backend::Device> > driver_devices =
+		backend->scan(driver, options);
 
-		// Add the scanned devices to the main list, set display names and sort.
-		for (shared_ptr<sigrok::HardwareDevice>& device : devices) {
-			const shared_ptr<devices::HardwareDevice> d(
-				new devices::HardwareDevice(context_, device));
-			driver_devices.push_back(d);
-		}
-
-		devices_.insert(devices_.end(), driver_devices.begin(),
-			driver_devices.end());
-		devices_.sort(bind(&DeviceManager::compare_devices, this, _1, _2));
-		driver_devices.sort(bind(
-			&DeviceManager::compare_devices, this, _1, _2));
-
-	} catch (const sigrok::Error &e) {
-		qWarning() << QApplication::tr("Error when scanning device driver '%1': %2").
-			arg(QString::fromStdString(driver->name()), e.what());
-	}
+	// Add the scanned devices to the main list, set display names and sort.
+	devices_.insert(devices_.end(), driver_devices.begin(),
+		driver_devices.end());
+	devices_.sort(bind(&DeviceManager::compare_devices, this, _1, _2));
+	driver_devices.sort(bind(
+		&DeviceManager::compare_devices, this, _1, _2));
 
 	return driver_devices;
 }
 
 const map<string, string> DeviceManager::get_device_info(
-	shared_ptr<devices::Device> device)
+	shared_ptr<backend::Device> device)
 {
-	map<string, string> result;
-
 	assert(device);
 
-	const shared_ptr<sigrok::Device> sr_dev = device->device();
-	if (sr_dev->vendor().length() > 0)
-		result["vendor"] = sr_dev->vendor();
-	if (sr_dev->model().length() > 0)
-		result["model"] = sr_dev->model();
-	if (sr_dev->version().length() > 0)
-		result["version"] = sr_dev->version();
-	if (sr_dev->serial_number().length() > 0)
-		result["serial_num"] = sr_dev->serial_number();
-	if (sr_dev->connection_id().length() > 0)
-		result["connection_id"] = sr_dev->connection_id();
-
-	return result;
+	return device->info();
 }
 
-const shared_ptr<devices::HardwareDevice> DeviceManager::find_device_from_info(
+const shared_ptr<backend::Device> DeviceManager::find_device_from_info(
 	const map<string, string> search_info)
 {
-	shared_ptr<devices::HardwareDevice> last_resort_dev;
+	shared_ptr<backend::Device> last_resort_dev;
 	map<string, string> dev_info;
 
-	for (shared_ptr<devices::HardwareDevice> dev : devices_) {
+	for (shared_ptr<backend::Device> dev : devices_) {
 		assert(dev);
 		dev_info = get_device_info(dev);
 
@@ -351,8 +251,8 @@ const shared_ptr<devices::HardwareDevice> DeviceManager::find_device_from_info(
 	return last_resort_dev;
 }
 
-bool DeviceManager::compare_devices(shared_ptr<devices::Device> a,
-	shared_ptr<devices::Device> b)
+bool DeviceManager::compare_devices(shared_ptr<backend::Device> a,
+	shared_ptr<backend::Device> b)
 {
 	assert(a);
 	assert(b);

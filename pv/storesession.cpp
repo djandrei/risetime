@@ -17,8 +17,6 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
-#include "config.h"
-
 #include <cassert>
 
 #include "storesession.hpp"
@@ -31,11 +29,9 @@
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/devicemanager.hpp>
-#include <pv/devices/device.hpp>
+#include <pv/backend/error.hpp>
 #include <pv/globalsettings.hpp>
 #include <pv/session.hpp>
-
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 using std::deque;
 using std::ios_base;
@@ -51,17 +47,15 @@ using std::vector;
 
 using Glib::VariantBase;
 
-using sigrok::ConfigKey;
-using sigrok::Error;
-using sigrok::OutputFormat;
-using sigrok::OutputFlag;
+using pv::backend::Error;
+using pv::backend::FileFormat;
 
 namespace pv {
 
 const size_t StoreSession::BlockSize = 10 * 1024 * 1024;
 
 StoreSession::StoreSession(const string &file_name,
-	const shared_ptr<OutputFormat> &output_format,
+	const shared_ptr<FileFormat> &output_format,
 	const map<string, VariantBase> &options,
 	const pair<uint64_t, uint64_t> sample_range,
 	const Session &session) :
@@ -172,30 +166,9 @@ bool StoreSession::start()
 
 	// Begin storing
 	try {
-		const auto context = session_.device_manager().context();
-		auto device = session_.device()->device();
-
-		map<string, Glib::VariantBase> options = options_;
-
-		if (!output_format_->test_flag(OutputFlag::INTERNAL_IO_HANDLING))
-			output_stream_.open(file_name_, ios_base::binary |
-					ios_base::trunc | ios_base::out);
-
-		output_ = output_format_->create_output(file_name_, device, options);
-		auto meta = context->create_meta_packet(
-			{{ConfigKey::SAMPLERATE, Glib::Variant<guint64>::create(
-				any_segment->samplerate())}});
-		output_->receive(meta);
-
-#ifdef HAVE_SR_HEADER_PACKET_DATETIME
-		auto header = context->create_header_packet(session_.get_acquisition_start_time());
-#else
-		Glib::TimeVal start_time;
-		start_time.tv_sec = session_.get_acquisition_start_time().to_unix();
-		start_time.tv_usec = session_.get_acquisition_start_time().get_microsecond();
-		auto header = context->create_header_packet(start_time);
-#endif
-		output_->receive(header);
+		writer_ = session_.device_manager().file_backend().create_writer(
+			output_format_, file_name_, session_.device(), options_,
+			any_segment->samplerate(), session_.get_acquisition_start_time());
 	} catch (Error& error) {
 		error_ = tr("Error while saving: ") + error.what();
 		return false;
@@ -262,7 +235,6 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 	const unsigned int samples_per_block =
 		min(asamples_per_block, lsamples_per_block);
 
-	const auto context = session_.device_manager().context();
 	while (!interrupt_ && sample_count_) {
 		progress_updated();
 
@@ -271,22 +243,13 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 
 		try {
 			for (unsigned int i = 0; i < achannel_list.size(); i++) {
-				shared_ptr<sigrok::Channel> achannel = (achannel_list.at(i))->channel();
+				shared_ptr<backend::Channel> achannel = (achannel_list.at(i))->channel();
 				shared_ptr<data::AnalogSegment> asegment = asegment_list.at(i);
 
 				float *adata = new float[packet_len];
 				asegment->get_samples(start_sample_, start_sample_ + packet_len, adata);
 
-				auto analog = context->create_analog_packet(
-					vector<shared_ptr<sigrok::Channel> >{achannel},
-					(float *)adata, packet_len,
-					sigrok::Quantity::VOLTAGE, sigrok::Unit::VOLT,
-					vector<const sigrok::QuantityFlag *>());
-				const string adata_str = output_->receive(analog);
-
-				if (output_stream_.is_open())
-					output_stream_ << adata_str;
-
+				writer_->send_analog(achannel, adata, packet_len);
 				delete[] adata;
 			}
 
@@ -295,12 +258,7 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 				uint8_t* ldata = new uint8_t[data_size];
 				lsegment->get_samples(start_sample_, start_sample_ + packet_len, ldata);
 
-				auto logic = context->create_logic_packet((void*)ldata, data_size, lunit_size);
-				const string ldata_str = output_->receive(logic);
-
-				if (output_stream_.is_open())
-					output_stream_ << ldata_str;
-
+				writer_->send_logic(ldata, data_size, lunit_size);
 				delete[] ldata;
 			}
 		} catch (Error& error) {
@@ -314,10 +272,7 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 	}
 
 	try {
-		auto dfend = context->create_end_packet();
-		const string ldata_str = output_->receive(dfend);
-		if (output_stream_.is_open())
-			output_stream_ << ldata_str;
+		writer_->end();
 	} catch (Error& error) {
 		error_ = tr("Error while saving: ") + error.what();
 	}
@@ -328,8 +283,7 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 	store_successful();
 	progress_updated();
 
-	output_.reset();
-	output_stream_.close();
+	writer_.reset();
 }
 
 }  // namespace pv

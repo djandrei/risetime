@@ -299,6 +299,20 @@ int main(int argc, char *argv[])
 " HAVE_SR_HEADER_PACKET_DATETIME)
 cmake_pop_check_state()
 
+# Only the sigrok backend may include libsigrok headers.
+file(GLOB_RECURSE PV_CHECKED_SOURCES ${PROJECT_SOURCE_DIR}/pv/*.cpp
+	${PROJECT_SOURCE_DIR}/pv/*.hpp ${PROJECT_SOURCE_DIR}/main.cpp)
+foreach(PV_CHECKED_SOURCE ${PV_CHECKED_SOURCES})
+	if(NOT PV_CHECKED_SOURCE MATCHES "/pv/backend/sigrok/")
+		file(STRINGS ${PV_CHECKED_SOURCE} PV_FORBIDDEN_INCLUDES
+			REGEX "#include[ \t]*[<\"]libsigrok(cxx)?/")
+		if(PV_FORBIDDEN_INCLUDES)
+			message(FATAL_ERROR "${PV_CHECKED_SOURCE} includes a libsigrok "
+				"header. Only pv/backend/sigrok/ may do that.")
+		endif()
+	endif()
+endforeach()
+
 #===============================================================================
 #= System Introspection
 #-------------------------------------------------------------------------------
@@ -376,11 +390,14 @@ set(pulseview_SOURCES
 	pv/data/signalbase.cpp
 	pv/data/signaldata.cpp
 	pv/data/segment.cpp
-	pv/devices/device.cpp
-	pv/devices/file.cpp
-	pv/devices/hardwaredevice.cpp
-	pv/devices/inputfile.cpp
-	pv/devices/sessionfile.cpp
+	pv/backend/config.cpp
+	pv/backend/device.cpp
+	pv/backend/trigger.cpp
+	pv/backend/sigrok/backend.cpp
+	pv/backend/sigrok/config.cpp
+	pv/backend/sigrok/device.cpp
+	pv/backend/sigrok/file.cpp
+	pv/backend/sigrok/strutil.cpp
 	pv/dialogs/connect.cpp
 	pv/dialogs/inputoutputoptions.cpp
 	pv/dialogs/settings.cpp

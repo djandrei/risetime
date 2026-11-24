@@ -49,7 +49,7 @@ public:
 	 * @param parent the parent widget of the dialog.
 	 */
 	InputOutputOptions(const QString &title,
-		const map<string, shared_ptr<sigrok::Option>> &options,
+		const vector<backend::FormatOption> &options,
 		QWidget *parent);
 
 	/**

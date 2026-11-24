@@ -41,9 +41,9 @@
 #include "data/mathsignal.hpp"
 #include "data/signalbase.hpp"
 
-#include "devices/hardwaredevice.hpp"
-#include "devices/inputfile.hpp"
-#include "devices/sessionfile.hpp"
+#include "backend/backend.hpp"
+#include "backend/device.hpp"
+#include "backend/error.hpp"
 
 #include "toolbars/mainbar.hpp"
 
@@ -53,7 +53,6 @@
 #include "views/trace/signal.hpp"
 #include "views/trace/view.hpp"
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 #ifdef ENABLE_FLOW
 #include <gstreamermm.h>
@@ -88,18 +87,12 @@ using std::unique_lock;
 using std::unique_ptr;
 using std::vector;
 
-using sigrok::Analog;
-using sigrok::Channel;
-using sigrok::ConfigKey;
-using sigrok::DatafeedCallbackFunction;
-using sigrok::Error;
-using sigrok::InputFormat;
-using sigrok::Logic;
-using sigrok::Meta;
-using sigrok::Packet;
-using sigrok::Session;
 
 using Glib::VariantBase;
+
+using pv::backend::Channel;
+using pv::backend::ConfigId;
+using pv::backend::Error;
 
 #ifdef ENABLE_FLOW
 using Gst::Bus;
@@ -115,7 +108,6 @@ using pv::views::trace::LogicSignal;
 
 namespace pv {
 
-shared_ptr<sigrok::Context> Session::sr_context;
 
 Session::Session(DeviceManager &device_manager, QString name) :
 	shutting_down_(false),
@@ -137,6 +129,9 @@ Session::~Session()
 	// Stop and join to the thread
 	stop_capture();
 
+	if (device_)
+		device_->set_data_sink(nullptr);
+
 	for (SignalGroup* group : signal_groups_) {
 		group->clear();
 		delete group;
@@ -153,14 +148,7 @@ const DeviceManager& Session::device_manager() const
 	return device_manager_;
 }
 
-shared_ptr<sigrok::Session> Session::session() const
-{
-	if (!device_)
-		return shared_ptr<sigrok::Session>();
-	return device_->session();
-}
-
-shared_ptr<devices::Device> Session::device() const
+shared_ptr<backend::Device> Session::device() const
 {
 	return device_;
 }
@@ -311,10 +299,7 @@ void Session::save_settings(QSettings &settings) const
 	list<string> key_list;
 
 	if (device_) {
-		shared_ptr<devices::HardwareDevice> hw_device =
-			dynamic_pointer_cast< devices::HardwareDevice >(device_);
-
-		if (hw_device) {
+		if (device_->kind() == backend::DeviceKind::Hardware) {
 			settings.setValue("device_type", "hardware");
 			settings.beginGroup("device");
 
@@ -347,24 +332,18 @@ void Session::save_settings(QSettings &settings) const
 			settings.setValue("filename", fi.absoluteFilePath());
 			settings.endGroup();
 		} else {
-			shared_ptr<devices::SessionFile> sessionfile_device =
-				dynamic_pointer_cast<devices::SessionFile>(device_);
-
-			if (sessionfile_device) {
+			if (device_->kind() == backend::DeviceKind::SessionFile) {
 				settings.setValue("device_type", "sessionfile");
 				settings.beginGroup("device");
 				settings.setValue("filename", QString::fromStdString(
-					sessionfile_device->full_name()));
+					device_->full_name()));
 				settings.endGroup();
 			}
 
-			shared_ptr<devices::InputFile> inputfile_device =
-				dynamic_pointer_cast<devices::InputFile>(device_);
-
-			if (inputfile_device) {
+			if (device_->kind() == backend::DeviceKind::InputFile) {
 				settings.setValue("device_type", "inputfile");
 				settings.beginGroup("device");
-				inputfile_device->save_meta_to_settings(settings);
+				device_->save_meta_to_settings(settings);
 				settings.endGroup();
 			}
 		}
@@ -468,7 +447,7 @@ void Session::restore_setup(QSettings &settings)
 
 void Session::restore_settings(QSettings &settings)
 {
-	shared_ptr<devices::Device> device;
+	shared_ptr<backend::Device> device;
 
 	const QString device_type = settings.value("device_type").toString();
 
@@ -514,14 +493,13 @@ void Session::restore_settings(QSettings &settings)
 			settings.endGroup();
 
 			if (QFileInfo(filename).isReadable())
-				device = make_shared<devices::SessionFile>(device_manager_.context(),
+				device = device_manager_.file_backend().create_session_file(
 					filename.toStdString());
 		}
 
 		if (device_type == "inputfile") {
 			settings.beginGroup("device");
-			device = make_shared<devices::InputFile>(device_manager_.context(),
-				settings);
+			device = device_manager_.file_backend().restore_input_file(settings);
 			settings.endGroup();
 		}
 
@@ -535,7 +513,7 @@ void Session::restore_settings(QSettings &settings)
 				qDebug() << "Session error:" << infoMessage; });
 
 			set_name(QString::fromStdString(
-				dynamic_pointer_cast<devices::File>(device)->display_name(device_manager_)));
+				device->display_name(device_manager_)));
 
 			if (!filename.isEmpty()) {
 				// Only set the save path if we load an srzip file
@@ -548,7 +526,7 @@ void Session::restore_settings(QSettings &settings)
 	}
 }
 
-void Session::select_device(shared_ptr<devices::Device> device)
+void Session::select_device(shared_ptr<backend::Device> device)
 {
 	try {
 		if (device)
@@ -560,15 +538,17 @@ void Session::select_device(shared_ptr<devices::Device> device)
 	}
 }
 
-void Session::set_device(shared_ptr<devices::Device> device)
+void Session::set_device(shared_ptr<backend::Device> device)
 {
 	assert(device);
 
 	// Ensure we are not capturing before setting the device
 	stop_capture();
 
-	if (device_)
+	if (device_) {
+		device_->set_data_sink(nullptr);
 		device_->close();
+	}
 
 	device_.reset();
 
@@ -599,7 +579,7 @@ void Session::set_device(shared_ptr<devices::Device> device)
 	cur_logic_segment_.reset();
 
 	for (auto& entry : cur_analog_segments_) {
-		shared_ptr<sigrok::Channel>(entry.first).reset();
+		shared_ptr<backend::Channel>(entry.first).reset();
 		shared_ptr<data::AnalogSegment>(entry.second).reset();
 	}
 
@@ -614,16 +594,13 @@ void Session::set_device(shared_ptr<devices::Device> device)
 	} catch (const QString &e) {
 		device_.reset();
 		MainWindow::show_session_error(tr("Failed to open device"), e);
-	} catch (const sigrok::Error &e) {
+	} catch (const Error &e) {
 		device_.reset();
 		MainWindow::show_session_error(tr("Failed to open device"), QString(e.what()));
 	}
 
 	if (device_) {
-		device_->session()->add_datafeed_callback([=]
-			(shared_ptr<sigrok::Device> device, shared_ptr<Packet> packet) {
-				data_feed_in(device, packet);
-			});
+		device_->set_data_sink(this);
 
 		update_signals();
 	}
@@ -633,7 +610,7 @@ void Session::set_device(shared_ptr<devices::Device> device)
 
 void Session::set_default_device()
 {
-	const list< shared_ptr<devices::HardwareDevice> > &devices =
+	const list< shared_ptr<backend::Device> > &devices =
 		device_manager_.devices();
 
 	if (devices.empty())
@@ -641,94 +618,38 @@ void Session::set_default_device()
 
 	// Try and find the demo device and select that by default
 	const auto iter = find_if(devices.begin(), devices.end(),
-		[] (const shared_ptr<devices::HardwareDevice> &d) {
-			return d->hardware_device()->driver()->name() == "demo"; });
+		[] (const shared_ptr<backend::Device> &d) {
+			return d->driver_name() == "demo"; });
 	set_device((iter == devices.end()) ? devices.front() : *iter);
 }
 
 bool Session::using_file_device() const
 {
-	shared_ptr<devices::SessionFile> sessionfile_device =
-		dynamic_pointer_cast<devices::SessionFile>(device_);
-
-	shared_ptr<devices::InputFile> inputfile_device =
-		dynamic_pointer_cast<devices::InputFile>(device_);
-
-	return (sessionfile_device || inputfile_device);
-}
-
-/**
- * Convert generic options to data types that are specific to InputFormat.
- *
- * @param[in] user_spec Vector of tokenized words, string format.
- * @param[in] fmt_opts Input format's options, result of InputFormat::options().
- *
- * @return Map of options suitable for InputFormat::create_input().
- */
-map<string, Glib::VariantBase>
-Session::input_format_options(vector<string> user_spec,
-		map<string, shared_ptr<Option>> fmt_opts)
-{
-	map<string, Glib::VariantBase> result;
-
-	for (auto& entry : user_spec) {
-		/*
-		 * Split key=value specs. Accept entries without separator
-		 * (for simplified boolean specifications).
-		 */
-		string key, val;
-		size_t pos = entry.find("=");
-		if (pos == std::string::npos) {
-			key = entry;
-			val = "";
-		} else {
-			key = entry.substr(0, pos);
-			val = entry.substr(pos + 1);
-		}
-
-		/*
-		 * Skip user specifications that are not a member of the
-		 * format's set of supported options. Have the text input
-		 * spec converted to the required input format specific
-		 * data type.
-		 */
-		auto found = fmt_opts.find(key);
-		if (found == fmt_opts.end()) {
-			qCritical() << "Supplied input option" << QString::fromStdString(key) <<
-				"is not a valid option for this input module, it will be ignored!";
-			continue;
-		}
-
-		shared_ptr<Option> opt = found->second;
-		result[key] = opt->parse_string(val);
-	}
-
-	return result;
+	return device_ && (device_->kind() != backend::DeviceKind::Hardware);
 }
 
 void Session::load_init_file(const string &file_name,
 	const string &format, const string &setup_file_name)
 {
-	shared_ptr<InputFormat> input_format;
+	shared_ptr<backend::FileFormat> input_format;
 	map<string, Glib::VariantBase> input_opts;
 
 	if (!format.empty()) {
-		const map<string, shared_ptr<InputFormat> > formats =
-			device_manager_.context()->input_formats();
+		const vector< shared_ptr<backend::FileFormat> > formats =
+			device_manager_.file_backend().input_formats();
 		auto user_opts = pv::util::split_string(format, ":");
 		string user_name = user_opts.front();
 		user_opts.erase(user_opts.begin());
 		const auto iter = find_if(formats.begin(), formats.end(),
-			[&](const pair<string, shared_ptr<InputFormat> > f) {
-				return f.first == user_name; });
+			[&](const shared_ptr<backend::FileFormat> &f) {
+				return f->name() == user_name; });
 		if (iter == formats.end()) {
 			MainWindow::show_session_error(tr("Error"),
 				tr("Unexpected input format: %1").arg(QString::fromStdString(format)));
 			return;
 		}
-		input_format = (*iter).second;
-		input_opts = input_format_options(user_opts,
-			input_format->options());
+		input_format = *iter;
+		input_opts = input_format->parse_options(user_opts);
 	}
 
 	load_file(QString::fromStdString(file_name), QString::fromStdString(setup_file_name),
@@ -736,27 +657,24 @@ void Session::load_init_file(const string &file_name,
 }
 
 void Session::load_file(QString file_name, QString setup_file_name,
-	shared_ptr<sigrok::InputFormat> format, const map<string, Glib::VariantBase> &options)
+	shared_ptr<backend::FileFormat> format, const map<string, Glib::VariantBase> &options)
 {
 	const QString errorMessage(
 		QString("Failed to load file %1").arg(file_name));
 
 	// In the absence of a caller's format spec, try to auto detect.
 	// Assume "sigrok session file" upon lookup miss.
-	if (!format)
-		format = device_manager_.context()->input_format_match(file_name.toStdString());
 	try {
+		if (!format)
+			format = device_manager_.file_backend().input_format_match(
+				file_name.toStdString());
+
 		if (format)
-			set_device(shared_ptr<devices::Device>(
-				new devices::InputFile(
-					device_manager_.context(),
-					file_name.toStdString(),
-					format, options)));
+			set_device(device_manager_.file_backend().create_input_file(
+				file_name.toStdString(), format, options));
 		else
-			set_device(shared_ptr<devices::Device>(
-				new devices::SessionFile(
-					device_manager_.context(),
-					file_name.toStdString())));
+			set_device(device_manager_.file_backend().create_session_file(
+				file_name.toStdString()));
 	} catch (Error& e) {
 		MainWindow::show_session_error(tr("Failed to load %1").arg(file_name), e.what());
 		return;
@@ -785,7 +703,7 @@ void Session::load_file(QString file_name, QString setup_file_name,
 		Q_EMIT session_error_raised(errorMessage, infoMessage); });
 
 	// Only set save path if we loaded an srzip file
-	if (dynamic_pointer_cast<devices::SessionFile>(device_))
+	if (device_->kind() == backend::DeviceKind::SessionFile)
 		set_save_path(QFileInfo(file_name).absolutePath());
 
 	set_name(QFileInfo(file_name).fileName());
@@ -807,9 +725,8 @@ void Session::start_capture(function<void (const QString)> error_handler)
 	stop_capture();
 
 	// Check that at least one channel is enabled
-	const shared_ptr<sigrok::Device> sr_dev = device_->device();
-	if (sr_dev) {
-		const auto channels = sr_dev->channels();
+	if (device_->is_valid()) {
+		const auto channels = device_->channels();
 		if (!any_of(channels.begin(), channels.end(),
 			[](shared_ptr<Channel> channel) {
 				return channel->enabled(); })) {
@@ -827,10 +744,7 @@ void Session::start_capture(function<void (const QString)> error_handler)
 
 	// Revert name back to default name (e.g. "Session 1") for real devices
 	// as the (possibly saved) data is gone. File devices keep their name.
-	shared_ptr<devices::HardwareDevice> hw_device =
-		dynamic_pointer_cast< devices::HardwareDevice >(device_);
-
-	if (hw_device) {
+	if (device_->kind() == backend::DeviceKind::Hardware) {
 		name_ = default_name_;
 		name_changed();
 	}
@@ -1092,8 +1006,7 @@ void Session::update_signals()
 
 	lock_guard<recursive_mutex> lock(data_mutex_);
 
-	const shared_ptr<sigrok::Device> sr_dev = device_->device();
-	if (!sr_dev) {
+	if (!device_->is_valid()) {
 		signalbases_.clear();
 		logic_data_.reset();
 		for (shared_ptr<views::ViewBase>& view : views_) {
@@ -1106,11 +1019,11 @@ void Session::update_signals()
 	}
 
 	// Detect what data types we will receive
-	auto channels = sr_dev->channels();
+	auto channels = device_->channels();
 	unsigned int logic_channel_count = count_if(
 		channels.begin(), channels.end(),
 		[] (shared_ptr<Channel> channel) {
-			return channel->type() == sigrok::ChannelType::LOGIC; });
+			return channel->type() == backend::ChannelType::Logic; });
 
 	// Create a common data container for the logic signalbases
 	{
@@ -1126,7 +1039,7 @@ void Session::update_signals()
 	}
 
 	// Create signalbases if necessary
-	for (auto channel : sr_dev->channels()) {
+	for (auto channel : channels) {
 
 		// Try to find the channel in the list of existing signalbases
 		const auto iter = find_if(signalbases_.cbegin(), signalbases_.cend(),
@@ -1135,8 +1048,8 @@ void Session::update_signals()
 		// Not found, let's make a signalbase for it
 		if (iter == signalbases_.cend()) {
 			shared_ptr<SignalBase> signalbase;
-			switch(channel->type()->id()) {
-			case SR_CHANNEL_LOGIC:
+			switch (channel->type()) {
+			case backend::ChannelType::Logic:
 				signalbase = make_shared<data::SignalBase>(channel, data::SignalBase::LogicChannel);
 				signalbases_.push_back(signalbase);
 
@@ -1147,7 +1060,7 @@ void Session::update_signals()
 					signalbase.get(), SLOT(on_capture_state_changed(int)));
 				break;
 
-			case SR_CHANNEL_ANALOG:
+			case backend::ChannelType::Analog:
 				signalbase = make_shared<data::SignalBase>(channel, data::SignalBase::AnalogChannel);
 				signalbases_.push_back(signalbase);
 
@@ -1164,14 +1077,12 @@ void Session::update_signals()
 
 	// Create and assign default signal groups if needed
 	if (signal_groups_.empty()) {
-		for (auto& entry : sr_dev->channel_groups()) {
-			const shared_ptr<sigrok::ChannelGroup>& group = entry.second;
-
+		for (const shared_ptr<backend::ChannelGroup>& group : device_->channel_groups()) {
 			if (group->channels().size() <= 1)
 				continue;
 
-			SignalGroup* sg = new SignalGroup(QString::fromStdString(entry.first));
-			for (const shared_ptr<sigrok::Channel>& channel : group->channels()) {
+			SignalGroup* sg = new SignalGroup(QString::fromStdString(group->name()));
+			for (const shared_ptr<backend::Channel>& channel : group->channels()) {
 				for (shared_ptr<data::SignalBase> s : signalbases_) {
 					if (s->channel() == channel) {
 						sg->append_signal(s);
@@ -1217,7 +1128,7 @@ void Session::update_signals()
 }
 
 shared_ptr<data::SignalBase> Session::signalbase_from_channel(
-	shared_ptr<sigrok::Channel> channel) const
+	shared_ptr<backend::Channel> channel) const
 {
 	for (shared_ptr<data::SignalBase> sig : signalbases_) {
 		assert(sig);
@@ -1264,7 +1175,7 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 		return;
 
 	try {
-		cur_samplerate_ = device_->read_config<uint64_t>(ConfigKey::SAMPLERATE);
+		cur_samplerate_ = device_->read_config(ConfigId::Samplerate);
 	} catch (Error& e) {
 		cur_samplerate_ = 0;
 	}
@@ -1288,8 +1199,8 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 		return;
 	}
 
-	set_capture_state(device_->session()->trigger() ?
-		AwaitingTrigger : Running);
+	set_capture_state(device_->trigger().empty() ?
+		Running : AwaitingTrigger);
 
 	try {
 		device_->run();
@@ -1314,10 +1225,7 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 	free_unused_memory();
 
 	// We now have unsaved data unless we just "captured" from a file
-	shared_ptr<devices::File> file_device =
-		dynamic_pointer_cast<devices::File>(device_);
-
-	if (!file_device)
+	if (device_->kind() == backend::DeviceKind::Hardware)
 		data_saved_ = false;
 
 	if (out_of_memory_)
@@ -1345,7 +1253,7 @@ void Session::signal_new_segment()
 		if (cur_logic_segment_) {
 			new_segment_id = logic_data_->get_segment_count() - 1;
 		} else {
-			shared_ptr<sigrok::Channel> any_channel =
+			shared_ptr<backend::Channel> any_channel =
 				(*cur_analog_segments_.begin()).first;
 
 			shared_ptr<data::SignalBase> base = signalbase_from_channel(any_channel);
@@ -1410,11 +1318,8 @@ Gst::FlowReturn Session::on_gst_new_sample()
 		Gst::MapInfo mapinfo;
 		buf_mem->map(mapinfo, Gst::MAP_READ);
 
-		shared_ptr<sigrok::Packet> logic_packet =
-			sr_context->create_logic_packet(mapinfo.get_data(), buf->get_size(), 1);
-
 		try {
-			feed_in_logic(dynamic_pointer_cast<sigrok::Logic>(logic_packet->payload()));
+			append_logic((const uint8_t*)mapinfo.get_data(), buf->get_size(), 1);
 		} catch (bad_alloc&) {
 			out_of_memory_ = true;
 			device_->stop();
@@ -1429,28 +1334,19 @@ Gst::FlowReturn Session::on_gst_new_sample()
 }
 #endif
 
-void Session::feed_in_header()
+void Session::feed_header()
 {
 	// Nothing to do here for now
 }
 
-void Session::feed_in_meta(shared_ptr<Meta> meta)
+void Session::feed_samplerate(uint64_t samplerate)
 {
-	for (auto& entry : meta->config()) {
-		switch (entry.first->id()) {
-		case SR_CONF_SAMPLERATE:
-			cur_samplerate_ = g_variant_get_uint64(entry.second.gobj());
-			break;
-		default:
-			qDebug() << "Received meta data key" << entry.first->id() << ", ignoring.";
-			break;
-		}
-	}
+	cur_samplerate_ = samplerate;
 
 	signals_changed();
 }
 
-void Session::feed_in_trigger()
+void Session::feed_trigger()
 {
 	// The channel containing most samples should be most accurate
 	uint64_t sample_count = 0;
@@ -1490,12 +1386,12 @@ void Session::feed_in_trigger()
 	trigger_event(segment_id, timestamp);
 }
 
-void Session::feed_in_frame_begin()
+void Session::feed_frame_begin()
 {
 	frame_began_ = true;
 }
 
-void Session::feed_in_frame_end()
+void Session::feed_frame_end()
 {
 	if (!frame_began_)
 		return;
@@ -1520,19 +1416,42 @@ void Session::feed_in_frame_end()
 	signal_segment_completed();
 }
 
-void Session::feed_in_logic(shared_ptr<sigrok::Logic> logic)
+void Session::feed_logic(const uint8_t *data, size_t data_size,
+	unsigned int unit_size)
 {
-	if (logic->data_length() == 0) {
+	try {
+		append_logic(data, data_size, unit_size);
+	} catch (bad_alloc&) {
+		out_of_memory_ = true;
+		device_->stop();
+	}
+}
+
+void Session::feed_analog(const vector< shared_ptr<Channel> > &channels,
+	const float *data, size_t num_samples)
+{
+	try {
+		append_analog(channels, data, num_samples);
+	} catch (bad_alloc&) {
+		out_of_memory_ = true;
+		device_->stop();
+	}
+}
+
+void Session::append_logic(const uint8_t *data, size_t data_size,
+	unsigned int unit_size)
+{
+	if (data_size == 0) {
 		qDebug() << "WARNING: Received logic packet with 0 samples.";
 		return;
 	}
 
-	if (logic->unit_size() > 8)
+	if (unit_size > 8)
 		throw QString(tr("Can't handle more than 64 logic channels."));
 
 	if (!cur_samplerate_)
 		try {
-			cur_samplerate_ = device_->read_config<uint64_t>(ConfigKey::SAMPLERATE);
+			cur_samplerate_ = device_->read_config(ConfigId::Samplerate);
 		} catch (Error& e) {
 			// Do nothing
 		}
@@ -1553,13 +1472,13 @@ void Session::feed_in_logic(shared_ptr<sigrok::Logic> logic)
 		// Create a new data segment
 		cur_logic_segment_ = make_shared<data::LogicSegment>(
 			*logic_data_, logic_data_->get_segment_count(),
-			logic->unit_size(), cur_samplerate_);
+			unit_size, cur_samplerate_);
 		logic_data_->push_segment(cur_logic_segment_);
 
 		signal_new_segment();
 	}
 
-	cur_logic_segment_->append_payload(logic);
+	cur_logic_segment_->append_payload((void*)data, data_size);
 
 	segment_sample_count_[highest_segment_id_] =
 		max(segment_sample_count_[highest_segment_id_], cur_logic_segment_->get_sample_count());
@@ -1567,32 +1486,29 @@ void Session::feed_in_logic(shared_ptr<sigrok::Logic> logic)
 	data_received();
 }
 
-void Session::feed_in_analog(shared_ptr<sigrok::Analog> analog)
+void Session::append_analog(const vector< shared_ptr<Channel> > &channels,
+	const float *data, size_t num_samples)
 {
-	if (analog->num_samples() == 0) {
+	if (num_samples == 0) {
 		qDebug() << "WARNING: Received analog packet with 0 samples.";
 		return;
 	}
 
 	if (!cur_samplerate_)
 		try {
-			cur_samplerate_ = device_->read_config<uint64_t>(ConfigKey::SAMPLERATE);
+			cur_samplerate_ = device_->read_config(ConfigId::Samplerate);
 		} catch (Error& e) {
 			// Do nothing
 		}
 
 	lock_guard<recursive_mutex> lock(data_mutex_);
 
-	const vector<shared_ptr<Channel>> channels = analog->channels();
 	bool sweep_beginning = false;
-
-	unique_ptr<float[]> data(new float[analog->num_samples() * channels.size()]);
-	analog->get_data_as_float(data.get());
 
 	if (signalbases_.empty())
 		update_signals();
 
-	float *channel_data = data.get();
+	const float *channel_data = data;
 	for (auto& channel : channels) {
 		shared_ptr<data::AnalogSegment> segment;
 
@@ -1628,7 +1544,7 @@ void Session::feed_in_analog(shared_ptr<sigrok::Analog> analog)
 		assert(segment);
 
 		// Append the samples in the segment
-		segment->append_interleaved_samples(channel_data++, analog->num_samples(),
+		segment->append_interleaved_samples(channel_data++, num_samples,
 			channels.size());
 
 		segment_sample_count_[highest_segment_id_] =
@@ -1643,77 +1559,23 @@ void Session::feed_in_analog(shared_ptr<sigrok::Analog> analog)
 	data_received();
 }
 
-void Session::data_feed_in(shared_ptr<sigrok::Device> device,
-	shared_ptr<Packet> packet)
+void Session::feed_end()
 {
-	(void)device;
+	// Strictly speaking, this is performed when a frame end marker was
+	// received, so there's no point doing this again. However, not all
+	// devices use frames, and for those devices, we need to do it here.
+	lock_guard<recursive_mutex> lock(data_mutex_);
 
-	assert(device);
-	assert(device == device_->device());
-	assert(packet);
+	if (cur_logic_segment_)
+		cur_logic_segment_->set_complete();
 
-	switch (packet->type()->id()) {
-	case SR_DF_HEADER:
-		feed_in_header();
-		break;
-
-	case SR_DF_META:
-		feed_in_meta(dynamic_pointer_cast<Meta>(packet->payload()));
-		break;
-
-	case SR_DF_TRIGGER:
-		feed_in_trigger();
-		break;
-
-	case SR_DF_LOGIC:
-		try {
-			feed_in_logic(dynamic_pointer_cast<Logic>(packet->payload()));
-		} catch (bad_alloc&) {
-			out_of_memory_ = true;
-			device_->stop();
-		}
-		break;
-
-	case SR_DF_ANALOG:
-		try {
-			feed_in_analog(dynamic_pointer_cast<Analog>(packet->payload()));
-		} catch (bad_alloc&) {
-			out_of_memory_ = true;
-			device_->stop();
-		}
-		break;
-
-	case SR_DF_FRAME_BEGIN:
-		feed_in_frame_begin();
-		break;
-
-	case SR_DF_FRAME_END:
-		feed_in_frame_end();
-		break;
-
-	case SR_DF_END:
-		// Strictly speaking, this is performed when a frame end marker was
-		// received, so there's no point doing this again. However, not all
-		// devices use frames, and for those devices, we need to do it here.
-		{
-			lock_guard<recursive_mutex> lock(data_mutex_);
-
-			if (cur_logic_segment_)
-				cur_logic_segment_->set_complete();
-
-			for (auto& entry : cur_analog_segments_) {
-				shared_ptr<data::AnalogSegment> segment = entry.second;
-				segment->set_complete();
-			}
-
-			cur_logic_segment_.reset();
-			cur_analog_segments_.clear();
-		}
-		break;
-
-	default:
-		break;
+	for (auto& entry : cur_analog_segments_) {
+		shared_ptr<data::AnalogSegment> segment = entry.second;
+		segment->set_complete();
 	}
+
+	cur_logic_segment_.reset();
+	cur_analog_segments_.clear();
 }
 
 void Session::on_data_saved()

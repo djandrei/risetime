@@ -22,7 +22,7 @@
 #include <libsigrokdecode/libsigrokdecode.h>
 #endif
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
 
 #include "pv/session.hpp"
 #include "pv/util.hpp"

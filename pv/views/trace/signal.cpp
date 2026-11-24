@@ -28,7 +28,7 @@
 #include <QLineEdit>
 #include <QMenu>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
 
 #include "pv/data/signalbase.hpp"
 

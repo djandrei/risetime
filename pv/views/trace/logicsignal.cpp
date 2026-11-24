@@ -35,11 +35,10 @@
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/devicemanager.hpp>
-#include <pv/devices/device.hpp>
+#include <pv/backend/device.hpp>
 #include <pv/globalsettings.hpp>
 #include <pv/session.hpp>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 using std::deque;
 using std::max;
@@ -51,11 +50,8 @@ using std::pair;
 using std::shared_ptr;
 using std::vector;
 
-using sigrok::ConfigKey;
-using sigrok::Capability;
-using sigrok::Trigger;
-using sigrok::TriggerMatch;
-using sigrok::TriggerMatchType;
+using pv::backend::TriggerMatch;
+using pv::backend::TriggerSpec;
 
 using pv::data::LogicSegment;
 
@@ -109,12 +105,12 @@ LogicSignal::LogicSignal(pv::Session &session, shared_ptr<data::SignalBase> base
 
 	/* Populate this channel's trigger setting with whatever we
 	 * find in the current session trigger, if anything. */
-	trigger_match_ = nullptr;
-	if (shared_ptr<Trigger> trigger = session_.session()->trigger())
-		for (auto stage : trigger->stages())
-			for (auto match : stage->matches())
-				if (match->channel() == base_->channel())
-					trigger_match_ = match->type();
+	trigger_match_ = 0;
+	if (session_.device())
+		for (const TriggerSpec::Stage &stage : session_.device()->trigger().stages)
+			for (const TriggerSpec::Match &match : stage)
+				if (match.channel == base_->channel())
+					trigger_match_ = (int)match.type;
 }
 
 std::map<QString, QVariant> LogicSignal::save_settings() const
@@ -314,9 +310,7 @@ void LogicSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 			const int y = get_visual_y();
 
 			for (int32_t type_id : trigger_types_) {
-				const TriggerMatchType *const type =
-					TriggerMatchType::get(type_id);
-				if (trigger_match_ != type || type_id < 0 ||
+				if (trigger_match_ != type_id || type_id < 0 ||
 					(size_t)type_id >= countof(TriggerMarkerIcons) ||
 					!TriggerMarkerIcons[type_id])
 					continue;
@@ -456,49 +450,33 @@ const vector<int32_t> LogicSignal::get_trigger_types() const
 	if (!session_.device())
 		return vector<int32_t>();
 
-	const auto sr_dev = session_.device()->device();
-	if (sr_dev->config_check(ConfigKey::TRIGGER_MATCH, Capability::LIST)) {
-		const Glib::VariantContainerBase gvar =
-			sr_dev->config_list(ConfigKey::TRIGGER_MATCH);
+	vector<int32_t> ttypes;
+	for (const TriggerMatch match : session_.device()->trigger_matches())
+		ttypes.push_back((int32_t)match);
 
-		vector<int32_t> ttypes;
-
-		for (unsigned int i = 0; i < gvar.get_n_children(); i++) {
-			Glib::VariantBase tmp_vb;
-			gvar.get_child(tmp_vb, i);
-
-			Glib::Variant<int32_t> tmp_v =
-				Glib::VariantBase::cast_dynamic< Glib::Variant<int32_t> >(tmp_vb);
-
-			ttypes.push_back(tmp_v.get());
-		}
-
-		return ttypes;
-	} else {
-		return vector<int32_t>();
-	}
+	return ttypes;
 }
 
-QAction* LogicSignal::action_from_trigger_type(const TriggerMatchType *type)
+QAction* LogicSignal::action_from_trigger_type(int type)
 {
 	QAction *action;
 
 	action = trigger_none_;
 	if (type) {
-		switch (type->id()) {
-		case SR_TRIGGER_ZERO:
+		switch ((TriggerMatch)type) {
+		case TriggerMatch::Zero:
 			action = trigger_low_;
 			break;
-		case SR_TRIGGER_ONE:
+		case TriggerMatch::One:
 			action = trigger_high_;
 			break;
-		case SR_TRIGGER_RISING:
+		case TriggerMatch::Rising:
 			action = trigger_rising_;
 			break;
-		case SR_TRIGGER_FALLING:
+		case TriggerMatch::Falling:
 			action = trigger_falling_;
 			break;
-		case SR_TRIGGER_EDGE:
+		case TriggerMatch::Edge:
 			action = trigger_change_;
 			break;
 		default:
@@ -509,20 +487,20 @@ QAction* LogicSignal::action_from_trigger_type(const TriggerMatchType *type)
 	return action;
 }
 
-const TriggerMatchType *LogicSignal::trigger_type_from_action(QAction *action)
+int LogicSignal::trigger_type_from_action(QAction *action)
 {
 	if (action == trigger_low_)
-		return TriggerMatchType::ZERO;
+		return (int)TriggerMatch::Zero;
 	else if (action == trigger_high_)
-		return TriggerMatchType::ONE;
+		return (int)TriggerMatch::One;
 	else if (action == trigger_rising_)
-		return TriggerMatchType::RISING;
+		return (int)TriggerMatch::Rising;
 	else if (action == trigger_falling_)
-		return TriggerMatchType::FALLING;
+		return (int)TriggerMatch::Falling;
 	else if (action == trigger_change_)
-		return TriggerMatchType::EDGE;
+		return (int)TriggerMatch::Edge;
 	else
-		return nullptr;
+		return 0;
 }
 
 void LogicSignal::populate_popup_form(QWidget *parent, QFormLayout *form)
@@ -548,11 +526,9 @@ void LogicSignal::populate_popup_form(QWidget *parent, QFormLayout *form)
 		trigger_none_->setChecked(!trigger_match_);
 
 		for (auto type_id : trig_types) {
-			const TriggerMatchType *const type =
-				TriggerMatchType::get(type_id);
-			QAction *const action = action_from_trigger_type(type);
+			QAction *const action = action_from_trigger_type(type_id);
 			trigger_bar_->addAction(action);
-			action->setChecked(trigger_match_ == type);
+			action->setChecked(trigger_match_ == type_id);
 		}
 
 		// Only allow triggers to be changed when we're stopped
@@ -566,39 +542,36 @@ void LogicSignal::populate_popup_form(QWidget *parent, QFormLayout *form)
 
 void LogicSignal::modify_trigger()
 {
-	auto trigger = session_.session()->trigger();
-	auto new_trigger = session_.device_manager().context()->create_trigger("pulseview");
+	const TriggerSpec trigger = session_.device()->trigger();
+	TriggerSpec new_trigger;
 
-	if (trigger) {
-		for (auto stage : trigger->stages()) {
-			const auto &matches = stage->matches();
-			if (none_of(matches.begin(), matches.end(),
-			    [&](shared_ptr<TriggerMatch> match) {
-					return match->channel() != base_->channel(); }))
+	for (const TriggerSpec::Stage &stage : trigger.stages) {
+		if (none_of(stage.begin(), stage.end(),
+		    [&](const TriggerSpec::Match &match) {
+				return match.channel != base_->channel(); }))
+			continue;
+
+		TriggerSpec::Stage new_stage;
+		for (const TriggerSpec::Match &match : stage) {
+			if (match.channel == base_->channel())
 				continue;
-
-			auto new_stage = new_trigger->add_stage();
-			for (auto match : stage->matches()) {
-				if (match->channel() == base_->channel())
-					continue;
-				new_stage->add_match(match->channel(), match->type());
-			}
+			new_stage.push_back(match);
 		}
+		new_trigger.stages.push_back(new_stage);
 	}
 
 	if (trigger_match_) {
 		// Until we can let the user decide how to group trigger matches
 		// into stages, put all of the matches into a single stage --
 		// most devices only support a single trigger stage.
-		if (new_trigger->stages().empty())
-			new_trigger->add_stage();
+		if (new_trigger.stages.empty())
+			new_trigger.stages.emplace_back();
 
-		new_trigger->stages().back()->add_match(base_->channel(),
-			trigger_match_);
+		new_trigger.stages.back().push_back({base_->channel(),
+			(TriggerMatch)trigger_match_});
 	}
 
-	session_.session()->set_trigger(
-		new_trigger->stages().empty() ? nullptr : new_trigger);
+	session_.device()->set_trigger(new_trigger);
 
 	if (owner_)
 		owner_->row_item_appearance_changed(false, true);

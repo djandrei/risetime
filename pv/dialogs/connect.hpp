@@ -34,20 +34,20 @@
 #include <QSpinBox>
 #include <QVBoxLayout>
 
+#include <string>
+#include <utility>
+#include <vector>
+
 using std::shared_ptr;
 
-namespace sigrok {
-class Driver;
-}
-
 namespace pv {
-namespace devices {
-class HardwareDevice;
+namespace backend {
+class Backend;
+class Device;
 }
 }
 
-Q_DECLARE_METATYPE(shared_ptr<sigrok::Driver>);
-Q_DECLARE_METATYPE(shared_ptr<pv::devices::HardwareDevice>);
+Q_DECLARE_METATYPE(shared_ptr<pv::backend::Device>);
 
 namespace pv {
 
@@ -62,12 +62,12 @@ class Connect : public QDialog
 public:
 	Connect(QWidget *parent, pv::DeviceManager &device_manager);
 
-	shared_ptr<devices::HardwareDevice> get_selected_device() const;
+	shared_ptr<backend::Device> get_selected_device() const;
 
 private:
 	void populate_drivers();
 
-	void populate_serials(shared_ptr<sigrok::Driver> driver);
+	void populate_serials(int index);
 
 	void unset_connection();
 
@@ -81,6 +81,7 @@ private Q_SLOTS:
 
 private:
 	pv::DeviceManager &device_manager_;
+	std::vector< std::pair<backend::Backend*, std::string> > driver_entries_;
 
 	QVBoxLayout layout_;
 

@@ -37,9 +37,6 @@
 
 #include <pv/data/mathsignal.hpp>
 #include <pv/devicemanager.hpp>
-#include <pv/devices/hardwaredevice.hpp>
-#include <pv/devices/inputfile.hpp>
-#include <pv/devices/sessionfile.hpp>
 #include <pv/dialogs/connect.hpp>
 #include <pv/dialogs/inputoutputoptions.hpp>
 #include <pv/dialogs/storeprogress.hpp>
@@ -54,7 +51,9 @@
 #include <pv/data/decodesignal.hpp>
 #endif
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <pv/backend/backend.hpp>
+#include <pv/backend/device.hpp>
+#include <pv/backend/error.hpp>
 
 using std::back_inserter;
 using std::copy;
@@ -70,11 +69,9 @@ using std::shared_ptr;
 using std::string;
 using std::vector;
 
-using sigrok::Capability;
-using sigrok::ConfigKey;
-using sigrok::Error;
-using sigrok::InputFormat;
-using sigrok::OutputFormat;
+using pv::backend::ConfigId;
+using pv::backend::Error;
+using pv::backend::FileFormat;
 
 using boost::algorithm::join;
 
@@ -175,16 +172,16 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 		this, SLOT(on_actionSaveSetup_triggered()));
 
 	widgets::ExportMenu *menu_file_export = new widgets::ExportMenu(this,
-		session.device_manager().context());
+		session.device_manager().file_backend().output_formats());
 	menu_file_export->setTitle(tr("&Export"));
-	connect(menu_file_export, SIGNAL(format_selected(shared_ptr<sigrok::OutputFormat>)),
-		this, SLOT(export_file(shared_ptr<sigrok::OutputFormat>)));
+	connect(menu_file_export, SIGNAL(format_selected(shared_ptr<pv::backend::FileFormat>)),
+		this, SLOT(export_file(shared_ptr<pv::backend::FileFormat>)));
 
 	widgets::ImportMenu *menu_file_import = new widgets::ImportMenu(this,
-		session.device_manager().context());
+		session.device_manager().file_backend().input_formats());
 	menu_file_import->setTitle(tr("&Import"));
-	connect(menu_file_import, SIGNAL(format_selected(shared_ptr<sigrok::InputFormat>)),
-		this, SLOT(import_file(shared_ptr<sigrok::InputFormat>)));
+	connect(menu_file_import, SIGNAL(format_selected(shared_ptr<pv::backend::FileFormat>)),
+		this, SLOT(import_file(shared_ptr<pv::backend::FileFormat>)));
 
 	action_connect_->setText(tr("&Connect to Device..."));
 	connect(action_connect_, SIGNAL(triggered(bool)),
@@ -213,9 +210,9 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	open_actions.push_back(action_restore_setup_);
 
 	widgets::ImportMenu *import_menu = new widgets::ImportMenu(this,
-		session.device_manager().context(), open_actions);
-	connect(import_menu, SIGNAL(format_selected(shared_ptr<sigrok::InputFormat>)),
-		this, SLOT(import_file(shared_ptr<sigrok::InputFormat>)));
+		session.device_manager().file_backend().input_formats(), open_actions);
+	connect(import_menu, SIGNAL(format_selected(shared_ptr<pv::backend::FileFormat>)),
+		this, SLOT(import_file(shared_ptr<pv::backend::FileFormat>)));
 
 	open_button_->setMenu(import_menu);
 	open_button_->setDefaultAction(action_open_);
@@ -232,9 +229,9 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	save_actions.push_back(action_save_setup_);
 
 	widgets::ExportMenu *export_menu = new widgets::ExportMenu(this,
-		session.device_manager().context(), save_actions);
-	connect(export_menu, SIGNAL(format_selected(shared_ptr<sigrok::OutputFormat>)),
-		this, SLOT(export_file(shared_ptr<sigrok::OutputFormat>)));
+		session.device_manager().file_backend().output_formats(), save_actions);
+	connect(export_menu, SIGNAL(format_selected(shared_ptr<pv::backend::FileFormat>)),
+		this, SLOT(export_file(shared_ptr<pv::backend::FileFormat>)));
 
 	save_button_->setMenu(export_menu);
 	save_button_->setDefaultAction(action_save_);
@@ -298,8 +295,8 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 void MainBar::update_device_list()
 {
 	DeviceManager &mgr = session_.device_manager();
-	shared_ptr<devices::Device> selected_device = session_.device();
-	list< shared_ptr<devices::Device> > devs;
+	shared_ptr<backend::Device> selected_device = session_.device();
+	list< shared_ptr<backend::Device> > devs;
 
 	copy(mgr.devices().begin(), mgr.devices().end(), back_inserter(devs));
 
@@ -357,26 +354,24 @@ void MainBar::update_sample_rate_selector()
 	GVariant *gvar_list;
 	const uint64_t *elements = nullptr;
 	gsize num_elements;
-	map< const ConfigKey*, set<Capability> > keys;
 
 	if (updating_sample_rate_) {
 		sample_rate_.show_none();
 		return;
 	}
 
-	const shared_ptr<devices::Device> device = device_selector_.selected_device();
+	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 	if (!device)
 		return;
 
 	assert(!updating_sample_rate_);
 	updating_sample_rate_ = true;
 
-	const shared_ptr<sigrok::Device> sr_dev = device->device();
 
 	sample_rate_.allow_user_entered_values(false);
-	if (sr_dev->config_check(ConfigKey::EXTERNAL_CLOCK, Capability::GET)) {
+	if (device->config_can_get(ConfigId::ExternalClock)) {
 		try {
-			auto gvar = sr_dev->config_get(ConfigKey::EXTERNAL_CLOCK);
+			auto gvar = device->config_get(ConfigId::ExternalClock);
 			if (gvar.gobj()) {
 				bool value = Glib::VariantBase::cast_dynamic<Glib::Variant<bool>>(
 					gvar).get();
@@ -388,9 +383,9 @@ void MainBar::update_sample_rate_selector()
 	}
 
 
-	if (sr_dev->config_check(ConfigKey::SAMPLERATE, Capability::LIST)) {
+	if (device->config_can_list(ConfigId::Samplerate)) {
 		try {
-			gvar_dict = sr_dev->config_list(ConfigKey::SAMPLERATE);
+			gvar_dict = device->config_list(ConfigId::Samplerate);
 		} catch (Error& error) {
 			qDebug() << tr("Failed to get sample rate list:") << error.what();
 		}
@@ -442,12 +437,12 @@ void MainBar::update_sample_rate_selector_value()
 	if (updating_sample_rate_)
 		return;
 
-	const shared_ptr<devices::Device> device = device_selector_.selected_device();
+	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 	if (!device)
 		return;
 
 	try {
-		auto gvar = device->device()->config_get(ConfigKey::SAMPLERATE);
+		auto gvar = device->config_get(ConfigId::Samplerate);
 		uint64_t samplerate =
 			Glib::VariantBase::cast_dynamic<Glib::Variant<guint64>>(gvar).get();
 		assert(!updating_sample_rate_);
@@ -464,11 +459,10 @@ void MainBar::update_sample_count_selector()
 	if (updating_sample_count_)
 		return;
 
-	const shared_ptr<devices::Device> device = device_selector_.selected_device();
+	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 	if (!device)
 		return;
 
-	const shared_ptr<sigrok::Device> sr_dev = device->device();
 
 	assert(!updating_sample_count_);
 	updating_sample_count_ = true;
@@ -489,9 +483,9 @@ void MainBar::update_sample_count_selector()
 		default_count_set = true;
 	}
 
-	if (sr_dev->config_check(ConfigKey::LIMIT_SAMPLES, Capability::LIST)) {
+	if (device->config_can_list(ConfigId::LimitSamples)) {
 		try {
-			auto gvar = sr_dev->config_list(ConfigKey::LIMIT_SAMPLES);
+			auto gvar = device->config_list(ConfigId::LimitSamples);
 			if (gvar.gobj())
 				g_variant_get(gvar.gobj(), "(tt)",
 					&min_sample_count, &max_sample_count);
@@ -505,8 +499,8 @@ void MainBar::update_sample_count_selector()
 
 	sample_count_.show_125_list(min_sample_count, max_sample_count);
 
-	if (sr_dev->config_check(ConfigKey::LIMIT_SAMPLES, Capability::GET)) {
-		auto gvar = sr_dev->config_get(ConfigKey::LIMIT_SAMPLES);
+	if (device->config_can_get(ConfigId::LimitSamples)) {
+		auto gvar = device->config_get(ConfigId::LimitSamples);
 		sample_count = g_variant_get_uint64(gvar.gobj());
 		if (sample_count == 0) {
 			sample_count = DefaultSampleCount;
@@ -529,7 +523,7 @@ void MainBar::update_device_config_widgets()
 {
 	using namespace pv::popups;
 
-	const shared_ptr<devices::Device> device = device_selector_.selected_device();
+	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 
 	// Hide the widgets if no device is selected
 	channels_button_action_->setVisible(!!device);
@@ -540,12 +534,11 @@ void MainBar::update_device_config_widgets()
 		return;
 	}
 
-	const shared_ptr<sigrok::Device> sr_dev = device->device();
-	if (!sr_dev)
+	if (!device->is_valid())
 		return;
 
 	// Update the configure popup
-	DeviceOptions *const opts = new DeviceOptions(sr_dev, this);
+	DeviceOptions *const opts = new DeviceOptions(device, this);
 	configure_button_action_->setVisible(!opts->binding().properties().empty());
 	configure_button_.set_popup(opts);
 
@@ -556,7 +549,7 @@ void MainBar::update_device_config_widgets()
 	// Update supported options.
 	sample_count_supported_ = false;
 
-	if (sr_dev->config_check(ConfigKey::LIMIT_SAMPLES, Capability::SET))
+	if (device->config_can_set(ConfigId::LimitSamples))
 		sample_count_supported_ = true;
 
 	// Add notification of reconfigure events
@@ -573,16 +566,15 @@ void MainBar::commit_sample_rate()
 {
 	uint64_t sample_rate = 0;
 
-	const shared_ptr<devices::Device> device = device_selector_.selected_device();
+	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 	if (!device)
 		return;
 
-	const shared_ptr<sigrok::Device> sr_dev = device->device();
 
 	sample_rate = sample_rate_.value();
 
 	try {
-		sr_dev->config_set(ConfigKey::SAMPLERATE,
+		device->config_set(ConfigId::Samplerate,
 			Glib::Variant<guint64>::create(sample_rate));
 		update_sample_rate_selector();
 	} catch (Error& error) {
@@ -600,16 +592,15 @@ void MainBar::commit_sample_count()
 {
 	uint64_t sample_count = 0;
 
-	const shared_ptr<devices::Device> device = device_selector_.selected_device();
+	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 	if (!device)
 		return;
 
-	const shared_ptr<sigrok::Device> sr_dev = device->device();
 
 	sample_count = sample_count_.value();
 	if (sample_count_supported_) {
 		try {
-			sr_dev->config_set(ConfigKey::LIMIT_SAMPLES,
+			device->config_set(ConfigId::LimitSamples,
 				Glib::Variant<guint64>::create(sample_count));
 			update_sample_count_selector();
 		} catch (Error& error) {
@@ -633,7 +624,7 @@ void MainBar::show_session_error(const QString text, const QString info_text)
 	msg.exec();
 }
 
-void MainBar::export_file(shared_ptr<OutputFormat> format, bool selection_only, QString file_name)
+void MainBar::export_file(shared_ptr<FileFormat> format, bool selection_only, QString file_name)
 {
 	using pv::dialogs::StoreProgress;
 
@@ -714,7 +705,7 @@ void MainBar::export_file(shared_ptr<OutputFormat> format, bool selection_only, 
 	}
 
 	if (!selection_only) {
-		if (format == session_.device_manager().context()->output_formats()["srzip"]) {
+		if (format == session_.device_manager().output_format("srzip")) {
 			session_.set_save_path(QFileInfo(file_name).absolutePath());
 			session_.set_name(QFileInfo(file_name).fileName());
 		} else
@@ -726,7 +717,7 @@ void MainBar::export_file(shared_ptr<OutputFormat> format, bool selection_only, 
 	dlg->run();
 }
 
-void MainBar::import_file(shared_ptr<InputFormat> format)
+void MainBar::import_file(shared_ptr<FileFormat> format)
 {
 	assert(format);
 
@@ -772,7 +763,7 @@ void MainBar::import_file(shared_ptr<InputFormat> format)
 
 void MainBar::on_device_selected()
 {
-	shared_ptr<devices::Device> device = device_selector_.selected_device();
+	shared_ptr<backend::Device> device = device_selector_.selected_device();
 
 	if (device)
 		session_.select_device(device);
@@ -850,18 +841,18 @@ void MainBar::on_actionSave_triggered()
 	}
 
 	QFileInfo fi = QFileInfo(QDir(session_.save_path()), session_.name());
-	export_file(session_.device_manager().context()->output_formats()["srzip"], false,
+	export_file(session_.device_manager().output_format("srzip"), false,
 		fi.absoluteFilePath());
 }
 
 void MainBar::on_actionSaveAs_triggered()
 {
-	export_file(session_.device_manager().context()->output_formats()["srzip"]);
+	export_file(session_.device_manager().output_format("srzip"));
 }
 
 void MainBar::on_actionSaveSelectionAs_triggered()
 {
-	export_file(session_.device_manager().context()->output_formats()["srzip"], true);
+	export_file(session_.device_manager().output_format("srzip"), true);
 }
 
 void MainBar::on_actionSaveSetup_triggered()

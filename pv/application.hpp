@@ -26,7 +26,6 @@
 #include <QStringList>
 #include <QTranslator>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 #include "devicemanager.hpp"
 #include "globalsettings.hpp"

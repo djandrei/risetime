@@ -42,7 +42,6 @@
 
 #include "application.hpp"
 #include "devicemanager.hpp"
-#include "devices/hardwaredevice.hpp"
 #include "dialogs/settings.hpp"
 #include "globalsettings.hpp"
 #include "toolbars/mainbar.hpp"
@@ -56,7 +55,7 @@
 #include "views/tabular_decoder/view.hpp"
 #endif
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <pv/backend/device.hpp>
 
 using std::dynamic_pointer_cast;
 using std::make_shared;
@@ -429,11 +428,11 @@ void MainWindow::add_default_session()
 	// found with user supplied scan specs (if applicable). Then try
 	// one of the auto detected devices that are not the demo device.
 	// Pick demo in the absence of "genuine" hardware devices.
-	shared_ptr<devices::HardwareDevice> user_device, other_device, demo_device;
-	for (const shared_ptr<devices::HardwareDevice>& dev : device_manager_.devices()) {
+	shared_ptr<backend::Device> user_device, other_device, demo_device;
+	for (const shared_ptr<backend::Device>& dev : device_manager_.devices()) {
 		if (dev == device_manager_.user_spec_device()) {
 			user_device = dev;
-		} else if (dev->hardware_device()->driver()->name() == "demo") {
+		} else if (dev->driver_name() == "demo") {
 			demo_device = dev;
 		} else {
 			other_device = dev;
@@ -455,12 +454,7 @@ void MainWindow::save_sessions()
 	for (shared_ptr<Session>& session : sessions_) {
 		// Ignore sessions using the demo device or no device at all
 		if (session->device()) {
-			shared_ptr<devices::HardwareDevice> device =
-				dynamic_pointer_cast< devices::HardwareDevice >
-				(session->device());
-
-			if (device &&
-				device->hardware_device()->driver()->name() == "demo")
+			if (session->device()->driver_name() == "demo")
 				continue;
 
 			settings.beginGroup("Session" + QString::number(id++));
@@ -679,9 +673,8 @@ void MainWindow::on_run_stop_clicked()
 
 		// Make a list of all sessions where a hardware device is used
 		for (const shared_ptr<Session>& s : sessions_) {
-			shared_ptr<devices::HardwareDevice> hw_device =
-					dynamic_pointer_cast< devices::HardwareDevice >(s->device());
-			if (!hw_device)
+			if (!s->device() ||
+				(s->device()->kind() != backend::DeviceKind::Hardware))
 				continue;
 			hw_sessions.push_back(s);
 		}

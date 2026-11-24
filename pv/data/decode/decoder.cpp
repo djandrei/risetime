@@ -23,7 +23,7 @@
 
 #include <QDebug>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
 #include <libsigrokdecode/libsigrokdecode.h>
 
 #include "decoder.hpp"

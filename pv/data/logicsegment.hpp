@@ -31,10 +31,6 @@ using std::pair;
 using std::shared_ptr;
 using std::vector;
 
-namespace sigrok {
-	class Logic;
-}
-
 namespace LogicSegmentTest {
 struct Pow2;
 struct Basic;
@@ -83,7 +79,6 @@ public:
 	 */
 	shared_ptr<const LogicSegment> get_shared_ptr() const;
 
-	void append_payload(shared_ptr<sigrok::Logic> logic);
 	void append_payload(void *data, uint64_t data_size);
 
 	/**

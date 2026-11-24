@@ -49,8 +49,6 @@
 #include "pv/logging.hpp"
 #include "pv/widgets/colorbutton.hpp"
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
-
 #ifdef ENABLE_DECODE
 #include <libsigrokdecode/libsigrokdecode.h>
 #endif
@@ -563,7 +561,7 @@ QWidget *Settings::get_logging_page(QWidget *parent) const
 
 	// Log level
 	QSpinBox *loglevel_sb = new QSpinBox();
-	loglevel_sb->setMaximum(SR_LOG_SPEW);
+	loglevel_sb->setMaximum(Logging::MAX_LOG_LEVEL);
 	loglevel_sb->setValue(logging.get_log_level());
 	connect(loglevel_sb, SIGNAL(valueChanged(int)), this,
 		SLOT(on_log_logLevel_changed(int)));

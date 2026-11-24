@@ -31,6 +31,14 @@
 
 using std::mutex;
 
+#include <vector>
+
+namespace pv {
+namespace backend {
+class Backend;
+}
+}
+
 namespace pv {
 
 class Logging : public QObject, public GlobalSettingsInterface
@@ -46,10 +54,14 @@ public:
 
 	static const int MIN_BUFFER_SIZE;
 	static const int MAX_BUFFER_SIZE;
+	static const int MAX_LOG_LEVEL;
 
 public:
 	~Logging();
 	void init();
+
+	void attach_backend(pv::backend::Backend *backend);
+	void detach_backends();
 
 	int get_log_level() const;
 	void set_log_level(int level);
@@ -59,8 +71,6 @@ public:
 	void log(const QString &text, int source);
 
 	static void log_pv(QtMsgType type, const QMessageLogContext &context, const QString &msg);
-
-	static int log_sr(void *cb_data, int loglevel, const char *format, va_list args);
 
 #ifdef ENABLE_DECODE
 	static int log_srd(void *cb_data, int loglevel, const char *format, va_list args);
@@ -74,6 +84,8 @@ Q_SIGNALS:
 
 private:
 	int buffer_size_;
+	int log_level_;
+	std::vector<pv::backend::Backend*> backends_;
 	QStringList buffer_;
 	mutable mutex log_mutex_;
 };

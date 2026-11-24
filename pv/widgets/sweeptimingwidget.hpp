@@ -20,7 +20,7 @@
 #ifndef PULSEVIEW_PV_WIDGETS_SWEEPTIMINGWIDGET_HPP
 #define PULSEVIEW_PV_WIDGETS_SWEEPTIMINGWIDGET_HPP
 
-#include <libsigrok/libsigrok.h>
+#include <glib.h>
 
 #include <QComboBox>
 #include <QDoubleSpinBox>

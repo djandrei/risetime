@@ -28,10 +28,6 @@
 
 using std::shared_ptr;
 
-namespace sigrok {
-	class Device;
-}
-
 namespace pv {
 namespace popups {
 
@@ -40,14 +36,14 @@ class DeviceOptions : public pv::widgets::Popup
 	Q_OBJECT
 
 public:
-	DeviceOptions(shared_ptr<sigrok::Device> device, QWidget *parent);
+	DeviceOptions(shared_ptr<backend::Configurable> device, QWidget *parent);
 
 	pv::binding::Device& binding();
 
 	virtual void show();
 
 private:
-	shared_ptr<sigrok::Device> device_;
+	shared_ptr<backend::Configurable> device_;
 
 	QVBoxLayout layout_;
 

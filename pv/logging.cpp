@@ -26,7 +26,7 @@
 #include <libsigrokdecode/libsigrokdecode.h> /* First, so we avoid a _POSIX_C_SOURCE warning. */
 #endif
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include "backend/backend.hpp"
 
 #include <QApplication>
 
@@ -40,9 +40,7 @@ Logging logging;
 
 const int Logging::MIN_BUFFER_SIZE = 10;
 const int Logging::MAX_BUFFER_SIZE = 50000;
-
-static sr_log_callback prev_sr_log_cb;
-static void *prev_sr_log_cb_data;
+const int Logging::MAX_LOG_LEVEL = 5;
 
 #ifdef ENABLE_DECODE
 static srd_log_callback prev_srd_log_cb;
@@ -52,10 +50,6 @@ static void *prev_srd_log_cb_data;
 Logging::~Logging()
 {
 	qInstallMessageHandler(nullptr);
-	if (prev_sr_log_cb)
-		sr_log_callback_set(prev_sr_log_cb, prev_sr_log_cb_data);
-	prev_sr_log_cb = nullptr;
-	prev_sr_log_cb_data = nullptr;
 #ifdef ENABLE_DECODE
 	if (prev_srd_log_cb)
 		srd_log_callback_set(prev_srd_log_cb, prev_srd_log_cb_data);
@@ -76,8 +70,7 @@ void Logging::init()
 	buffer_.reserve(buffer_size_);
 
 	qInstallMessageHandler(log_pv);
-	sr_log_callback_get(&prev_sr_log_cb, &prev_sr_log_cb_data);
-	sr_log_callback_set(log_sr, nullptr);
+	log_level_ = 2;
 #ifdef ENABLE_DECODE
 	srd_log_callback_get(&prev_srd_log_cb, &prev_srd_log_cb_data);
 	srd_log_callback_set(log_srd, nullptr);
@@ -86,15 +79,37 @@ void Logging::init()
 	GlobalSettings::add_change_handler(this);
 }
 
+void Logging::attach_backend(pv::backend::Backend *backend)
+{
+	backends_.push_back(backend);
+
+	backend->set_log_level(log_level_);
+	backend->set_log_callback([](int level, const QString &message) {
+		(void)level;
+		logging.log(message, LogSource_sr);
+	});
+}
+
+void Logging::detach_backends()
+{
+	for (pv::backend::Backend *backend : backends_)
+		backend->set_log_callback(nullptr);
+
+	backends_.clear();
+}
+
 int Logging::get_log_level() const
 {
-	// We assume that libsigrok and libsrd always have the same log level
-	return sr_log_loglevel_get();
+	// We assume that all libraries always have the same log level
+	return log_level_;
 }
 
 void Logging::set_log_level(int level)
 {
-	sr_log_loglevel_set(level);
+	log_level_ = level;
+
+	for (pv::backend::Backend *backend : backends_)
+		backend->set_log_level(level);
 #ifdef ENABLE_DECODE
 	srd_log_loglevel_set(level);
 #endif
@@ -158,24 +173,6 @@ void Logging::log_pv(QtMsgType type, const QMessageLogContext &context, const QS
 	cout << msg.toUtf8().data() << endl;
 }
 
-int Logging::log_sr(void *cb_data, int loglevel, const char *format, va_list args)
-{
-	va_list args2;
-
-	(void)cb_data;
-
-	va_copy(args2, args);
-	if (prev_sr_log_cb)
-		prev_sr_log_cb(prev_sr_log_cb_data, loglevel, format, args2);
-	va_end(args2);
-
-	char *text = g_strdup_vprintf(format, args);
-	logging.log(QString::fromUtf8(text), LogSource_sr);
-	g_free(text);
-
-	return SR_OK;
-}
-
 #ifdef ENABLE_DECODE
 int Logging::log_srd(void *cb_data, int loglevel, const char *format, va_list args)
 {
@@ -200,7 +197,7 @@ int Logging::log_srd(void *cb_data, int loglevel, const char *format, va_list ar
 #endif
 	g_free(text);
 
-	return SR_OK;
+	return 0;
 }
 #endif
 

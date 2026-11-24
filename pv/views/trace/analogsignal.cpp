@@ -46,7 +46,7 @@
 #include "pv/data/signalbase.hpp"
 #include "pv/globalsettings.hpp"
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
 
 using std::abs;
 using std::deque;

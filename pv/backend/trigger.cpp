@@ -1,11 +1,9 @@
 /*
- * This file is part of the PulseView project.
- *
- * Copyright (C) 2015 Joel Holdsworth <joel@airwebreathe.org.uk>
+ * This file is part of the Risetime project.
  *
  * This program is free software; you can redistribute it and/or modify
  * it under the terms of the GNU General Public License as published by
- * the Free Software Foundation; either version 2 of the License, or
+ * the Free Software Foundation; either version 3 of the License, or
  * (at your option) any later version.
  *
  * This program is distributed in the hope that it will be useful,
@@ -17,29 +15,19 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
-#include <boost/filesystem.hpp>
-
-#include "file.hpp"
-
-using std::string;
+#include "trigger.hpp"
 
 namespace pv {
-namespace devices {
+namespace backend {
 
-File::File(const string &file_name) :
-	file_name_(file_name)
+bool TriggerSpec::empty() const
 {
+	for (const Stage &stage : stages)
+		if (!stage.empty())
+			return false;
+
+	return true;
 }
 
-string File::full_name() const
-{
-	return file_name_;
-}
-
-string File::display_name(const DeviceManager&) const
-{
-	return boost::filesystem::path(file_name_).filename().string();
-}
-
-} // namespace devices
+} // namespace backend
 } // namespace pv

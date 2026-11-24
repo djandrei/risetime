@@ -34,23 +34,13 @@ using std::shared_ptr;
 using std::string;
 using std::vector;
 
-namespace Glib {
-class VariantBase;
-}
-
-namespace sigrok {
-class ConfigKey;
-class Context;
-class Driver;
-}
-
-using sigrok::ConfigKey;
 
 namespace pv {
 
-namespace devices {
+namespace backend {
+class Backend;
 class Device;
-class HardwareDevice;
+class FileFormat;
 }
 
 class Session;
@@ -58,42 +48,39 @@ class Session;
 class DeviceManager
 {
 public:
-	DeviceManager(shared_ptr<sigrok::Context> context,
+	DeviceManager(vector< shared_ptr<backend::Backend> > backends,
 		std::string driver, bool do_scan);
 
 	~DeviceManager() = default;
 
-	const shared_ptr<sigrok::Context>& context() const;
+	const vector< shared_ptr<backend::Backend> >& backends() const;
 
-	shared_ptr<sigrok::Context> context();
+	backend::Backend& file_backend() const;
 
-	const list< shared_ptr<devices::HardwareDevice> >& devices() const;
-	shared_ptr<devices::HardwareDevice> user_spec_device() const;
+	shared_ptr<backend::FileFormat> output_format(const string &name) const;
 
-	bool driver_supported(shared_ptr<sigrok::Driver> driver) const;
+	const list< shared_ptr<backend::Device> >& devices() const;
 
-	list< shared_ptr<devices::HardwareDevice> > driver_scan(
-		shared_ptr<sigrok::Driver> driver,
-		map<const sigrok::ConfigKey *, Glib::VariantBase> drvopts);
+	shared_ptr<backend::Device> user_spec_device() const;
+
+	list< shared_ptr<backend::Device> > driver_scan(
+		backend::Backend *backend, const string &driver,
+		const vector<string> &options);
 
 	const map<string, string> get_device_info(
-		const shared_ptr<devices::Device> device);
+		const shared_ptr<backend::Device> device);
 
-	const shared_ptr<devices::HardwareDevice> find_device_from_info(
+	const shared_ptr<backend::Device> find_device_from_info(
 		const map<string, string> search_info);
 
 private:
-	bool compare_devices(shared_ptr<devices::Device> a,
-		shared_ptr<devices::Device> b);
-
-	static map<const ConfigKey *, Glib::VariantBase>
-	drive_scan_options(vector<string> user_spec,
-		set<const ConfigKey *> driver_opts);
+	bool compare_devices(shared_ptr<backend::Device> a,
+		shared_ptr<backend::Device> b);
 
 protected:
-	shared_ptr<sigrok::Context> context_;
-	list< shared_ptr<devices::HardwareDevice> > devices_;
-	shared_ptr<devices::HardwareDevice> user_spec_device_;
+	vector< shared_ptr<backend::Backend> > backends_;
+	list< shared_ptr<backend::Device> > devices_;
+	shared_ptr<backend::Device> user_spec_device_;
 };
 
 } // namespace pv

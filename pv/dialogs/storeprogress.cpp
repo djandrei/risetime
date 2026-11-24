@@ -37,7 +37,7 @@ namespace pv {
 namespace dialogs {
 
 StoreProgress::StoreProgress(const QString &file_name,
-	const shared_ptr<sigrok::OutputFormat> output_format,
+	const shared_ptr<backend::FileFormat> output_format,
 	const map<string, VariantBase> &options,
 	const pair<uint64_t, uint64_t> sample_range,
 	const Session &session, QWidget *parent) :

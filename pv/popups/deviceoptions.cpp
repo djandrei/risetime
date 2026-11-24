@@ -24,16 +24,14 @@
 
 #include <pv/prop/property.hpp>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 using std::shared_ptr;
 
-using sigrok::Device;
 
 namespace pv {
 namespace popups {
 
-DeviceOptions::DeviceOptions(shared_ptr<Device> device, QWidget *parent) :
+DeviceOptions::DeviceOptions(shared_ptr<backend::Configurable> device, QWidget *parent) :
 	Popup(parent),
 	device_(device),
 	layout_(this),

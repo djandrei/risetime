@@ -23,7 +23,9 @@
 #include <QDebug>
 #include <QSpinBox>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
+
+#include <pv/backend/error.hpp>
 
 #include "int.hpp"
 
@@ -59,7 +61,7 @@ QWidget* Int::get_widget(QWidget *parent, bool auto_commit)
 
 	try {
 		value_ = getter_();
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return nullptr;
 	}
@@ -123,7 +125,7 @@ void Int::update_widget()
 
 	try {
 		value_ = getter_();
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return;
 	}

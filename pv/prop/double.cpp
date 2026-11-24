@@ -22,7 +22,9 @@
 #include <QDebug>
 #include <QDoubleSpinBox>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
+
+#include <pv/backend/error.hpp>
 
 #include "double.hpp"
 
@@ -61,7 +63,7 @@ QWidget* Double::get_widget(QWidget *parent, bool auto_commit)
 		Glib::VariantBase variant = getter_();
 		if (!variant.gobj())
 			return nullptr;
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return nullptr;
 	}
@@ -92,7 +94,7 @@ void Double::update_widget()
 
 	try {
 		variant = getter_();
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return;
 	}

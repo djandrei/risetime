@@ -33,6 +33,8 @@
 
 #include <QObject>
 
+#include <pv/backend/backend.hpp>
+
 using std::atomic;
 using std::string;
 using std::shared_ptr;
@@ -42,11 +44,6 @@ using std::vector;
 using std::thread;
 using std::mutex;
 using std::ofstream;
-
-namespace sigrok {
-class Output;
-class OutputFormat;
-}
 
 namespace pv {
 
@@ -67,7 +64,7 @@ private:
 
 public:
 	StoreSession(const string &file_name,
-		const shared_ptr<sigrok::OutputFormat> &output_format,
+		const shared_ptr<backend::FileFormat> &output_format,
 		const map<string, Glib::VariantBase> &options,
 		const pair<uint64_t, uint64_t> sample_range,
 		const Session &session);
@@ -96,13 +93,12 @@ Q_SIGNALS:
 
 private:
 	const string file_name_;
-	const shared_ptr<sigrok::OutputFormat> output_format_;
+	const shared_ptr<backend::FileFormat> output_format_;
 	const map<string, Glib::VariantBase> options_;
 	const pair<uint64_t, uint64_t> sample_range_;
 	const Session &session_;
 
-	shared_ptr<sigrok::Output> output_;
-	ofstream output_stream_;
+	shared_ptr<backend::FileWriter> writer_;
 
 	std::thread thread_;
 

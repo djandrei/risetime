@@ -27,21 +27,21 @@
 #include <pv/prop/enum.hpp>
 #include <pv/prop/int.hpp>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <pv/backend/error.hpp>
+#include <pv/backend/strutil.hpp>
 
 using boost::optional;
 
 using std::function;
 using std::pair;
-using std::set;
 using std::shared_ptr;
 using std::string;
 using std::vector;
 
-using sigrok::Capability;
-using sigrok::Configurable;
-using sigrok::ConfigKey;
-using sigrok::Error;
+using pv::backend::ConfigId;
+using pv::backend::ConfigItem;
+using pv::backend::Configurable;
+using pv::backend::Error;
 
 using pv::prop::Bool;
 using pv::prop::Enum;
@@ -51,32 +51,20 @@ using pv::prop::Property;
 namespace pv {
 namespace binding {
 
-Device::Device(shared_ptr<sigrok::Configurable> configurable) :
+Device::Device(shared_ptr<Configurable> configurable) :
 	configurable_(configurable)
 {
+	for (const shared_ptr<ConfigItem> &item : configurable->config_items()) {
+		const ConfigId id = item->id();
+		const QString descr = QString::fromStdString(item->description());
 
-	auto keys = configurable->config_keys();
-
-	for (auto key : keys) {
-
-		string descr_str;
-		try {
-			descr_str = key->description();
-		} catch (Error& e) {
-			descr_str = key->name();
-		}
-		const QString descr = QString::fromStdString(descr_str);
-
-		auto capabilities = configurable->config_capabilities(key);
-
-		if (!capabilities.count(Capability::GET) ||
-			!capabilities.count(Capability::SET)) {
+		if (!item->can_get() || !item->can_set()) {
 
 			// Ignore common read-only keys
-			if ((key->id() == SR_CONF_CONTINUOUS) || (key->id() == SR_CONF_TRIGGER_MATCH) ||
-			    (key->id() == SR_CONF_CONN) || (key->id() == SR_CONF_SERIALCOMM) || (key->id() == SR_CONF_NUM_LOGIC_CHANNELS) ||
-			    (key->id() == SR_CONF_NUM_ANALOG_CHANNELS) || (key->id() == SR_CONF_SESSIONFILE) || (key->id() == SR_CONF_CAPTUREFILE) ||
-			    (key->id() == SR_CONF_CAPTURE_UNITSIZE))
+			if ((id == ConfigId::Continuous) || (id == ConfigId::TriggerMatch) ||
+			    (id == ConfigId::Conn) || (id == ConfigId::SerialComm) || (id == ConfigId::NumLogicChannels) ||
+			    (id == ConfigId::NumAnalogChannels) || (id == ConfigId::SessionFile) || (id == ConfigId::CaptureFile) ||
+			    (id == ConfigId::CaptureUnitSize))
 				continue;
 
 			qDebug() << QString(tr("Note for device developers: Ignoring device configuration capability '%1' " \
@@ -84,71 +72,71 @@ Device::Device(shared_ptr<sigrok::Configurable> configurable) :
 			continue;
 		}
 
-		const Property::Getter get = [&, key]() {
-			return configurable_->config_get(key); };
-		const Property::Setter set = [&, key](Glib::VariantBase value) {
-			configurable_->config_set(key, value);
+		const Property::Getter get = [&, item]() {
+			return item->get(); };
+		const Property::Setter set = [&, item](Glib::VariantBase value) {
+			item->set(value);
 			config_changed();
 		};
 
-		switch (key->id()) {
-		case SR_CONF_SAMPLERATE:
+		switch (id) {
+		case ConfigId::Samplerate:
 			// Sample rate values are not bound because they are shown
 			// in the MainBar
 			break;
 
-		case SR_CONF_CAPTURE_RATIO:
+		case ConfigId::CaptureRatio:
 			bind_int(descr, "", "%", pair<int64_t, int64_t>(0, 100), get, set);
 			break;
 
-		case SR_CONF_LIMIT_FRAMES:
+		case ConfigId::LimitFrames:
 			// Value 0 means that there is no limit
 			bind_int(descr, "", "", pair<int64_t, int64_t>(0, 1000000), get, set,
 				tr("No Limit"));
 			break;
 
-		case SR_CONF_PATTERN_MODE:
-		case SR_CONF_BUFFERSIZE:
-		case SR_CONF_TRIGGER_SOURCE:
-		case SR_CONF_TRIGGER_SLOPE:
-		case SR_CONF_COUPLING:
-		case SR_CONF_CLOCK_EDGE:
-		case SR_CONF_DATA_SOURCE:
-		case SR_CONF_EXTERNAL_CLOCK_SOURCE:
-			bind_enum(descr, "", key, capabilities, get, set);
+		case ConfigId::PatternMode:
+		case ConfigId::BufferSize:
+		case ConfigId::TriggerSource:
+		case ConfigId::TriggerSlope:
+		case ConfigId::Coupling:
+		case ConfigId::ClockEdge:
+		case ConfigId::DataSource:
+		case ConfigId::ExternalClockSource:
+			bind_enum(descr, "", item, get, set);
 			break;
 
-		case SR_CONF_FILTER:
-		case SR_CONF_EXTERNAL_CLOCK:
-		case SR_CONF_RLE:
-		case SR_CONF_POWER_OFF:
-		case SR_CONF_AVERAGING:
-		case SR_CONF_CONTINUOUS:
+		case ConfigId::Filter:
+		case ConfigId::ExternalClock:
+		case ConfigId::Rle:
+		case ConfigId::PowerOff:
+		case ConfigId::Averaging:
+		case ConfigId::Continuous:
 			bind_bool(descr, "", get, set);
 			break;
 
-		case SR_CONF_TIMEBASE:
-			bind_enum(descr, "", key, capabilities, get, set, print_timebase);
+		case ConfigId::Timebase:
+			bind_enum(descr, "", item, get, set, print_timebase);
 			break;
 
-		case SR_CONF_VDIV:
-			bind_enum(descr, "", key, capabilities, get, set, print_vdiv);
+		case ConfigId::Vdiv:
+			bind_enum(descr, "", item, get, set, print_vdiv);
 			break;
 
-		case SR_CONF_VOLTAGE_THRESHOLD:
-			bind_enum(descr, "", key, capabilities, get, set, print_voltage_threshold);
+		case ConfigId::VoltageThreshold:
+			bind_enum(descr, "", item, get, set, print_voltage_threshold);
 			break;
 
-		case SR_CONF_PROBE_FACTOR:
-			if (capabilities.count(Capability::LIST))
-				bind_enum(descr, "", key, capabilities, get, set, print_probe_factor);
+		case ConfigId::ProbeFactor:
+			if (item->can_list())
+				bind_enum(descr, "", item, get, set, print_probe_factor);
 			else
 				bind_int(descr, "", "", pair<int64_t, int64_t>(1, 500), get, set);
 			break;
 
-		case SR_CONF_AVG_SAMPLES:
-			if (capabilities.count(Capability::LIST))
-				bind_enum(descr, "", key, capabilities, get, set, print_averages);
+		case ConfigId::AvgSamples:
+			if (item->can_list())
+				bind_enum(descr, "", item, get, set, print_averages);
 			else
 				bind_int(descr, "", "", pair<int64_t, int64_t>(0, INT32_MAX), get, set);
 			break;
@@ -168,17 +156,17 @@ void Device::bind_bool(const QString &name, const QString &desc,
 }
 
 void Device::bind_enum(const QString &name, const QString &desc,
-	const ConfigKey *key, set<const Capability *> capabilities,
+	shared_ptr<ConfigItem> item,
 	Property::Getter getter,
 	Property::Setter setter, function<QString (Glib::VariantBase)> printer)
 {
 	assert(configurable_);
 
-	if (!capabilities.count(Capability::LIST))
+	if (!item->can_list())
 		return;
 
 	try {
-		Glib::VariantContainerBase gvar = configurable_->config_list(key);
+		Glib::VariantContainerBase gvar = item->list();
 		Glib::VariantIter iter(gvar);
 
 		vector< pair<Glib::VariantBase, QString> > values;
@@ -188,7 +176,7 @@ void Device::bind_enum(const QString &name, const QString &desc,
 		properties_.push_back(shared_ptr<Property>(new Enum(name, desc, values,
 			getter, setter)));
 
-	} catch (sigrok::Error& e) {
+	} catch (Error& e) {
 		qDebug() << "Error: Listing device key" << name << "failed!";
 		return;
 	}
@@ -208,14 +196,14 @@ QString Device::print_timebase(Glib::VariantBase gvar)
 {
 	uint64_t p, q;
 	g_variant_get(gvar.gobj(), "(tt)", &p, &q);
-	return QString::fromUtf8(sr_period_string(p, q));
+	return backend::period_string(p, q);
 }
 
 QString Device::print_vdiv(Glib::VariantBase gvar)
 {
 	uint64_t p, q;
 	g_variant_get(gvar.gobj(), "(tt)", &p, &q);
-	return QString::fromUtf8(sr_voltage_string(p, q));
+	return backend::voltage_string(p, q);
 }
 
 QString Device::print_voltage_threshold(Glib::VariantBase gvar)

@@ -39,7 +39,6 @@
 #include <QScrollBar>
 #include <QVBoxLayout>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
 
 #include "view.hpp"
 
@@ -50,7 +49,7 @@
 #include "pv/data/logic.hpp"
 #include "pv/data/logicsegment.hpp"
 #include "pv/data/signalbase.hpp"
-#include "pv/devices/device.hpp"
+#include "pv/backend/device.hpp"
 #include "pv/views/trace/mathsignal.hpp"
 #include "pv/views/trace/analogsignal.hpp"
 #include "pv/views/trace/header.hpp"
@@ -1437,7 +1436,7 @@ void View::update_layout()
 }
 
 TraceTreeItemOwner* View::find_prevalent_trace_group(
-	const shared_ptr<sigrok::ChannelGroup> &group,
+	const shared_ptr<backend::ChannelGroup> &group,
 	const map<shared_ptr<data::SignalBase>, shared_ptr<Signal> > &signal_map)
 {
 	assert(group);
@@ -1473,7 +1472,7 @@ TraceTreeItemOwner* View::find_prevalent_trace_group(
 }
 
 vector< shared_ptr<Trace> > View::extract_new_traces_for_channels(
-	const vector< shared_ptr<sigrok::Channel> > &channels,
+	const vector< shared_ptr<backend::Channel> > &channels,
 	const map<shared_ptr<data::SignalBase>, shared_ptr<Signal> > &signal_map,
 	set< shared_ptr<Trace> > &add_list)
 {
@@ -1808,12 +1807,12 @@ void View::on_grab_ruler(int ruler_id)
 
 void View::signals_changed()
 {
-	using sigrok::Channel;
+	using backend::Channel;
 
 	lock_guard<mutex> lock(signal_mutex_);
 
 	vector< shared_ptr<Channel> > channels;
-	shared_ptr<sigrok::Device> sr_dev;
+	shared_ptr<backend::Device> sr_dev;
 	bool signals_added_or_removed = false;
 
 	// Do we need to set the vertical scrollbar to its default position later?
@@ -1826,8 +1825,8 @@ void View::signals_changed()
 		reset_scroll();
 		signals_.clear();
 	} else {
-		sr_dev = session_.device()->device();
-		assert(sr_dev);
+		sr_dev = session_.device();
+		assert(sr_dev->is_valid());
 		channels = sr_dev->channels();
 	}
 
@@ -1863,8 +1862,7 @@ void View::signals_changed()
 
 	// Populate channel groups
 	if (sr_dev)
-		for (auto& entry : sr_dev->channel_groups()) {
-			const shared_ptr<sigrok::ChannelGroup> &group = entry.second;
+		for (const shared_ptr<backend::ChannelGroup> &group : sr_dev->channel_groups()) {
 
 			if (group->channels().size() <= 1)
 				continue;
@@ -1916,7 +1914,7 @@ void View::signals_changed()
 	vector< shared_ptr<Channel> > logic_channels;
 	copy_if(channels.begin(), channels.end(), back_inserter(logic_channels),
 		[](const shared_ptr<Channel>& c) {
-			return c->type() == sigrok::ChannelType::LOGIC; });
+			return c->type() == backend::ChannelType::Logic; });
 
 	const vector< shared_ptr<Trace> > non_grouped_logic_signals =
 		extract_new_traces_for_channels(logic_channels,	signal_map, add_traces);

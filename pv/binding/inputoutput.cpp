@@ -23,8 +23,6 @@
 
 #include <boost/none_t.hpp>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
-
 #include <pv/prop/bool.hpp>
 #include <pv/prop/double.hpp>
 #include <pv/prop/enum.hpp>
@@ -44,7 +42,6 @@ using std::vector;
 using Glib::VariantBase;
 using Glib::VariantType;
 
-using sigrok::Option;
 
 using pv::prop::Bool;
 using pv::prop::Double;
@@ -57,28 +54,25 @@ namespace pv {
 namespace binding {
 
 InputOutput::InputOutput(
-	const map<string, shared_ptr<Option>> &options)
+	const vector<backend::FormatOption> &options)
 {
-	for (const pair<const string, shared_ptr<Option>>& o : options) {
-		const shared_ptr<Option> &opt = o.second;
-		assert(opt);
+	for (const backend::FormatOption &opt : options) {
+		const string id = opt.id;
+		const QString name = QString::fromStdString(opt.name);
+		const QString desc = QString::fromStdString(opt.description);
+		const VariantBase def_val = opt.default_value;
+		const vector<VariantBase> values = opt.values;
 
-		const QString name = QString::fromStdString(opt->name());
-		const QString desc = QString::fromStdString(opt->description());
+		options_[id] = def_val;
 
-		const VariantBase def_val = opt->default_value();
-		const vector<VariantBase> values = opt->values();
-
-		options_[opt->id()] = def_val;
-
-		const Property::Getter get = [&, opt]() {
-			return options_[opt->id()]; };
-		const Property::Setter set = [&, opt](VariantBase value) {
-			options_[opt->id()] = value; };
+		const Property::Getter get = [&, id]() {
+			return options_[id]; };
+		const Property::Setter set = [&, id](VariantBase value) {
+			options_[id] = value; };
 
 		shared_ptr<Property> prop;
 
-		if (!opt->values().empty())
+		if (!values.empty())
 			prop = bind_enum(name, desc, values, get, set);
 		else if (def_val.is_of_type(VariantType("b")))
 			prop = shared_ptr<Property>(new Bool(name, desc, get, set));

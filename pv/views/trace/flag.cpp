@@ -27,7 +27,7 @@
 #include <QMenu>
 #include <QApplication>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
 
 #include <pv/widgets/popup.hpp>
 

@@ -19,7 +19,8 @@
 
 #include <cassert>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <pv/backend/backend.hpp>
+#include <pv/backend/device.hpp>
 
 #include <QGroupBox>
 #include <QLabel>
@@ -28,21 +29,19 @@
 #include "connect.hpp"
 
 #include <pv/devicemanager.hpp>
-#include <pv/devices/hardwaredevice.hpp>
 
 using std::list;
 using std::map;
 using std::shared_ptr;
 using std::string;
+using std::vector;
 
 using Glib::ustring;
 using Glib::Variant;
 using Glib::VariantBase;
 
-using sigrok::ConfigKey;
-using sigrok::Driver;
+using pv::backend::Device;
 
-using pv::devices::HardwareDevice;
 
 namespace pv {
 namespace dialogs {
@@ -159,43 +158,36 @@ Connect::Connect(QWidget *parent, pv::DeviceManager &device_manager) :
 	layout_.addWidget(&button_box_);
 }
 
-shared_ptr<HardwareDevice> Connect::get_selected_device() const
+shared_ptr<Device> Connect::get_selected_device() const
 {
 	const QListWidgetItem *const item = device_list_.currentItem();
 	if (!item)
-		return shared_ptr<HardwareDevice>();
+		return shared_ptr<Device>();
 
-	return item->data(Qt::UserRole).value<shared_ptr<HardwareDevice>>();
+	return item->data(Qt::UserRole).value<shared_ptr<Device>>();
 }
 
 void Connect::populate_drivers()
 {
-	for (auto& entry : device_manager_.context()->drivers()) {
-		auto name = entry.first;
-		auto driver = entry.second;
-		/**
-		 * We currently only support devices that can deliver
-		 * samples at a fixed samplerate i.e. oscilloscopes and
-		 * logic analysers.
-		 * @todo Add support for non-monotonic devices i.e. DMMs
-		 * and sensors.
-		 */
-		const auto keys = driver->config_keys();
-
-		bool supported_device = keys.count(ConfigKey::LOGIC_ANALYZER) |
-			keys.count(ConfigKey::OSCILLOSCOPE);
-
-		if (supported_device)
+	for (const shared_ptr<backend::Backend> &backend : device_manager_.backends()) {
+		for (const backend::DriverInfo &driver : backend->drivers()) {
 			drivers_.addItem(QString("%1 (%2)").arg(
-				driver->long_name().c_str(), name.c_str()),
-				QVariant::fromValue(driver));
+				driver.long_name.c_str(), driver.name.c_str()),
+				QVariant::fromValue((int)driver_entries_.size()));
+			driver_entries_.emplace_back(backend.get(), driver.name);
+		}
 	}
 }
 
-void Connect::populate_serials(shared_ptr<Driver> driver)
+void Connect::populate_serials(int index)
 {
 	serial_devices_.clear();
-	for (auto& serial : device_manager_.context()->serials(driver))
+
+	if (index < 0 || index >= (int)driver_entries_.size())
+		return;
+
+	const auto &entry = driver_entries_[drivers_.itemData(index).toInt()];
+	for (auto& serial : entry.first->serial_ports(entry.second))
 		serial_devices_.addItem(QString("%1 (%2)").arg(
 			serial.first.c_str(), serial.second.c_str()),
 			QString::fromStdString(serial.first));
@@ -227,12 +219,9 @@ void Connect::scan_pressed()
 	if (index == -1)
 		return;
 
-	shared_ptr<Driver> driver =
-		drivers_.itemData(index).value<shared_ptr<Driver>>();
+	const auto &entry = driver_entries_[drivers_.itemData(index).toInt()];
 
-	assert(driver);
-
-	map<const ConfigKey *, VariantBase> drvopts;
+	vector<string> drvopts;
 
 	if (serial_config_->isEnabled()) {
 		QString serial;
@@ -243,12 +232,11 @@ void Connect::scan_pressed()
 		else
 			serial = serial_devices_.currentText();
 
-		drvopts[ConfigKey::CONN] = Variant<ustring>::create(
-			serial.toUtf8().constData());
+		drvopts.push_back(string("conn=") + serial.toUtf8().constData());
 
 		// Set baud rate if specified
 		if (serial_baudrate_.currentText().length() > 0)
-			drvopts[ConfigKey::SERIALCOMM] = Variant<ustring>::create(
+			drvopts.push_back(string("serialcomm=") +
 				QString("%1/8n1").arg(serial_baudrate_.currentText()).toUtf8().constData());
 	}
 
@@ -261,19 +249,18 @@ void Connect::scan_pressed()
 
 			conn = conn.arg(host, port);
 
-			drvopts[ConfigKey::CONN] = Variant<ustring>::create(
-				conn.toUtf8().constData());
+			drvopts.push_back(string("conn=") + conn.toUtf8().constData());
 		}
 	}
 
-	const list< shared_ptr<HardwareDevice> > devices =
-		device_manager_.driver_scan(driver, drvopts);
+	const list< shared_ptr<Device> > devices =
+		device_manager_.driver_scan(entry.first, entry.second, drvopts);
 
-	for (const shared_ptr<HardwareDevice>& device : devices) {
+	for (const shared_ptr<Device>& device : devices) {
 		assert(device);
 
 		QString text = QString::fromStdString(device->display_name(device_manager_));
-		text += QString(" with %1 channels").arg(device->device()->channels().size());
+		text += QString(" with %1 channels").arg(device->channels().size());
 
 		QListWidgetItem *const item = new QListWidgetItem(text, &device_list_);
 		item->setData(Qt::UserRole, QVariant::fromValue(device));
@@ -286,12 +273,9 @@ void Connect::scan_pressed()
 
 void Connect::driver_selected(int index)
 {
-	shared_ptr<Driver> driver =
-		drivers_.itemData(index).value<shared_ptr<Driver>>();
-
 	unset_connection();
 
-	populate_serials(driver);
+	populate_serials(index);
 }
 
 } // namespace dialogs

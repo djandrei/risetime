@@ -22,7 +22,9 @@
 #include <QCheckBox>
 #include <QDebug>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
+
+#include <pv/backend/error.hpp>
 
 #include "bool.hpp"
 
@@ -47,7 +49,7 @@ QWidget* Bool::get_widget(QWidget *parent, bool auto_commit)
 		Glib::VariantBase variant = getter_();
 		if (!variant.gobj())
 			return nullptr;
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return nullptr;
 	}
@@ -78,7 +80,7 @@ void Bool::update_widget()
 
 	try {
 		variant = getter_();
-	} catch (const sigrok::Error &e) {
+	} catch (const pv::backend::Error &e) {
 		qWarning() << tr("Querying config key %1 resulted in %2").arg(name_, e.what());
 		return;
 	}

@@ -25,6 +25,8 @@
 
 #include <extdef.h>
 
+#include <pv/backend/strutil.hpp>
+
 using std::abs;
 using std::vector;
 
@@ -98,9 +100,8 @@ void SweepTimingWidget::show_list(const uint64_t *vals, size_t count)
 
 	list_.clear();
 	for (size_t i = 0; i < count; i++) {
-		char *const s = sr_si_string_u64(vals[i], suffix_);
-		list_.addItem(QString::fromUtf8(s), QVariant::fromValue(vals[i]));
-		g_free(s);
+		list_.addItem(backend::si_string_u64(vals[i], suffix_),
+			QVariant::fromValue(vals[i]));
 	}
 
 	value_.hide();
@@ -158,7 +159,7 @@ uint64_t SweepTimingWidget::value() const
 	{
 		if (list_.isEditable()) {
 			uint64_t value;
-			sr_parse_sizestring(list_.currentText().toUtf8().data(), &value);
+			backend::parse_sizestring(list_.currentText(), value);
 			return value;
 		}
 
@@ -177,9 +178,7 @@ void SweepTimingWidget::set_value(uint64_t value)
 	value_.setValue(value);
 
 	if (list_.isEditable()) {
-		char *const s = sr_si_string_u64(value, suffix_);
-		list_.lineEdit()->setText(QString::fromUtf8(s));
-		g_free(s);
+		list_.lineEdit()->setText(backend::si_string_u64(value, suffix_));
 	} else {
 		int best_match = list_.count() - 1;
 		int64_t best_variance = INT64_MAX;

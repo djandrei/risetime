@@ -28,9 +28,10 @@
 using std::shared_ptr;
 using std::vector;
 
-namespace sigrok {
-class Context;
-class OutputFormat;
+namespace pv {
+namespace backend {
+class FileFormat;
+}
 }
 
 namespace pv {
@@ -41,17 +42,18 @@ class ExportMenu : public QMenu
 	Q_OBJECT;
 
 public:
-	ExportMenu(QWidget *parent, shared_ptr<sigrok::Context> context,
+	ExportMenu(QWidget *parent,
+		vector< shared_ptr<pv::backend::FileFormat> > formats,
 		vector<QAction *>open_actions = vector<QAction *>());
 
 private Q_SLOTS:
 	void on_action(QObject *action);
 
 Q_SIGNALS:
-	void format_selected(shared_ptr<sigrok::OutputFormat> format);
+	void format_selected(shared_ptr<pv::backend::FileFormat> format);
 
 private:
-	shared_ptr<sigrok::Context> context_;
+	vector< shared_ptr<pv::backend::FileFormat> > formats_;
 	QSignalMapper mapper_;
 };
 

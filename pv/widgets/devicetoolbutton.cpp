@@ -22,10 +22,10 @@
 #include <QTimer>
 #include <QToolTip>
 
-#include <libsigrokcxx/libsigrokcxx.hpp>
+#include <glibmm.h>
 
 #include <pv/devicemanager.hpp>
-#include <pv/devices/device.hpp>
+#include <pv/backend/device.hpp>
 
 #include "devicetoolbutton.hpp"
 
@@ -35,7 +35,7 @@ using std::string;
 using std::weak_ptr;
 using std::vector;
 
-using pv::devices::Device;
+using pv::backend::Device;
 
 namespace pv {
 namespace widgets {
