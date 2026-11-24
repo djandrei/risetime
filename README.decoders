@@ -1,0 +1,29 @@
+Additional protocol decoders (directory decoders/)
+============================
+
+These decoders are installed next to the ones of the installed
+libsigrokdecode and are added to its search path when Risetime starts.
+
+From libsigrokdecode's git repository (newer than release 0.5.3), GPL:
+  ad5626 ad79x0 adxl345 caliper cjtag ir_irmp ir_sirc lfast ltc242x
+  ltc26x7 nrf905 numbers_and_state pjdl pjon sae_j1850_vpw sbus_futaba
+  sdq sipi sle44xx st25r39xx_spi xy2-100
+  Nine of them import helpers that release 0.5.3 does not have. They
+  import them from risetime_common/srdhelper, a copy of the newer helper
+  module, instead of from common/srdhelper.
+
+From DSView (commit 2e9e2c8e726df4ef5687d39b83d4f797cc44b574), GPL,
+ported to the standard decoder interface:
+  a7105 c2 can-fd cjtag-oscan0 eth_an fsi mipi_dsi mipi_rffe pxx1 qspi
+  spi_tpm st7789 ufcs
+  Changes made for the port:
+  - c2, mipi_dsi, mipi_rffe, qspi: annotation declarations had a leading
+    colour code; it is removed.
+  - can-fd, mipi_dsi, mipi_rffe, qspi: self.matched is a tuple of
+    booleans in the standard interface, not a bit mask.
+  - a7105: one annotation used DSView's number formatting markers; it now
+    writes the text directly.
+  Only can-fd was run on real data (a capture shipped with DSView). The
+  others were only checked to load and start. a7105, spi_tpm and ufcs
+  stack on the standard spi and uart decoders, whose output may differ
+  from the DSView decoders they were written against.
