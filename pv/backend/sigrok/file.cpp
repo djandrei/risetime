@@ -432,14 +432,22 @@ void SigrokFileWriter::send_logic(const uint8_t *data, size_t data_size,
 void SigrokFileWriter::send_analog(const shared_ptr<Channel> &channel,
 	const float *data, size_t num_samples)
 {
-	const shared_ptr<SigrokChannel> sr_channel =
+	shared_ptr<::sigrok::Channel> sr_channel;
+
+	const shared_ptr<SigrokChannel> wrapped =
 		dynamic_pointer_cast<SigrokChannel>(channel);
-	if (!sr_channel)
-		throw Error("Channel does not belong to a sigrok device");
+	if (wrapped) {
+		sr_channel = wrapped->sr_channel();
+	} else {
+		const auto iter = channel_map.find(channel.get());
+		if (iter == channel_map.end())
+			throw Error("Channel does not belong to the saved device");
+		sr_channel = iter->second;
+	}
 
 	try {
 		receive(context_->create_analog_packet(
-			vector<shared_ptr<::sigrok::Channel> >{sr_channel->sr_channel()},
+			vector<shared_ptr<::sigrok::Channel> >{sr_channel},
 			(float*)data, num_samples,
 			::sigrok::Quantity::VOLTAGE, ::sigrok::Unit::VOLT,
 			vector<const ::sigrok::QuantityFlag *>()));

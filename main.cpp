@@ -58,6 +58,12 @@
 #include "pv/logging.hpp"
 #include "pv/mainwindow.hpp"
 #include "pv/backend/sigrok/sigrokbackend.hpp"
+
+#ifdef ENABLE_DSL
+#include <QStandardPaths>
+#include "pv/backend/error.hpp"
+#include "pv/backend/dsl/dslbackend.hpp"
+#endif
 #include "pv/session.hpp"
 #include "pv/util.hpp"
 #include "pv/data/segment.hpp"
@@ -172,6 +178,7 @@ int main(int argc, char *argv[])
 {
 	int ret = 0;
 	shared_ptr<pv::backend::Backend> sigrok_backend;
+	std::vector< shared_ptr<pv::backend::Backend> > backends;
 	int loglevel = -1;
 	string open_file_format, open_setup_file, driver;
 	vector<string> open_files;
@@ -326,7 +333,32 @@ int main(int argc, char *argv[])
 #endif
 
 		// Create the device manager, initialise the drivers
-		pv::DeviceManager device_manager({sigrok_backend}, driver, do_scan);
+		backends.push_back(sigrok_backend);
+
+#ifdef ENABLE_DSL
+		try {
+			pv::backend::dsl::Options dsl_options;
+
+			const QByteArray firmware_dir = qgetenv("RISETIME_DSL_FIRMWARE_DIR");
+			dsl_options.firmware_dir = firmware_dir.isEmpty() ?
+				(QCoreApplication::applicationDirPath() +
+					"/../share/risetime/dsl-firmware").toStdString() :
+				firmware_dir.toStdString();
+			dsl_options.user_data_dir = QStandardPaths::writableLocation(
+				QStandardPaths::AppDataLocation).toStdString();
+			dsl_options.expose_demo_device =
+				!qgetenv("RISETIME_DSL_DEMO").isEmpty();
+
+			const shared_ptr<pv::backend::Backend> dsl_backend =
+				pv::backend::dsl::create_backend(dsl_options);
+			pv::logging.attach_backend(dsl_backend.get());
+			backends.push_back(dsl_backend);
+		} catch (const pv::backend::Error &e) {
+			qWarning() << "The DreamSourceLab backend is not available:" << e.what();
+		}
+#endif
+
+		pv::DeviceManager device_manager(backends, driver, do_scan);
 
 		a.collect_version_info(device_manager);
 		if (show_version) {

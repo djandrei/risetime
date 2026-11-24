@@ -142,6 +142,13 @@ public:
 		const std::string &driver) const override;
 	std::list<std::shared_ptr<backend::Device>> scan(const std::string &driver,
 		const std::vector<std::string> &options) override;
+	std::vector<std::string> superseded_drivers() const override;
+	void set_device_list_changed_callback(
+		std::function<void ()> callback) override;
+
+	bool handles_file(const std::string &file_name) const override;
+	std::vector<std::pair<QString, QString>>
+		session_file_filters() const override;
 
 	std::vector<std::shared_ptr<backend::FileFormat>> input_formats() const override;
 	std::vector<std::shared_ptr<backend::FileFormat>> output_formats() const override;
@@ -173,6 +180,11 @@ public:
 	std::vector<std::pair<QString, QString>> driver_list() const override;
 
 	std::vector<std::string> last_scan_options;
+	std::vector<std::string> scanned_drivers;
+	std::vector<std::string> driver_names = {"fake"};
+	std::vector<std::string> superseded;
+	std::string handled_extension;
+	std::function<void ()> device_list_changed;
 };
 
 } // namespace test

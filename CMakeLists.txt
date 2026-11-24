@@ -45,6 +45,8 @@ option(DISABLE_WERROR "Build without -Werror" TRUE)
 option(ENABLE_SIGNALS "Build with UNIX signals" TRUE)
 option(ENABLE_STACKTRACE "Enable stack trace when crashing" FALSE)
 option(ENABLE_DECODE "Build with libsigrokdecode" TRUE)
+option(ENABLE_DSL "Build the DreamSourceLab device backend" FALSE)
+set(DSL_FIRMWARE_DIR "" CACHE PATH "Directory with DreamSourceLab firmware files to install")
 option(ENABLE_FLOW "Build with libsigrokflow" FALSE)
 option(ENABLE_TESTS "Enable unit tests" FALSE)
 option(STATIC_PKGDEPS_LIBS "Statically link to (pkg-config) libraries" FALSE)
@@ -299,6 +301,29 @@ int main(int argc, char *argv[])
 " HAVE_SR_HEADER_PACKET_DATETIME)
 cmake_pop_check_state()
 
+if(ENABLE_DSL)
+	if(NOT CMAKE_SYSTEM_NAME STREQUAL "Linux")
+		message(FATAL_ERROR "ENABLE_DSL is only supported on Linux: hiding "
+			"the symbols of the DreamSourceLab library has not been done "
+			"for other platforms.")
+	endif()
+	add_subdirectory(third_party/dsl)
+endif()
+
+# Only the DreamSourceLab backend may include its library's headers.
+file(GLOB_RECURSE PV_DSL_CHECKED_SOURCES ${PROJECT_SOURCE_DIR}/pv/*.cpp
+	${PROJECT_SOURCE_DIR}/pv/*.hpp ${PROJECT_SOURCE_DIR}/main.cpp)
+foreach(PV_CHECKED_SOURCE ${PV_DSL_CHECKED_SOURCES})
+	if(NOT PV_CHECKED_SOURCE MATCHES "/pv/backend/dsl/")
+		file(STRINGS ${PV_CHECKED_SOURCE} PV_FORBIDDEN_INCLUDES
+			REGEX "#include[ \t]*[<\"]libsigrok4DSL/")
+		if(PV_FORBIDDEN_INCLUDES)
+			message(FATAL_ERROR "${PV_CHECKED_SOURCE} includes a libsigrok4DSL "
+				"header. Only pv/backend/dsl/ may do that.")
+		endif()
+	endif()
+endforeach()
+
 # Only the sigrok backend may include libsigrok headers.
 file(GLOB_RECURSE PV_CHECKED_SOURCES ${PROJECT_SOURCE_DIR}/pv/*.cpp
 	${PROJECT_SOURCE_DIR}/pv/*.hpp ${PROJECT_SOURCE_DIR}/main.cpp)
@@ -524,6 +549,14 @@ if(ENABLE_SIGNALS)
 	list(APPEND pulseview_HEADERS signalhandler.hpp)
 endif()
 
+if(ENABLE_DSL)
+	list(APPEND pulseview_SOURCES
+		pv/backend/dsl/backend.cpp
+		pv/backend/dsl/convert.cpp
+		pv/backend/dsl/device.cpp
+	)
+endif()
+
 if(ENABLE_DECODE)
 	list(APPEND pulseview_SOURCES
 		pv/binding/decoder.cpp
@@ -622,6 +655,10 @@ if(ENABLE_DECODE)
 	add_definitions(-DENABLE_DECODE)
 endif()
 
+if(ENABLE_DSL)
+	add_definitions(-DENABLE_DSL)
+endif()
+
 if(NOT DISABLE_WERROR)
 	add_definitions(-Werror)
 endif()
@@ -694,6 +731,10 @@ if(WIN32)
 	endif()
 endif()
 
+if(ENABLE_DSL)
+	list(APPEND PULSEVIEW_LINK_LIBS risetime-dsl)
+endif()
+
 if(ENABLE_STACKTRACE)
 	list(APPEND PULSEVIEW_LINK_LIBS ${CMAKE_DL_LIBS} ${Backtrace_LIBRARIES})
 	link_libraries("-no-pie -fno-pie")
@@ -723,6 +764,18 @@ endif()
 
 # Install the executable.
 install(TARGETS ${PROJECT_NAME} DESTINATION bin/)
+
+if(ENABLE_DSL)
+	set_target_properties(${PROJECT_NAME} PROPERTIES
+		INSTALL_RPATH "\$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+	install(FILES contrib/60-risetime-dreamsourcelab.rules
+		DESTINATION lib/udev/rules.d)
+	if(DSL_FIRMWARE_DIR)
+		install(DIRECTORY ${DSL_FIRMWARE_DIR}/
+			DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/dsl-firmware
+			FILES_MATCHING PATTERN "*.fw" PATTERN "*.bin")
+	endif()
+endif()
 
 # Install the manpage.
 install(FILES doc/risetime.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 COMPONENT doc)

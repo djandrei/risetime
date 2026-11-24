@@ -271,7 +271,34 @@ string FakeBackend::name() const
 
 vector<DriverInfo> FakeBackend::drivers() const
 {
-	return {{"fake", "Fake driver"}};
+	vector<DriverInfo> result;
+	for (const string &name : driver_names)
+		result.push_back({name, "Fake driver"});
+	return result;
+}
+
+vector<string> FakeBackend::superseded_drivers() const
+{
+	return superseded;
+}
+
+void FakeBackend::set_device_list_changed_callback(
+	std::function<void ()> callback)
+{
+	device_list_changed = callback;
+}
+
+bool FakeBackend::handles_file(const string &file_name) const
+{
+	return !handled_extension.empty() &&
+		(file_name.size() >= handled_extension.size()) &&
+		(file_name.compare(file_name.size() - handled_extension.size(),
+			handled_extension.size(), handled_extension) == 0);
+}
+
+vector<pair<QString, QString>> FakeBackend::session_file_filters() const
+{
+	return vector<pair<QString, QString>>();
 }
 
 vector<pair<string, string>> FakeBackend::serial_ports(const string&) const
@@ -283,6 +310,8 @@ list<shared_ptr<Device>> FakeBackend::scan(const string &driver,
 	const vector<string> &options)
 {
 	list<shared_ptr<Device>> result;
+
+	scanned_drivers.push_back(driver);
 
 	if (driver != "fake")
 		return result;

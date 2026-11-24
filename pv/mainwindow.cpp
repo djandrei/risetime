@@ -80,6 +80,12 @@ MainWindow::MainWindow(DeviceManager &device_manager, QWidget *parent) :
 	restore_ui_settings();
 	connect(this, SIGNAL(session_error_raised(const QString, const QString)),
 		this, SLOT(on_session_error_raised(const QString, const QString)));
+
+	device_manager_.add_device_list_listener([this]() {
+		for (const shared_ptr<Session> &session : sessions_)
+			if (session->main_bar())
+				session->main_bar()->update_device_list();
+	});
 }
 
 MainWindow::~MainWindow()

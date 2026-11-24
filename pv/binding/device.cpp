@@ -24,6 +24,8 @@
 #include "device.hpp"
 
 #include <pv/prop/bool.hpp>
+#include <pv/prop/double.hpp>
+#include <pv/prop/string.hpp>
 #include <pv/prop/enum.hpp>
 #include <pv/prop/int.hpp>
 
@@ -141,10 +143,51 @@ Device::Device(shared_ptr<Configurable> configurable) :
 				bind_int(descr, "", "", pair<int64_t, int64_t>(0, INT32_MAX), get, set);
 			break;
 
+		case ConfigId::BackendSpecific:
+			bind_generic(descr, item, get, set);
+			break;
+
 		default:
 			break;
 		}
 	}
+}
+
+void Device::bind_generic(const QString &name, shared_ptr<ConfigItem> item,
+	Property::Getter getter, Property::Setter setter)
+{
+	const vector< pair<Glib::VariantBase, string> > named = item->named_values();
+
+	if (!named.empty()) {
+		vector< pair<Glib::VariantBase, QString> > values;
+		for (const pair<Glib::VariantBase, string> &entry : named)
+			values.emplace_back(entry.first, QString::fromStdString(entry.second));
+
+		properties_.push_back(shared_ptr<Property>(new Enum(name, "", values,
+			getter, setter)));
+		return;
+	}
+
+	Glib::VariantBase value;
+	try {
+		value = item->get();
+	} catch (Error& e) {
+		qDebug() << "Error: Reading device key" << name << "failed!";
+		return;
+	}
+
+	if (value.is_of_type(Glib::VariantType("b")))
+		properties_.push_back(shared_ptr<Property>(new Bool(
+			name, "", getter, setter)));
+	else if (value.is_of_type(Glib::VariantType("d")))
+		properties_.push_back(shared_ptr<Property>(new pv::prop::Double(
+			name, "", 2, "", boost::none, boost::none, getter, setter)));
+	else if (value.is_of_type(Glib::VariantType("s")))
+		properties_.push_back(shared_ptr<Property>(new pv::prop::String(
+			name, "", getter, setter)));
+	else
+		properties_.push_back(shared_ptr<Property>(new Int(
+			name, "", "", boost::none, getter, setter)));
 }
 
 void Device::bind_bool(const QString &name, const QString &desc,

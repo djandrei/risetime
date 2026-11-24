@@ -187,6 +187,29 @@ list<shared_ptr<Device>> SigrokBackend::scan(const string &driver,
 	return result;
 }
 
+vector<string> SigrokBackend::superseded_drivers() const
+{
+	return vector<string>();
+}
+
+void SigrokBackend::set_device_list_changed_callback(
+	std::function<void ()> callback)
+{
+	(void)callback;
+}
+
+bool SigrokBackend::handles_file(const string &file_name) const
+{
+	(void)file_name;
+
+	return false;
+}
+
+vector<pair<QString, QString>> SigrokBackend::session_file_filters() const
+{
+	return {{QApplication::tr("sigrok Sessions"), "*.sr"}};
+}
+
 vector<shared_ptr<FileFormat>> SigrokBackend::input_formats() const
 {
 	if (input_formats_.empty())
@@ -262,11 +285,41 @@ shared_ptr<FileWriter> SigrokBackend::create_writer(
 
 	const shared_ptr<SigrokDevice> sr_device =
 		dynamic_pointer_cast<SigrokDevice>(device);
-	if (!sr_device)
-		throw Error("Device does not belong to the sigrok backend");
+	if (sr_device)
+		return make_shared<SigrokFileWriter>(context_, sr_format->sr_format(),
+			file_name, sr_device->sr_device(), options, samplerate, start_time);
 
-	return make_shared<SigrokFileWriter>(context_, sr_format->sr_format(),
-		file_name, sr_device->sr_device(), options, samplerate, start_time);
+	try {
+		const map<string, string> info = device->info();
+		const auto value = [&](const char *key) {
+			const auto iter = info.find(key);
+			return (iter == info.end()) ? string() : iter->second;
+		};
+
+		const shared_ptr<::sigrok::UserDevice> user_device =
+			context_->create_user_device(value("vendor"), value("model"),
+				value("version"));
+
+		map<Channel*, shared_ptr<::sigrok::Channel>> channel_map;
+		for (const shared_ptr<Channel> &channel : device->channels()) {
+			const shared_ptr<::sigrok::Channel> sr_channel =
+				user_device->add_channel(channel->index(),
+					(channel->type() == ChannelType::Logic) ?
+						::sigrok::ChannelType::LOGIC :
+						::sigrok::ChannelType::ANALOG,
+					channel->name());
+			sr_channel->set_enabled(channel->enabled());
+			channel_map[channel.get()] = sr_channel;
+		}
+
+		const shared_ptr<SigrokFileWriter> writer =
+			make_shared<SigrokFileWriter>(context_, sr_format->sr_format(),
+				file_name, user_device, options, samplerate, start_time);
+		writer->channel_map = channel_map;
+		return writer;
+	} catch (::sigrok::Error &e) {
+		throw Error(e.what());
+	}
 }
 
 int SigrokBackend::log_level() const

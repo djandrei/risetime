@@ -88,6 +88,9 @@ DeviceManager::DeviceManager(vector< shared_ptr<backend::Backend> > backends,
 			break;
 
 		for (const backend::DriverInfo &entry : backend->drivers()) {
+			if (driver_superseded(backend.get(), entry.name))
+				continue;
+
 			progress->setLabelText(QObject::tr("Scanning for devices that driver %1 can access...")
 				.arg(QString::fromStdString(entry.name)));
 
@@ -130,6 +133,21 @@ DeviceManager::DeviceManager(vector< shared_ptr<backend::Backend> > backends,
 		}
 	}
 	progress->setValue(entry_num++);
+
+	for (const shared_ptr<backend::Backend> &backend : backends_) {
+		backend::Backend *const raw_backend = backend.get();
+		backend->set_device_list_changed_callback([this, raw_backend]() {
+			QMetaObject::invokeMethod(qApp, [this, raw_backend]() {
+				rescan_backend(raw_backend);
+			}, Qt::QueuedConnection);
+		});
+	}
+}
+
+DeviceManager::~DeviceManager()
+{
+	for (const shared_ptr<backend::Backend> &backend : backends_)
+		backend->set_device_list_changed_callback(nullptr);
 }
 
 const vector< shared_ptr<backend::Backend> >& DeviceManager::backends() const
@@ -141,6 +159,51 @@ backend::Backend& DeviceManager::file_backend() const
 {
 	assert(!backends_.empty());
 	return *backends_.front();
+}
+
+backend::Backend& DeviceManager::backend_for_file(const string &file_name) const
+{
+	for (const shared_ptr<backend::Backend> &backend : backends_)
+		if (backend->handles_file(file_name))
+			return *backend;
+
+	return file_backend();
+}
+
+shared_ptr<backend::Device> DeviceManager::create_session_file(
+	const string &file_name) const
+{
+	return backend_for_file(file_name).create_session_file(file_name);
+}
+
+void DeviceManager::add_device_list_listener(function<void ()> listener)
+{
+	device_list_listeners_.push_back(listener);
+}
+
+void DeviceManager::rescan_backend(backend::Backend *backend)
+{
+	for (const backend::DriverInfo &entry : backend->drivers())
+		if (!driver_superseded(backend, entry.name))
+			driver_scan(backend, entry.name, vector<string>());
+
+	for (const function<void ()> &listener : device_list_listeners_)
+		listener();
+}
+
+bool DeviceManager::driver_superseded(const backend::Backend *backend,
+	const string &driver) const
+{
+	for (const shared_ptr<backend::Backend> &other : backends_) {
+		if (other.get() == backend)
+			continue;
+
+		for (const string &superseded : other->superseded_drivers())
+			if (superseded == driver)
+				return true;
+	}
+
+	return false;
 }
 
 shared_ptr<backend::FileFormat> DeviceManager::output_format(

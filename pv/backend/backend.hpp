@@ -96,6 +96,13 @@ public:
 	virtual std::list<std::shared_ptr<Device>> scan(
 		const std::string &driver,
 		const std::vector<std::string> &options) = 0;
+	virtual std::vector<std::string> superseded_drivers() const = 0;
+	virtual void set_device_list_changed_callback(
+		std::function<void ()> callback) = 0;
+
+	virtual bool handles_file(const std::string &file_name) const = 0;
+	virtual std::vector<std::pair<QString, QString>>
+		session_file_filters() const = 0;
 
 	virtual std::vector<std::shared_ptr<FileFormat>> input_formats() const = 0;
 	virtual std::vector<std::shared_ptr<FileFormat>> output_formats() const = 0;

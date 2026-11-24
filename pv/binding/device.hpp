@@ -67,6 +67,10 @@ private:
 		prop::Property::Getter getter, prop::Property::Setter setter,
 		QString special_value_text = "");
 
+	void bind_generic(const QString &name,
+		shared_ptr<backend::ConfigItem> item,
+		prop::Property::Getter getter, prop::Property::Setter setter);
+
 	static QString print_timebase(Glib::VariantBase gvar);
 	static QString print_vdiv(Glib::VariantBase gvar);
 	static QString print_voltage_threshold(Glib::VariantBase gvar);

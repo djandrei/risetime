@@ -62,6 +62,12 @@ const char* config_id_identifier(ConfigId id)
 	}
 }
 
+std::vector<std::pair<Glib::VariantBase, std::string>>
+ConfigItem::named_values() const
+{
+	return std::vector<std::pair<Glib::VariantBase, std::string>>();
+}
+
 shared_ptr<ConfigItem> Configurable::config_item(ConfigId id) const
 {
 	for (const shared_ptr<ConfigItem> &item : config_items())

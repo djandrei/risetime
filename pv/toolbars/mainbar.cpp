@@ -819,10 +819,15 @@ void MainBar::on_actionOpen_triggered()
 	const QString dir = settings.value(SettingOpenDirectory).toString();
 
 	// Show the dialog
+	QString filter;
+	for (const shared_ptr<backend::Backend> &backend :
+		session_.device_manager().backends())
+		for (const pair<QString, QString> &entry : backend->session_file_filters())
+			filter += QString("%1 (%2);;").arg(entry.first, entry.second);
+	filter += tr("All Files (*)");
+
 	const QString file_name = QFileDialog::getOpenFileName(
-		this, tr("Open File"), dir, tr(
-			"sigrok Sessions (*.sr);;"
-			"All Files (*)"));
+		this, tr("Open File"), dir, filter);
 
 	if (!file_name.isEmpty()) {
 		session_.load_file(file_name);

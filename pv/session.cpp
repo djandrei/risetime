@@ -493,7 +493,7 @@ void Session::restore_settings(QSettings &settings)
 			settings.endGroup();
 
 			if (QFileInfo(filename).isReadable())
-				device = device_manager_.file_backend().create_session_file(
+				device = device_manager_.create_session_file(
 					filename.toStdString());
 		}
 
@@ -665,7 +665,8 @@ void Session::load_file(QString file_name, QString setup_file_name,
 	// In the absence of a caller's format spec, try to auto detect.
 	// Assume "sigrok session file" upon lookup miss.
 	try {
-		if (!format)
+		if (!format && (&device_manager_.backend_for_file(
+			file_name.toStdString()) == &device_manager_.file_backend()))
 			format = device_manager_.file_backend().input_format_match(
 				file_name.toStdString());
 
@@ -673,7 +674,7 @@ void Session::load_file(QString file_name, QString setup_file_name,
 			set_device(device_manager_.file_backend().create_input_file(
 				file_name.toStdString(), format, options));
 		else
-			set_device(device_manager_.file_backend().create_session_file(
+			set_device(device_manager_.create_session_file(
 				file_name.toStdString()));
 	} catch (Error& e) {
 		MainWindow::show_session_error(tr("Failed to load %1").arg(file_name), e.what());

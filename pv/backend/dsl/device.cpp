@@ -1,0 +1,656 @@
+/*
+ * This file is part of the Risetime project.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "internal.hpp"
+
+#include <algorithm>
+#include <cassert>
+
+#include <boost/filesystem.hpp>
+
+#include <QApplication>
+#include <QDebug>
+#include <QString>
+
+using std::lock_guard;
+using std::make_shared;
+using std::map;
+using std::mutex;
+using std::pair;
+using std::set;
+using std::shared_ptr;
+using std::string;
+using std::unique_lock;
+using std::vector;
+
+namespace pv {
+namespace backend {
+namespace dsl {
+
+DslConfigItem::DslConfigItem(const DslDevice *device, ConfigId id, int key,
+	const string &identifier, bool can_set) :
+	device_(device),
+	id_(id),
+	key_(key),
+	identifier_(identifier),
+	datatype_(0),
+	can_set_(can_set)
+{
+	const struct sr_config_info *const info =
+		ds_get_actived_device_config_info(key_);
+	if (info) {
+		description_ = info->name ? info->name : identifier_;
+		datatype_ = info->datatype;
+	} else {
+		description_ = identifier_;
+	}
+}
+
+ConfigId DslConfigItem::id() const
+{
+	return id_;
+}
+
+string DslConfigItem::identifier() const
+{
+	return identifier_;
+}
+
+string DslConfigItem::description() const
+{
+	return description_;
+}
+
+bool DslConfigItem::can_get() const
+{
+	return true;
+}
+
+bool DslConfigItem::can_set() const
+{
+	return can_set_;
+}
+
+bool DslConfigItem::can_list() const
+{
+	if ((id_ != ConfigId::Samplerate) || !device_->is_active())
+		return false;
+
+	GVariant *data = nullptr;
+	if (ds_get_actived_device_config_list(nullptr, key_, &data) != SR_OK || !data)
+		return false;
+
+	g_variant_unref(data);
+	return true;
+}
+
+Glib::VariantBase DslConfigItem::get() const
+{
+	if (!device_->is_active())
+		throw Error("The device is not open");
+
+	GVariant *data = nullptr;
+	if (ds_get_actived_device_config(nullptr, nullptr, key_, &data) != SR_OK || !data)
+		throw Error("Reading option '" + description_ + "' failed");
+
+	return Glib::VariantBase(data, false);
+}
+
+void DslConfigItem::set(const Glib::VariantBase &value)
+{
+	if (!device_->is_active())
+		throw Error("The device is not open");
+
+	if (!can_set_)
+		throw Error("Option '" + description_ + "' cannot be changed");
+
+	if (ds_set_actived_device_config(nullptr, nullptr, key_,
+		const_cast<GVariant*>(value.gobj())) != SR_OK)
+		throw Error("Setting option '" + description_ + "' failed");
+}
+
+Glib::VariantContainerBase DslConfigItem::list() const
+{
+	if (!device_->is_active())
+		throw Error("The device is not open");
+
+	if (id_ != ConfigId::Samplerate)
+		throw Error("Option '" + description_ + "' has no value list");
+
+	GVariant *data = nullptr;
+	if (ds_get_actived_device_config_list(nullptr, key_, &data) != SR_OK || !data)
+		throw Error("Listing option '" + description_ + "' failed");
+
+	return Glib::VariantContainerBase(data, false);
+}
+
+vector<pair<Glib::VariantBase, string>> DslConfigItem::named_values() const
+{
+	vector<pair<Glib::VariantBase, string>> result;
+
+	if ((datatype_ != SR_T_LIST) || !device_->is_active())
+		return result;
+
+	GVariant *data = nullptr;
+	if (ds_get_actived_device_config_list(nullptr, key_, &data) != SR_OK || !data)
+		return result;
+
+	const struct sr_list_item *item =
+		(const struct sr_list_item*)g_variant_get_uint64(data);
+	g_variant_unref(data);
+
+	for (; item && item->id >= 0; item++)
+		result.emplace_back(Glib::Variant<gint16>::create(item->id),
+			item->name ? item->name : "");
+
+	return result;
+}
+
+DslChannel::DslChannel(const DslDevice *device, unsigned int index,
+	ChannelType type, const string &name, bool enabled) :
+	device_(device),
+	index_(index),
+	type_(type),
+	name_(name),
+	enabled_(enabled)
+{
+}
+
+string DslChannel::name() const
+{
+	return name_;
+}
+
+void DslChannel::set_name(const string &name)
+{
+	name_ = name;
+
+	if (device_->is_active())
+		ds_set_device_channel_name(index_, name.c_str());
+}
+
+unsigned int DslChannel::index() const
+{
+	return index_;
+}
+
+ChannelType DslChannel::type() const
+{
+	return type_;
+}
+
+bool DslChannel::enabled() const
+{
+	return enabled_;
+}
+
+void DslChannel::set_enabled(bool value)
+{
+	if (device_->is_active() &&
+		(ds_enable_device_channel_index(index_, value) != SR_OK))
+		return;
+
+	enabled_ = value;
+}
+
+DslDevice::DslDevice(DslBackend *backend, ds_device_handle handle,
+	const string &name) :
+	backend_(backend),
+	handle_(handle),
+	name_(name),
+	is_file_(false),
+	active_(false),
+	sink_(nullptr),
+	emitted_samples_(0),
+	sample_limit_(0),
+	trigger_pending_(false),
+	trigger_position_(0),
+	collecting_(false),
+	collect_error_(false)
+{
+}
+
+DslDevice::DslDevice(DslBackend *backend, const string &file_name) :
+	backend_(backend),
+	handle_(NULL_HANDLE),
+	name_(boost::filesystem::path(file_name).filename().string()),
+	file_name_(file_name),
+	is_file_(true),
+	active_(false),
+	sink_(nullptr),
+	emitted_samples_(0),
+	sample_limit_(0),
+	trigger_pending_(false),
+	trigger_position_(0),
+	collecting_(false),
+	collect_error_(false)
+{
+}
+
+DslDevice::~DslDevice()
+{
+	close();
+}
+
+ds_device_handle DslDevice::handle() const
+{
+	return handle_;
+}
+
+bool DslDevice::is_active() const
+{
+	return active_;
+}
+
+Backend* DslDevice::backend() const
+{
+	return backend_;
+}
+
+DeviceKind DslDevice::kind() const
+{
+	return is_file_ ? DeviceKind::SessionFile : DeviceKind::Hardware;
+}
+
+string DslDevice::full_name() const
+{
+	return is_file_ ? file_name_ : ("DreamSourceLab " + name_);
+}
+
+string DslDevice::display_name(const DeviceManager&) const
+{
+	return is_file_ ? name_ : ("DreamSourceLab " + name_);
+}
+
+string DslDevice::driver_name() const
+{
+	return is_file_ ? string() : "dsl";
+}
+
+map<string, string> DslDevice::info() const
+{
+	return {{"vendor", "DreamSourceLab"}, {"model", name_}};
+}
+
+string DslDevice::file_name() const
+{
+	return file_name_;
+}
+
+void DslDevice::save_meta_to_settings(QSettings &settings)
+{
+	(void)settings;
+}
+
+void DslDevice::open()
+{
+	if (active_)
+		close();
+
+	backend_->acquire(this);
+
+	if (is_file_) {
+		if (ds_device_from_file(file_name_.c_str()) != SR_OK) {
+			backend_->release(this);
+			throw Error("Failed to open file " + file_name_);
+		}
+
+		struct ds_device_base_info *list = nullptr;
+		int count = 0;
+		if ((ds_get_device_list(&list, &count) != SR_OK) || (count < 1)) {
+			backend_->release(this);
+			throw Error("Failed to open file " + file_name_);
+		}
+		handle_ = list[count - 1].handle;
+		free(list);
+	}
+
+	if (ds_active_device(handle_) != SR_OK) {
+		const int error = ds_get_last_error();
+
+		if (is_file_) {
+			ds_remove_device(handle_);
+			handle_ = NULL_HANDLE;
+		}
+		backend_->release(this);
+
+		if (error == SR_ERR_DEVICE_FIRMWARE_VERSION_LOW)
+			throw Error("The firmware of the device is too old for this "
+				"application");
+		if (error == SR_ERR_FIRMWARE_NOT_EXIST)
+			throw Error("The firmware files for the device were not found");
+
+		throw Error("Failed to open device " + name_);
+	}
+
+	active_ = true;
+
+	int init_status = 0;
+	if ((ds_get_actived_device_init_status(&init_status) == SR_OK) &&
+		(init_status == SR_ST_INCOMPATIBLE)) {
+		close();
+		throw Error("The FPGA version of the device does not match this "
+			"application");
+	}
+
+	struct ds_device_full_info device_info;
+	if (ds_get_actived_device_info(&device_info) == SR_OK)
+		driver_name_ = device_info.driver_name;
+
+	load_channels();
+	load_config_items();
+}
+
+void DslDevice::close()
+{
+	if (!active_)
+		return;
+
+	if (ds_is_collecting())
+		ds_stop_collect();
+
+	ds_release_actived_device();
+	active_ = false;
+
+	if (is_file_ && (handle_ != NULL_HANDLE)) {
+		ds_remove_device(handle_);
+		handle_ = NULL_HANDLE;
+	}
+
+	backend_->release(this);
+}
+
+void DslDevice::start()
+{
+	if (!active_)
+		throw Error("The device is not open");
+
+	if (!is_file_)
+		apply_trigger();
+
+	vector<unsigned int> enabled_indices;
+	unsigned int logic_channels = 0;
+	for (const shared_ptr<Channel> &channel : channels_) {
+		if (channel->type() != ChannelType::Logic)
+			continue;
+		logic_channels++;
+		if (channel->enabled())
+			enabled_indices.push_back(channel->index());
+	}
+
+	converter_.reset(new CrossLogicConverter(enabled_indices,
+		(logic_channels + 7) / 8));
+	logic_buffer_.clear();
+	emitted_samples_ = 0;
+	trigger_pending_ = false;
+	trigger_position_ = 0;
+	sample_limit_ = read_config(ConfigId::LimitSamples);
+}
+
+void DslDevice::run()
+{
+	if (!active_)
+		throw Error("The device is not open");
+
+	{
+		lock_guard<mutex> lock(collect_mutex_);
+		collecting_ = true;
+		collect_error_ = false;
+	}
+
+	if (ds_start_collect() != SR_OK) {
+		lock_guard<mutex> lock(collect_mutex_);
+		collecting_ = false;
+		throw Error("Failed to start the capture");
+	}
+
+	unique_lock<mutex> lock(collect_mutex_);
+	collect_cond_.wait(lock, [this]() { return !collecting_; });
+
+	if (collect_error_)
+		throw Error("The capture ended with a device error");
+}
+
+void DslDevice::stop()
+{
+	if (active_)
+		ds_stop_collect();
+}
+
+bool DslDevice::is_valid() const
+{
+	return active_;
+}
+
+vector<shared_ptr<Channel>> DslDevice::channels() const
+{
+	return channels_;
+}
+
+vector<shared_ptr<ChannelGroup>> DslDevice::channel_groups() const
+{
+	return vector<shared_ptr<ChannelGroup>>();
+}
+
+vector<shared_ptr<ConfigItem>> DslDevice::config_items() const
+{
+	return config_items_;
+}
+
+set<Capability> DslDevice::capabilities() const
+{
+	return set<Capability>();
+}
+
+vector<TriggerMatch> DslDevice::trigger_matches() const
+{
+	if (is_file_)
+		return vector<TriggerMatch>();
+
+	return {TriggerMatch::Zero, TriggerMatch::One, TriggerMatch::Rising,
+		TriggerMatch::Falling, TriggerMatch::Edge};
+}
+
+TriggerSpec DslDevice::trigger() const
+{
+	return trigger_;
+}
+
+void DslDevice::set_trigger(const TriggerSpec &spec)
+{
+	translate_simple_trigger(spec, channels_.size());
+
+	trigger_ = spec;
+}
+
+void DslDevice::set_data_sink(DataSink *sink)
+{
+	lock_guard<mutex> lock(sink_mutex_);
+	sink_ = sink;
+}
+
+void DslDevice::load_channels()
+{
+	channels_.clear();
+
+	for (GSList *l = ds_get_actived_device_channels(); l; l = l->next) {
+		const struct sr_channel *const ch = (const struct sr_channel*)l->data;
+
+		channels_.push_back(make_shared<DslChannel>(this, ch->index,
+			(ch->type == SR_CHANNEL_LOGIC) ?
+				ChannelType::Logic : ChannelType::Analog,
+			ch->name ? ch->name : "", ch->enabled));
+	}
+}
+
+void DslDevice::load_config_items()
+{
+	config_items_.clear();
+
+	const bool can_set = !is_file_;
+
+	const auto readable = [](int key) {
+		GVariant *data = nullptr;
+		if (ds_get_actived_device_config(nullptr, nullptr, key, &data) != SR_OK ||
+			!data)
+			return false;
+		g_variant_unref(data);
+		return true;
+	};
+
+	if (readable(SR_CONF_SAMPLERATE))
+		config_items_.push_back(make_shared<DslConfigItem>(this,
+			ConfigId::Samplerate, SR_CONF_SAMPLERATE, "samplerate", can_set));
+
+	if (readable(SR_CONF_LIMIT_SAMPLES))
+		config_items_.push_back(make_shared<DslConfigItem>(this,
+			ConfigId::LimitSamples, SR_CONF_LIMIT_SAMPLES, "limit_samples",
+			can_set));
+
+	if (is_file_)
+		return;
+
+	const pair<int, const char*> options[] = {
+		{SR_CONF_CHANNEL_MODE, "channel_mode"},
+		{SR_CONF_THRESHOLD, "threshold"},
+		{SR_CONF_VTH, "vth"},
+		{SR_CONF_FILTER, "filter"},
+		{SR_CONF_CLOCK_TYPE, "clock_type"},
+		{SR_CONF_CLOCK_EDGE, "clock_edge"},
+		{SR_CONF_HORIZ_TRIGGERPOS, "horiz_triggerpos"},
+	};
+
+	for (const pair<int, const char*> &option : options)
+		if (readable(option.first))
+			config_items_.push_back(make_shared<DslConfigItem>(this,
+				ConfigId::BackendSpecific, option.first, option.second, true));
+}
+
+void DslDevice::apply_trigger()
+{
+	const SimpleTriggerSetting setting =
+		translate_simple_trigger(trigger_, channels_.size());
+
+	ds_trigger_reset();
+	ds_trigger_set_mode(SIMPLE_TRIGGER);
+
+	for (size_t probe = 0; probe < setting.probe_codes.size(); probe++)
+		ds_trigger_probe_set(probe, setting.probe_codes[probe], 'X');
+
+	ds_trigger_set_en(setting.enabled ? 1 : 0);
+}
+
+void DslDevice::emit_logic(const vector<uint8_t> &data)
+{
+	const unsigned int unit_size = converter_->unit_size();
+	uint64_t samples = data.size() / unit_size;
+	const uint8_t *ptr = data.data();
+
+	if (sample_limit_ && (emitted_samples_ + samples > sample_limit_))
+		samples = sample_limit_ - emitted_samples_;
+
+	if (trigger_pending_ && (trigger_position_ <= emitted_samples_ + samples)) {
+		const uint64_t before = (trigger_position_ > emitted_samples_) ?
+			(trigger_position_ - emitted_samples_) : 0;
+
+		if (before > 0) {
+			sink_->feed_logic(ptr, before * unit_size, unit_size);
+			ptr += before * unit_size;
+			samples -= before;
+			emitted_samples_ += before;
+		}
+
+		sink_->feed_trigger();
+		trigger_pending_ = false;
+	}
+
+	if (samples > 0) {
+		sink_->feed_logic(ptr, samples * unit_size, unit_size);
+		emitted_samples_ += samples;
+	}
+}
+
+void DslDevice::on_packet(const struct sr_datafeed_packet *packet)
+{
+	lock_guard<mutex> lock(sink_mutex_);
+
+	if (!sink_ || !converter_)
+		return;
+
+	switch (packet->type) {
+	case SR_DF_HEADER:
+		sink_->feed_header();
+		break;
+
+	case SR_DF_TRIGGER:
+	{
+		const struct ds_trigger_pos *const position =
+			(const struct ds_trigger_pos*)packet->payload;
+		if (position) {
+			trigger_pending_ = true;
+			trigger_position_ = position->real_pos;
+		}
+		break;
+	}
+
+	case SR_DF_LOGIC:
+	{
+		const struct sr_datafeed_logic *const logic =
+			(const struct sr_datafeed_logic*)packet->payload;
+		if (!logic || !logic->data || (logic->format != LA_CROSS_DATA))
+			break;
+
+		logic_buffer_.clear();
+		converter_->convert((const uint8_t*)logic->data, logic->length,
+			logic_buffer_);
+		if (!logic_buffer_.empty())
+			emit_logic(logic_buffer_);
+		break;
+	}
+
+	case SR_DF_OVERFLOW:
+		qWarning() << QApplication::tr(
+			"The DreamSourceLab device reported a data overflow");
+		break;
+
+	case SR_DF_END:
+		if (trigger_pending_) {
+			sink_->feed_trigger();
+			trigger_pending_ = false;
+		}
+		sink_->feed_end();
+		break;
+
+	default:
+		break;
+	}
+}
+
+void DslDevice::on_collect_end(bool error)
+{
+	{
+		lock_guard<mutex> lock(collect_mutex_);
+		collecting_ = false;
+		collect_error_ = error;
+	}
+
+	collect_cond_.notify_all();
+}
+
+} // namespace dsl
+} // namespace backend
+} // namespace pv

@@ -1,0 +1,533 @@
+/*
+ * This file is part of the Risetime project.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <chrono>
+#include <cstdint>
+#include <cstdlib>
+#include <memory>
+#include <string>
+#include <thread>
+#include <vector>
+
+#include <boost/test/unit_test.hpp>
+
+#include <QApplication>
+#include <QDir>
+#include <QProcess>
+
+#include <pv/devicemanager.hpp>
+#include <pv/session.hpp>
+#include <pv/storesession.hpp>
+#include <pv/backend/backend.hpp>
+#include <pv/backend/device.hpp>
+#include <pv/backend/error.hpp>
+#include <pv/backend/dsl/convert.hpp>
+#include <pv/backend/dsl/dslbackend.hpp>
+#include <pv/backend/sigrok/sigrokbackend.hpp>
+#include <pv/data/logic.hpp>
+#include <pv/data/logicsegment.hpp>
+#include <pv/data/signalbase.hpp>
+
+#include "fakebackend.hpp"
+
+using std::dynamic_pointer_cast;
+using std::make_shared;
+using std::shared_ptr;
+using std::string;
+using std::vector;
+
+using namespace pv::backend;
+
+using pv::backend::dsl::CrossLogicConverter;
+using pv::backend::dsl::SimpleTriggerSetting;
+using pv::backend::dsl::translate_simple_trigger;
+using pv::test::FakeBackend;
+using pv::test::FakeChannel;
+using pv::test::FakeDevice;
+
+namespace {
+
+struct DslAppFixture
+{
+	DslAppFixture()
+	{
+		if (!QApplication::instance()) {
+			static int argc = 1;
+			static char arg0[] = "risetime-test";
+			static char *argv[] = {arg0, nullptr};
+			if (!getenv("QT_QPA_PLATFORM"))
+				setenv("QT_QPA_PLATFORM", "offscreen", 1);
+			new QApplication(argc, argv);
+		}
+	}
+};
+
+class LogicCollector : public DataSink
+{
+public:
+	void feed_header() override { headers++; }
+	void feed_samplerate(uint64_t value) override { samplerate = value; }
+	void feed_trigger() override { trigger_positions.push_back(logic.size() / (unit_size ? unit_size : 1)); }
+	void feed_frame_begin() override {}
+	void feed_frame_end() override {}
+
+	void feed_logic(const uint8_t *data, size_t data_size,
+		unsigned int unit) override
+	{
+		unit_size = unit;
+		logic.insert(logic.end(), data, data + data_size);
+	}
+
+	void feed_analog(const vector< shared_ptr<Channel> >&, const float*,
+		size_t) override
+	{
+	}
+
+	void feed_end() override { ends++; }
+
+	int headers = 0, ends = 0;
+	uint64_t samplerate = 0;
+	unsigned int unit_size = 0;
+	vector<uint8_t> logic;
+	vector<uint64_t> trigger_positions;
+};
+
+shared_ptr<Backend> dsl_backend()
+{
+	static shared_ptr<Backend> backend;
+
+	if (!backend) {
+		dsl::Options options;
+		options.user_data_dir = QDir::tempPath().toStdString();
+		options.expose_demo_device = true;
+		backend = dsl::create_backend(options);
+	}
+
+	return backend;
+}
+
+vector<uint8_t> read_zip_entry(const string &archive, const string &entry)
+{
+	QProcess unzip;
+	unzip.start("unzip", {"-p", QString::fromStdString(archive),
+		QString::fromStdString(entry)});
+	unzip.waitForFinished();
+
+	const QByteArray data = unzip.readAllStandardOutput();
+	return vector<uint8_t>(data.begin(), data.end());
+}
+
+const string fixture_path = string(TEST_FIXTURE_DIR) + "/protocol.dsl";
+
+}
+
+BOOST_FIXTURE_TEST_SUITE(DslTest, DslAppFixture)
+
+BOOST_AUTO_TEST_CASE(ConvertSingleBlock)
+{
+	CrossLogicConverter converter({0, 1, 5}, 1);
+
+	vector<uint8_t> block(3 * 8, 0);
+	block[0] = 0x01;
+	block[7] = 0x80;
+	block[8] = 0xff;
+	block[16 + 1] = 0x02;
+
+	vector<uint8_t> out;
+	converter.convert(block.data(), block.size(), out);
+
+	BOOST_REQUIRE_EQUAL(out.size(), 64u);
+	BOOST_CHECK_EQUAL(out[0], 0x03);
+	for (unsigned int i = 1; i < 8; i++)
+		BOOST_CHECK_EQUAL(out[i], 0x02);
+	BOOST_CHECK_EQUAL(out[8], 0x00);
+	BOOST_CHECK_EQUAL(out[9], 0x20);
+	BOOST_CHECK_EQUAL(out[10], 0x00);
+	BOOST_CHECK_EQUAL(out[63], 0x01);
+}
+
+BOOST_AUTO_TEST_CASE(ConvertSplitInput)
+{
+	const vector<unsigned int> channels = {0, 3, 9, 15};
+
+	vector<uint8_t> input(4 * 8 * 5);
+	for (size_t i = 0; i < input.size(); i++)
+		input[i] = (uint8_t)(i * 37 + 11);
+
+	CrossLogicConverter whole(channels, 2);
+	vector<uint8_t> expected;
+	whole.convert(input.data(), input.size(), expected);
+	BOOST_REQUIRE_EQUAL(expected.size(), 5u * 64 * 2);
+
+	for (const size_t piece : {(size_t)1, (size_t)7, (size_t)32, (size_t)33,
+		(size_t)100}) {
+		CrossLogicConverter split(channels, 2);
+		vector<uint8_t> actual;
+
+		for (size_t offset = 0; offset < input.size(); offset += piece)
+			split.convert(input.data() + offset,
+				std::min(piece, input.size() - offset), actual);
+
+		BOOST_CHECK(actual == expected);
+	}
+
+	CrossLogicConverter partial(channels, 2);
+	vector<uint8_t> actual;
+	partial.convert(input.data(), 4 * 8 + 5, actual);
+	BOOST_CHECK_EQUAL(actual.size(), 64u * 2);
+	partial.reset();
+	partial.convert(input.data(), 4 * 8, actual);
+	BOOST_CHECK_EQUAL(actual.size(), 2u * 64 * 2);
+}
+
+BOOST_AUTO_TEST_CASE(ConvertBitPositions)
+{
+	CrossLogicConverter converter({9}, 2);
+
+	vector<uint8_t> block(8, 0);
+	block[2] = 0x10;
+
+	vector<uint8_t> out;
+	converter.convert(block.data(), block.size(), out);
+
+	BOOST_REQUIRE_EQUAL(out.size(), 128u);
+	for (unsigned int i = 0; i < 64; i++) {
+		BOOST_CHECK_EQUAL(out[i * 2], 0x00);
+		BOOST_CHECK_EQUAL(out[i * 2 + 1], (i == 20) ? 0x02 : 0x00);
+	}
+}
+
+BOOST_AUTO_TEST_CASE(SimpleTriggerTranslation)
+{
+	vector< shared_ptr<Channel> > channels;
+	for (unsigned int i = 0; i < 8; i++)
+		channels.push_back(make_shared<FakeChannel>("D" + std::to_string(i), i,
+			ChannelType::Logic));
+
+	TriggerSpec spec;
+	SimpleTriggerSetting setting = translate_simple_trigger(spec, 8);
+	BOOST_CHECK(!setting.enabled);
+	BOOST_CHECK(setting.probe_codes == vector<char>(8, 'X'));
+
+	spec.stages.emplace_back();
+	spec.stages.back().push_back({channels[0], TriggerMatch::Zero});
+	spec.stages.back().push_back({channels[1], TriggerMatch::One});
+	spec.stages.back().push_back({channels[2], TriggerMatch::Rising});
+	spec.stages.back().push_back({channels[5], TriggerMatch::Falling});
+	spec.stages.back().push_back({channels[7], TriggerMatch::Edge});
+
+	setting = translate_simple_trigger(spec, 8);
+	BOOST_CHECK(setting.enabled);
+	const vector<char> expected = {'0', '1', 'R', 'X', 'X', 'F', 'X', 'C'};
+	BOOST_CHECK(setting.probe_codes == expected);
+
+	spec.stages.emplace_back();
+	BOOST_CHECK_NO_THROW(translate_simple_trigger(spec, 8));
+	spec.stages.back().push_back({channels[3], TriggerMatch::One});
+	BOOST_CHECK_THROW(translate_simple_trigger(spec, 8), Error);
+
+	TriggerSpec out_of_range;
+	out_of_range.stages.emplace_back();
+	out_of_range.stages.back().push_back({channels[7], TriggerMatch::One});
+	BOOST_CHECK_THROW(translate_simple_trigger(out_of_range, 4), Error);
+
+	TriggerSpec unsupported;
+	unsupported.stages.emplace_back();
+	unsupported.stages.back().push_back({channels[0], TriggerMatch::Over});
+	BOOST_CHECK_THROW(translate_simple_trigger(unsupported, 8), Error);
+}
+
+BOOST_AUTO_TEST_CASE(FileRouting)
+{
+	const shared_ptr<FakeBackend> first = make_shared<FakeBackend>();
+	const shared_ptr<FakeBackend> second = make_shared<FakeBackend>();
+	second->handled_extension = ".dsl";
+
+	pv::DeviceManager manager({first, second}, "", false);
+
+	BOOST_CHECK(&manager.backend_for_file("capture.dsl") == second.get());
+	BOOST_CHECK(&manager.backend_for_file("capture.sr") == first.get());
+	BOOST_CHECK(&manager.backend_for_file("dsl") == first.get());
+}
+
+BOOST_AUTO_TEST_CASE(SupersededDriversAreNotScanned)
+{
+	const shared_ptr<FakeBackend> first = make_shared<FakeBackend>();
+	first->driver_names = {"fake", "dreamsourcelab-dslogic"};
+	const shared_ptr<FakeBackend> second = make_shared<FakeBackend>();
+	second->driver_names = {"dsl"};
+	second->superseded = {"dreamsourcelab-dslogic"};
+
+	pv::DeviceManager manager({first, second}, "", true);
+
+	BOOST_CHECK(first->scanned_drivers == vector<string>{"fake"});
+	BOOST_CHECK(second->scanned_drivers == vector<string>{"dsl"});
+
+	int notified = 0;
+	manager.add_device_list_listener([&]() { notified++; });
+	manager.rescan_backend(first.get());
+	BOOST_CHECK_EQUAL(notified, 1);
+	BOOST_CHECK(first->scanned_drivers == (vector<string>{"fake", "fake"}));
+}
+
+BOOST_AUTO_TEST_CASE(BackendProperties)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+
+	BOOST_CHECK(backend->handles_file("a.dsl"));
+	BOOST_CHECK(backend->handles_file("/tmp/A.DSL"));
+	BOOST_CHECK(!backend->handles_file("a.sr"));
+	BOOST_CHECK(!backend->handles_file("dsl"));
+	BOOST_REQUIRE_EQUAL(backend->superseded_drivers().size(), 1u);
+	BOOST_CHECK_EQUAL(backend->superseded_drivers()[0], "dreamsourcelab-dslogic");
+	BOOST_REQUIRE_EQUAL(backend->drivers().size(), 1u);
+
+	dsl::Options options;
+	options.expose_demo_device = false;
+	BOOST_CHECK_THROW(dsl::create_backend(options), Error);
+}
+
+BOOST_AUTO_TEST_CASE(SessionFile)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+
+	const shared_ptr<Device> device = backend->create_session_file(fixture_path);
+	BOOST_REQUIRE(device);
+	BOOST_CHECK(device->kind() == DeviceKind::SessionFile);
+	BOOST_CHECK(!device->is_valid());
+
+	device->open();
+	BOOST_REQUIRE(device->is_valid());
+
+	const auto channels = device->channels();
+	BOOST_REQUIRE_EQUAL(channels.size(), 16u);
+	BOOST_CHECK_EQUAL(channels[0]->name(), "SDA");
+	BOOST_CHECK_EQUAL(channels[1]->name(), "SCL");
+	BOOST_CHECK_EQUAL(channels[5]->name(), "UART");
+	BOOST_CHECK_EQUAL(channels[9]->name(), "CAN-FD");
+	BOOST_CHECK_EQUAL(channels[15]->name(), "MISO");
+	for (unsigned int i = 0; i < 16; i++) {
+		BOOST_CHECK(channels[i]->type() == ChannelType::Logic);
+		BOOST_CHECK_EQUAL(channels[i]->index(), i);
+		BOOST_CHECK(channels[i]->enabled());
+	}
+
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::Samplerate), 25000000u);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 131072u);
+	BOOST_CHECK(!device->config_can_set(ConfigId::Samplerate));
+	BOOST_CHECK_THROW(device->config_set(ConfigId::Samplerate,
+		Glib::Variant<guint64>::create(1000)), Error);
+	BOOST_CHECK(device->trigger_matches().empty());
+
+	LogicCollector sink;
+	device->set_data_sink(&sink);
+	device->start();
+	device->run();
+	device->set_data_sink(nullptr);
+	device->close();
+	BOOST_CHECK(!device->is_valid());
+
+	BOOST_CHECK_EQUAL(sink.headers, 1);
+	BOOST_CHECK_EQUAL(sink.ends, 1);
+	BOOST_CHECK_EQUAL(sink.unit_size, 2u);
+	BOOST_REQUIRE_EQUAL(sink.logic.size(), 131072u * 2);
+	BOOST_CHECK(sink.trigger_positions.empty());
+
+	for (unsigned int ch = 0; ch < 16; ch++) {
+		const vector<uint8_t> bits =
+			read_zip_entry(fixture_path, "L-" + std::to_string(ch) + "/0");
+		BOOST_REQUIRE_EQUAL(bits.size(), 131072u / 8);
+
+		uint64_t mismatches = 0, ones = 0;
+		for (uint64_t i = 0; i < 131072; i++) {
+			const bool expected = (bits[i / 8] >> (i % 8)) & 1;
+			const uint16_t sample = sink.logic[i * 2] | (sink.logic[i * 2 + 1] << 8);
+			const bool actual = (sample >> ch) & 1;
+			if (expected != actual)
+				mismatches++;
+			if (actual)
+				ones++;
+		}
+		BOOST_CHECK_EQUAL(mismatches, 0u);
+		if ((ch == 0) || (ch == 1) || (ch == 5)) {
+			BOOST_CHECK_GT(ones, 0u);
+			BOOST_CHECK_LT(ones, 131072u);
+		}
+	}
+}
+
+BOOST_AUTO_TEST_CASE(SingleActiveDevice)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+
+	const shared_ptr<Device> first = backend->create_session_file(fixture_path);
+	const shared_ptr<Device> second = backend->create_session_file(fixture_path);
+
+	first->open();
+	BOOST_CHECK_THROW(second->open(), Error);
+	BOOST_CHECK(!second->is_valid());
+
+	try {
+		second->open();
+	} catch (const Error &e) {
+		BOOST_CHECK(string(e.what()).find("protocol.dsl") != string::npos);
+	}
+
+	first->close();
+
+	BOOST_CHECK_NO_THROW(second->open());
+	second->close();
+}
+
+BOOST_AUTO_TEST_CASE(MissingFile)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+
+	const shared_ptr<Device> device = backend->create_session_file(
+		string(TEST_FIXTURE_DIR) + "/does-not-exist.dsl");
+	BOOST_CHECK_THROW(device->open(), Error);
+	BOOST_CHECK(!device->is_valid());
+
+	const shared_ptr<Device> other = backend->create_session_file(fixture_path);
+	BOOST_CHECK_NO_THROW(other->open());
+	other->close();
+}
+
+BOOST_AUTO_TEST_CASE(DemoDeviceCapture)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+
+	const auto devices = backend->scan("dsl", {});
+	BOOST_REQUIRE_EQUAL(devices.size(), 1u);
+	const shared_ptr<Device> device = devices.front();
+	BOOST_CHECK(device->kind() == DeviceKind::Hardware);
+	BOOST_CHECK_EQUAL(device->driver_name(), "dsl");
+
+	const auto again = backend->scan("dsl", {});
+	BOOST_REQUIRE_EQUAL(again.size(), 1u);
+	BOOST_CHECK(again.front() == device);
+
+	device->open();
+	BOOST_REQUIRE(device->is_valid());
+
+	const auto channels = device->channels();
+	BOOST_REQUIRE_EQUAL(channels.size(), 16u);
+
+	BOOST_CHECK(device->config_can_set(ConfigId::Samplerate));
+	BOOST_CHECK(device->config_can_list(ConfigId::Samplerate));
+	device->config_set(ConfigId::LimitSamples,
+		Glib::Variant<guint64>::create(64000));
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 64000u);
+
+	channels[3]->set_enabled(false);
+	BOOST_CHECK(!channels[3]->enabled());
+
+	TriggerSpec spec;
+	spec.stages.emplace_back();
+	spec.stages.back().push_back({channels[0], TriggerMatch::Rising});
+	device->set_trigger(spec);
+	BOOST_CHECK(!device->trigger().empty());
+	device->set_trigger(TriggerSpec());
+
+	LogicCollector sink;
+	device->set_data_sink(&sink);
+	device->start();
+	device->run();
+	device->set_data_sink(nullptr);
+
+	BOOST_CHECK_EQUAL(sink.ends, 1);
+	BOOST_CHECK_EQUAL(sink.unit_size, 2u);
+	BOOST_CHECK_GT(sink.logic.size(), 60000u * 2);
+	BOOST_CHECK_LE(sink.logic.size(), 64000u * 2);
+
+	bool channel3_low = true;
+	for (size_t i = 0; i < sink.logic.size(); i += 2)
+		if (sink.logic[i] & 0x08)
+			channel3_low = false;
+	BOOST_CHECK(channel3_low);
+
+	channels[3]->set_enabled(true);
+	device->close();
+}
+
+BOOST_AUTO_TEST_CASE(SessionLoadsDslAndSavesSr)
+{
+	const shared_ptr<Backend> sigrok_backend = sigrok::create_backend();
+	const shared_ptr<Backend> backend = dsl_backend();
+	pv::DeviceManager manager({sigrok_backend, backend}, "", false);
+
+	{
+		pv::Session session(manager, "Test");
+		session.set_device(manager.create_session_file(fixture_path));
+		BOOST_REQUIRE(session.device());
+		BOOST_CHECK(session.device()->backend() == backend.get());
+
+		session.start_capture([](QString) {});
+
+		bool loaded = false;
+		for (int i = 0; i < 500 && !loaded; i++) {
+			const auto bases = session.signalbases();
+			if (!bases.empty() && bases.front()->logic_data()) {
+				const auto segments = bases.front()->logic_data()->logic_segments();
+				loaded = !segments.empty() && segments.front()->is_complete() &&
+					(session.get_capture_state() == pv::Session::Stopped);
+			}
+			if (!loaded)
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		BOOST_REQUIRE(loaded);
+
+		BOOST_CHECK_EQUAL(session.signalbases().size(), 16u);
+		BOOST_CHECK_EQUAL(session.get_samplerate(), 25000000.0);
+		BOOST_CHECK(session.signalbases()[5]->name() == "UART");
+
+		const QString dir = QDir::tempPath() + "/risetime-dsl-test-" +
+			QString::number(QCoreApplication::applicationPid());
+		BOOST_REQUIRE(QDir().mkpath(dir));
+		const string sr_path = (dir + "/protocol.sr").toStdString();
+
+		{
+			pv::StoreSession store(sr_path, manager.output_format("srzip"),
+				{}, {0, 0}, session);
+			BOOST_REQUIRE(store.start());
+			store.wait();
+			BOOST_CHECK(store.error().isEmpty());
+		}
+
+		const shared_ptr<Device> saved = sigrok_backend->create_session_file(sr_path);
+		saved->open();
+		BOOST_REQUIRE_EQUAL(saved->channels().size(), 16u);
+		BOOST_CHECK_EQUAL(saved->channels()[5]->name(), "UART");
+		BOOST_CHECK_EQUAL(saved->read_config(ConfigId::Samplerate), 25000000u);
+
+		LogicCollector sink;
+		saved->set_data_sink(&sink);
+		saved->start();
+		saved->run();
+		saved->set_data_sink(nullptr);
+		saved->close();
+
+		vector<uint8_t> original(131072 * 2);
+		session.signalbases().front()->logic_data()->logic_segments().front()
+			->get_samples(0, 131072, original.data());
+		BOOST_CHECK(sink.logic == original);
+
+		QDir(dir).removeRecursively();
+	}
+}
+
+BOOST_AUTO_TEST_SUITE_END()

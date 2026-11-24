@@ -20,6 +20,7 @@
 #ifndef PULSEVIEW_PV_DEVICEMANAGER_HPP
 #define PULSEVIEW_PV_DEVICEMANAGER_HPP
 
+#include <functional>
 #include <list>
 #include <map>
 #include <memory>
@@ -27,6 +28,7 @@
 #include <string>
 #include <vector>
 
+using std::function;
 using std::list;
 using std::map;
 using std::set;
@@ -51,11 +53,19 @@ public:
 	DeviceManager(vector< shared_ptr<backend::Backend> > backends,
 		std::string driver, bool do_scan);
 
-	~DeviceManager() = default;
+	~DeviceManager();
 
 	const vector< shared_ptr<backend::Backend> >& backends() const;
 
 	backend::Backend& file_backend() const;
+
+	backend::Backend& backend_for_file(const string &file_name) const;
+
+	shared_ptr<backend::Device> create_session_file(const string &file_name) const;
+
+	void add_device_list_listener(function<void ()> listener);
+
+	void rescan_backend(backend::Backend *backend);
 
 	shared_ptr<backend::FileFormat> output_format(const string &name) const;
 
@@ -77,10 +87,14 @@ private:
 	bool compare_devices(shared_ptr<backend::Device> a,
 		shared_ptr<backend::Device> b);
 
+	bool driver_superseded(const backend::Backend *backend,
+		const string &driver) const;
+
 protected:
 	vector< shared_ptr<backend::Backend> > backends_;
 	list< shared_ptr<backend::Device> > devices_;
 	shared_ptr<backend::Device> user_spec_device_;
+	vector< function<void ()> > device_list_listeners_;
 };
 
 } // namespace pv

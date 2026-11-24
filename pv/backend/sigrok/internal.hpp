@@ -291,6 +291,9 @@ public:
 private:
 	void receive(std::shared_ptr<::sigrok::Packet> packet);
 
+public:
+	std::map<Channel*, std::shared_ptr<::sigrok::Channel>> channel_map;
+
 private:
 	std::shared_ptr<::sigrok::Context> context_;
 	std::shared_ptr<::sigrok::Output> output_;
@@ -312,6 +315,13 @@ public:
 		const std::string &driver) const override;
 	std::list<std::shared_ptr<Device>> scan(const std::string &driver,
 		const std::vector<std::string> &options) override;
+	std::vector<std::string> superseded_drivers() const override;
+	void set_device_list_changed_callback(
+		std::function<void ()> callback) override;
+
+	bool handles_file(const std::string &file_name) const override;
+	std::vector<std::pair<QString, QString>>
+		session_file_filters() const override;
 
 	std::vector<std::shared_ptr<FileFormat>> input_formats() const override;
 	std::vector<std::shared_ptr<FileFormat>> output_formats() const override;

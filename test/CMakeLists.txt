@@ -175,6 +175,15 @@ set(pulseview_TEST_HEADERS
 	${PROJECT_SOURCE_DIR}/pv/widgets/wellarray.hpp
 )
 
+if(ENABLE_DSL)
+	list(APPEND pulseview_TEST_SOURCES
+		${PROJECT_SOURCE_DIR}/pv/backend/dsl/backend.cpp
+		${PROJECT_SOURCE_DIR}/pv/backend/dsl/convert.cpp
+		${PROJECT_SOURCE_DIR}/pv/backend/dsl/device.cpp
+		backend/dsl.cpp
+	)
+endif()
+
 if(ENABLE_DECODE)
 	list(APPEND pulseview_TEST_SOURCES
 		${PROJECT_SOURCE_DIR}/pv/binding/decoder.cpp

@@ -20,6 +20,7 @@
 
 #include <memory>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include <glibmm/variant.h>
@@ -29,6 +30,7 @@ namespace backend {
 
 enum class ConfigId {
 	Unknown,
+	BackendSpecific,
 	Samplerate,
 	CaptureRatio,
 	LimitSamples,
@@ -80,6 +82,9 @@ public:
 	virtual Glib::VariantBase get() const = 0;
 	virtual void set(const Glib::VariantBase &value) = 0;
 	virtual Glib::VariantContainerBase list() const = 0;
+
+	virtual std::vector<std::pair<Glib::VariantBase, std::string>>
+		named_values() const;
 };
 
 class Configurable
