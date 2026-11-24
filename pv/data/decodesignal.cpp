@@ -62,7 +62,12 @@ DecodeSignal::DecodeSignal(pv::Session &session) :
 	srd_session_(nullptr),
 	logic_mux_data_invalid_(false),
 	stack_config_changed_(true),
-	current_segment_id_(0)
+	current_segment_id_(0),
+	decode_region_enabled_(false),
+	decode_region_start_(0),
+	decode_region_end_(0),
+	decode_sample_offset_(0),
+	decode_region_markers_enabled_(false)
 {
 	connect(&session_, SIGNAL(capture_state_changed(int)),
 		this, SLOT(on_capture_state_changed(int)));
@@ -747,9 +752,70 @@ const deque<const Annotation*>* DecodeSignal::get_all_annotations_by_segment(
 	return &(segment->all_annotations);
 }
 
+void DecodeSignal::set_decode_region(bool enabled, uint64_t start_sample,
+	uint64_t end_sample)
+{
+	if (start_sample > end_sample)
+		std::swap(start_sample, end_sample);
+
+	if ((enabled == decode_region_enabled_) &&
+		(!enabled || ((start_sample == decode_region_start_) &&
+		(end_sample == decode_region_end_))))
+		return;
+
+	{
+		lock_guard<mutex> lock(output_mutex_);
+		decode_region_enabled_ = enabled;
+		decode_region_start_ = start_sample;
+		decode_region_end_ = end_sample;
+	}
+
+	begin_decode();
+}
+
+bool DecodeSignal::decode_region_enabled() const
+{
+	return decode_region_enabled_;
+}
+
+pair<uint64_t, uint64_t> DecodeSignal::decode_region() const
+{
+	return std::make_pair(decode_region_start_, decode_region_end_);
+}
+
+void DecodeSignal::set_decode_region_markers(bool enabled,
+	const QString &first_marker, const QString &second_marker)
+{
+	decode_region_markers_enabled_ = enabled;
+	decode_region_first_marker_ = first_marker;
+	decode_region_second_marker_ = second_marker;
+
+	if (!enabled)
+		set_decode_region(false, 0, 0);
+}
+
+bool DecodeSignal::decode_region_markers_enabled() const
+{
+	return decode_region_markers_enabled_;
+}
+
+QString DecodeSignal::decode_region_first_marker() const
+{
+	return decode_region_first_marker_;
+}
+
+QString DecodeSignal::decode_region_second_marker() const
+{
+	return decode_region_second_marker_;
+}
+
 void DecodeSignal::save_settings(QSettings &settings) const
 {
 	SignalBase::save_settings(settings);
+
+	settings.setValue("decode_region_enabled", decode_region_markers_enabled_);
+	settings.setValue("decode_region_first_marker", decode_region_first_marker_);
+	settings.setValue("decode_region_second_marker", decode_region_second_marker_);
 
 	settings.setValue("decoders", (int)(stack_.size()));
 
@@ -831,6 +897,13 @@ void DecodeSignal::save_settings(QSettings &settings) const
 void DecodeSignal::restore_settings(QSettings &settings)
 {
 	SignalBase::restore_settings(settings);
+
+	decode_region_markers_enabled_ =
+		settings.value("decode_region_enabled", false).toBool();
+	decode_region_first_marker_ =
+		settings.value("decode_region_first_marker").toString();
+	decode_region_second_marker_ =
+		settings.value("decode_region_second_marker").toString();
 
 	// Restore decoder stack
 	GSList *dec_list = g_slist_copy((GSList*)srd_decoder_list());
@@ -1337,7 +1410,8 @@ void DecodeSignal::decode_data(
 			break;
 		}
 
-		if (srd_session_send(srd_session_, i, chunk_end, chunk,
+		if (srd_session_send(srd_session_, i - decode_sample_offset_,
+				chunk_end - decode_sample_offset_, chunk,
 				data_size, unit_size) != SRD_OK) {
 			set_error_message(tr("Decoder reported an error"));
 			decode_interrupt_ = true;
@@ -1389,12 +1463,28 @@ void DecodeSignal::decode_proc()
 
 	start_srd_session();
 
+	bool region_enabled;
+	uint64_t region_start, region_end;
+	{
+		lock_guard<mutex> lock(output_mutex_);
+		region_enabled = decode_region_enabled_;
+		region_start = decode_region_start_;
+		region_end = decode_region_end_;
+	}
+
+	decode_sample_offset_ = region_enabled ? region_start : 0;
+
 	uint64_t samples_to_process = 0;
-	uint64_t abs_start_samplenum = 0;
+	uint64_t abs_start_samplenum = region_enabled ? region_start : 0;
 	do {
 		// Keep processing new samples until we exhaust the input data
 		do {
-			samples_to_process = input_segment->get_sample_count() - abs_start_samplenum;
+			uint64_t available_samples = input_segment->get_sample_count();
+			if (region_enabled)
+				available_samples = min(available_samples, region_end);
+
+			samples_to_process = (available_samples > abs_start_samplenum) ?
+				(available_samples - abs_start_samplenum) : 0;
 
 			if (samples_to_process > 0) {
 				decode_data(abs_start_samplenum, samples_to_process, input_segment);
@@ -1428,7 +1518,7 @@ void DecodeSignal::decode_proc()
 						decode_interrupt_ = true;
 						return;
 					}
-					abs_start_samplenum = 0;
+					abs_start_samplenum = region_enabled ? region_start : 0;
 
 					// Create the next segment and set its metadata
 					create_decode_segment();
@@ -1632,6 +1722,9 @@ void DecodeSignal::annotation_callback(srd_proto_data *pdata, void *decode_signa
 	DecodeSignal *const ds = (DecodeSignal*)decode_signal;
 	assert(ds);
 
+	pdata->start_sample += ds->decode_sample_offset_;
+	pdata->end_sample += ds->decode_sample_offset_;
+
 	if (ds->decode_interrupt_)
 		return;
 
@@ -1737,6 +1830,9 @@ void DecodeSignal::binary_callback(srd_proto_data *pdata, void *decode_signal)
 	DecodeSignal *const ds = (DecodeSignal*)decode_signal;
 	assert(ds);
 
+	pdata->start_sample += ds->decode_sample_offset_;
+	pdata->end_sample += ds->decode_sample_offset_;
+
 	if (ds->decode_interrupt_)
 		return;
 
@@ -1786,6 +1882,9 @@ void DecodeSignal::logic_output_callback(srd_proto_data *pdata, void *decode_sig
 
 	DecodeSignal *const ds = (DecodeSignal*)decode_signal;
 	assert(ds);
+
+	pdata->start_sample += ds->decode_sample_offset_;
+	pdata->end_sample += ds->decode_sample_offset_;
 
 	if (ds->decode_interrupt_)
 		return;

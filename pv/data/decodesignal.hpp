@@ -117,6 +117,17 @@ public:
 	const vector< shared_ptr<Decoder> >& decoder_stack() const;
 
 	void stack_decoder(const srd_decoder *decoder, bool restart_decode=true);
+
+	void set_decode_region(bool enabled, uint64_t start_sample,
+		uint64_t end_sample);
+	bool decode_region_enabled() const;
+	pair<uint64_t, uint64_t> decode_region() const;
+
+	void set_decode_region_markers(bool enabled, const QString &first_marker,
+		const QString &second_marker);
+	bool decode_region_markers_enabled() const;
+	QString decode_region_first_marker() const;
+	QString decode_region_second_marker() const;
 	void remove_decoder(int index);
 	bool toggle_decoder_visibility(int index);
 
@@ -271,6 +282,12 @@ private:
 
 	std::thread decode_thread_, logic_mux_thread_;
 	atomic<bool> decode_interrupt_, logic_mux_interrupt_;
+
+	bool decode_region_enabled_;
+	uint64_t decode_region_start_, decode_region_end_;
+	uint64_t decode_sample_offset_;
+	bool decode_region_markers_enabled_;
+	QString decode_region_first_marker_, decode_region_second_marker_;
 
 	bool decode_paused_;
 

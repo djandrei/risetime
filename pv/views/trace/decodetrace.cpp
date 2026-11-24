@@ -42,6 +42,8 @@
 #include <QTextStream>
 #include <QToolTip>
 
+#include <pv/views/trace/flag.hpp>
+
 #include "decodetrace.hpp"
 #include "view.hpp"
 #include "viewport.hpp"
@@ -94,6 +96,7 @@ const int DecodeTrace::DrawPadding = 100;
 const int DecodeTrace::MaxTraceUpdateRate = 1; // No more than 1 Hz
 const int DecodeTrace::AnimationDurationInTicks = 7;
 const int DecodeTrace::HiddenRowHideDelay = 1000; // 1 second
+static const int RegionUpdateInterval = 500;
 
 /**
  * Helper function for forceUpdate()
@@ -217,6 +220,12 @@ DecodeTrace::DecodeTrace(pv::Session &session,
 
 	connect(&delayed_hidden_row_hider_, SIGNAL(timeout()),
 		this, SLOT(on_hide_hidden_rows()));
+	region_enabled_cb_ = nullptr;
+	region_first_selector_ = nullptr;
+	region_second_selector_ = nullptr;
+	connect(&region_timer_, SIGNAL(timeout()), this, SLOT(update_decode_region()));
+	region_timer_.start(RegionUpdateInterval);
+
 	delayed_hidden_row_hider_.setSingleShot(true);
 	delayed_hidden_row_hider_.setInterval(HiddenRowHideDelay);
 
@@ -436,12 +445,82 @@ void DecodeTrace::update_stack_button()
 	stack_button_->hide();
 }
 
+void DecodeTrace::on_region_controls_changed()
+{
+	if (!region_enabled_cb_)
+		return;
+
+	decode_signal_->set_decode_region_markers(region_enabled_cb_->isChecked(),
+		region_first_selector_->currentText(),
+		region_second_selector_->currentText());
+
+	update_decode_region();
+}
+
+void DecodeTrace::update_decode_region()
+{
+	if (!decode_signal_->decode_region_markers_enabled() ||
+		!owner_ || !owner_->view())
+		return;
+
+	const double samplerate = decode_signal_->get_samplerate();
+	if (samplerate <= 0)
+		return;
+
+	bool has_first = false, has_second = false;
+	uint64_t first = 0, second = 0;
+
+	for (const shared_ptr<Flag> &flag : owner_->view()->flags()) {
+		const double time = flag->time().convert_to<double>();
+		const uint64_t sample = (time <= 0) ? 0 : (uint64_t)(time * samplerate + 0.5);
+
+		if (flag->get_text() == decode_signal_->decode_region_first_marker()) {
+			first = sample;
+			has_first = true;
+		}
+		if (flag->get_text() == decode_signal_->decode_region_second_marker()) {
+			second = sample;
+			has_second = true;
+		}
+	}
+
+	if (has_first && has_second)
+		decode_signal_->set_decode_region(true, first, second);
+}
+
 void DecodeTrace::populate_popup_form(QWidget *parent, QFormLayout *form)
 {
 	assert(form);
 
 	// Add the standard options
 	Trace::populate_popup_form(parent, form);
+
+	region_enabled_cb_ = new QCheckBox(tr("Decode only between markers"), parent);
+	region_first_selector_ = new QComboBox(parent);
+	region_second_selector_ = new QComboBox(parent);
+
+	if (owner_ && owner_->view())
+		for (const shared_ptr<Flag> &flag : owner_->view()->flags()) {
+			region_first_selector_->addItem(flag->get_text());
+			region_second_selector_->addItem(flag->get_text());
+		}
+
+	region_enabled_cb_->setChecked(decode_signal_->decode_region_markers_enabled());
+	region_first_selector_->setCurrentIndex(region_first_selector_->findText(
+		decode_signal_->decode_region_first_marker()));
+	region_second_selector_->setCurrentIndex(region_second_selector_->findText(
+		decode_signal_->decode_region_second_marker()));
+
+	connect(region_enabled_cb_, SIGNAL(toggled(bool)),
+		this, SLOT(on_region_controls_changed()));
+	connect(region_first_selector_, SIGNAL(activated(int)),
+		this, SLOT(on_region_controls_changed()));
+	connect(region_second_selector_, SIGNAL(activated(int)),
+		this, SLOT(on_region_controls_changed()));
+
+	form->addRow(region_enabled_cb_);
+	form->addRow(tr("From marker"), region_first_selector_);
+	form->addRow(tr("To marker"), region_second_selector_);
 
 	// Add the decoder options
 	bindings_.clear();

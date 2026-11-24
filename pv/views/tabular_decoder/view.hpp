@@ -20,10 +20,14 @@
 #ifndef PULSEVIEW_PV_VIEWS_TABULAR_DECODER_VIEW_HPP
 #define PULSEVIEW_PV_VIEWS_TABULAR_DECODER_VIEW_HPP
 
+#include <functional>
+
 #include <QAction>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QKeyEvent>
+#include <QLabel>
+#include <QLineEdit>
 #include <QSortFilterProxyModel>
 #include <QTableView>
 #include <QToolButton>
@@ -142,6 +146,9 @@ Q_SIGNALS:
 };
 
 
+int find_annotation_rows(const std::function<QString (int)> &row_text,
+	int row_count, const QStringList &terms, int start_row, bool forward);
+
 class View : public ViewBase, public MetadataObjObserverInterface
 {
 	Q_OBJECT
@@ -171,9 +178,13 @@ private:
 
 	void save_data_as_csv(unsigned int save_type) const;
 
+	void search(bool forward);
+
 private Q_SLOTS:
 	void on_selected_decoder_changed(int index);
 	void on_hide_hidden_changed(bool checked);
+	void on_search_next();
+	void on_search_previous();
 	void on_view_mode_changed(int index);
 
 	void on_signal_name_changed(const QString &name);
@@ -201,6 +212,8 @@ private:
 
 	QComboBox* decoder_selector_;
 	QCheckBox* hide_hidden_cb_;
+	QLineEdit* search_edit_;
+	QLabel* search_status_;
 	QComboBox* view_mode_selector_;
 
 	QToolButton* save_button_;

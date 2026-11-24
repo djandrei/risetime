@@ -181,6 +181,26 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 	toolbar->addWidget(view_mode_selector_);
 	toolbar->addSeparator();
 	toolbar->addWidget(hide_hidden_cb_);
+	toolbar->addSeparator();
+
+	search_edit_ = new QLineEdit(toolbar);
+	search_edit_->setPlaceholderText(tr("Search; use ; between rows"));
+	search_edit_->setToolTip(tr("Text to find. Several texts separated by "
+		"a semicolon must be found in consecutive rows."));
+	search_status_ = new QLabel(toolbar);
+	QToolButton *const search_previous = new QToolButton(toolbar);
+	search_previous->setText(tr("Previous"));
+	QToolButton *const search_next = new QToolButton(toolbar);
+	search_next->setText(tr("Next"));
+
+	toolbar->addWidget(search_edit_);
+	toolbar->addWidget(search_previous);
+	toolbar->addWidget(search_next);
+	toolbar->addWidget(search_status_);
+
+	connect(search_edit_, SIGNAL(returnPressed()), this, SLOT(on_search_next()));
+	connect(search_next, SIGNAL(clicked()), this, SLOT(on_search_next()));
+	connect(search_previous, SIGNAL(clicked()), this, SLOT(on_search_previous()));
 
 	connect(decoder_selector_, SIGNAL(currentIndexChanged(int)),
 		this, SLOT(on_selected_decoder_changed(int)));
@@ -605,6 +625,105 @@ void View::on_actionSave_triggered(QAction* action)
 		save_type = action->data().toInt();
 
 	save_data_as_csv(save_type);
+}
+
+int find_annotation_rows(const std::function<QString (int)> &row_text,
+	int row_count, const QStringList &terms, int start_row, bool forward)
+{
+	const int term_count = terms.size();
+	if ((term_count == 0) || (row_count < term_count))
+		return -1;
+
+	const int last_start = row_count - term_count;
+	const int step = forward ? 1 : -1;
+
+	if (!forward && (start_row > last_start))
+		start_row = last_start;
+
+	for (int row = start_row; (row >= 0) && (row <= last_start); row += step) {
+		bool match = true;
+		for (int i = 0; match && (i < term_count); i++)
+			match = row_text(row + i).contains(terms[i], Qt::CaseInsensitive);
+
+		if (match)
+			return row;
+	}
+
+	return -1;
+}
+
+void View::search(bool forward)
+{
+	QStringList terms;
+	for (const QString &term : search_edit_->text().split(';'))
+		if (!term.trimmed().isEmpty())
+			terms << term.trimmed();
+
+	if (terms.isEmpty()) {
+		search_status_->setText("");
+		return;
+	}
+
+	const int row_count = filter_proxy_model_->rowCount();
+	const int column_count = filter_proxy_model_->columnCount();
+
+	const auto row_text = [&](int row) {
+		QString text;
+		for (int column = 0; column < column_count; column++) {
+			if (table_view_->isColumnHidden(column))
+				continue;
+			text += filter_proxy_model_->data(
+				filter_proxy_model_->index(row, column), Qt::DisplayRole).toString();
+			text += '\t';
+		}
+		return text;
+	};
+
+	const QModelIndex current = table_view_->currentIndex();
+	int start_row;
+	if (current.isValid())
+		start_row = current.row() + (forward ? 1 : -1);
+	else
+		start_row = forward ? 0 : (row_count - terms.size());
+
+	const int row = find_annotation_rows(row_text, row_count, terms,
+		start_row, forward);
+
+	if (row < 0) {
+		search_status_->setText(tr("Not found"));
+		return;
+	}
+
+	search_status_->setText("");
+
+	const QModelIndex first = filter_proxy_model_->index(row, 0);
+	const QModelIndex last = filter_proxy_model_->index(row + terms.size() - 1,
+		column_count - 1);
+
+	table_view_->selectionModel()->select(QItemSelection(first, last),
+		QItemSelectionModel::ClearAndSelect);
+	table_view_->setCurrentIndex(first);
+	table_view_->scrollTo(first);
+
+	const Annotation* first_ann = static_cast<const Annotation*>(
+		filter_proxy_model_->mapToSource(first).internalPointer());
+	const Annotation* last_ann = static_cast<const Annotation*>(
+		filter_proxy_model_->mapToSource(
+			filter_proxy_model_->index(row + terms.size() - 1, 0)).internalPointer());
+
+	if (first_ann && last_ann)
+		session_.main_view()->focus_on_range(first_ann->start_sample(),
+			last_ann->end_sample());
+}
+
+void View::on_search_next()
+{
+	search(true);
+}
+
+void View::on_search_previous()
+{
+	search(false);
 }
 
 void View::on_table_item_clicked(const QModelIndex& index)

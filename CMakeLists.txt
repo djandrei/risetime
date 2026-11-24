@@ -773,6 +773,12 @@ endif()
 # Install the executable.
 install(TARGETS ${PROJECT_NAME} DESTINATION bin/)
 
+if(ENABLE_DECODE)
+	install(DIRECTORY decoders/
+		DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/decoders
+		PATTERN "__pycache__" EXCLUDE)
+endif()
+
 if(ENABLE_DSL)
 	set_target_properties(${PROJECT_NAME} PROPERTIES
 		INSTALL_RPATH "\$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")

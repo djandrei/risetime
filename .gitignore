@@ -70,3 +70,5 @@ test/cmake_install.cmake
 *.qm
 
 /build/
+
+__pycache__/

@@ -318,8 +318,17 @@ int main(int argc, char *argv[])
 	do {
 
 #ifdef ENABLE_DECODE
-		// Initialise libsigrokdecode
-		if (srd_init(nullptr) != SRD_OK) {
+		// Initialise libsigrokdecode, adding Risetime's own decoders to
+		// the search path
+		const QByteArray env_decoder_dir = qgetenv("RISETIME_DECODER_DIR");
+		const QString decoder_dir = env_decoder_dir.isEmpty() ?
+			(QCoreApplication::applicationDirPath() +
+				"/../share/risetime/decoders") :
+			QString::fromLocal8Bit(env_decoder_dir);
+		const QByteArray decoder_dir_bytes = decoder_dir.toLocal8Bit();
+
+		if (srd_init(QFileInfo(decoder_dir).isDir() ?
+			decoder_dir_bytes.constData() : nullptr) != SRD_OK) {
 			qDebug() << "ERROR: libsigrokdecode init failed.";
 			break;
 		}

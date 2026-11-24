@@ -37,6 +37,9 @@
 #include <QSignalMapper>
 #include <QTimer>
 
+class QCheckBox;
+class QComboBox;
+
 #include <pv/binding/decoder.hpp>
 #include <pv/data/decode/decoder.hpp>
 #include <pv/data/decode/annotation.hpp>
@@ -256,6 +259,9 @@ private:
 private Q_SLOTS:
 	void on_setting_changed(const QString &key, const QVariant &value);
 
+	void on_region_controls_changed();
+	void update_decode_region();
+
 	void on_color_changed(const QColor &color);
 
 	void on_new_annotations();
@@ -326,6 +332,9 @@ private:
 	QSignalMapper row_show_hide_mapper_, class_show_hide_mapper_;
 
 	QTimer delayed_trace_updater_, animation_timer_, delayed_hidden_row_hider_;
+	QTimer region_timer_;
+	QCheckBox *region_enabled_cb_;
+	QComboBox *region_first_selector_, *region_second_selector_;
 
 	QPolygon default_marker_shape_;
 

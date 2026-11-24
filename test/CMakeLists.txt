@@ -206,6 +206,7 @@ if(ENABLE_DECODE)
 		${PROJECT_SOURCE_DIR}/pv/subwindows/decoder_selector/item.cpp
 		${PROJECT_SOURCE_DIR}/pv/subwindows/decoder_selector/model.cpp
 		${PROJECT_SOURCE_DIR}/pv/subwindows/decoder_selector/subwindow.cpp
+		decode.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/decoder_binary/view.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/decoder_binary/QHexView.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/tabular_decoder/model.cpp
@@ -233,6 +234,7 @@ if(NOT WIN32)
 endif()
 
 add_definitions(-DTEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
+add_definitions(-DTEST_DECODER_DIR="${PROJECT_SOURCE_DIR}/decoders")
 
 add_executable(risetime-test
 	${pulseview_TEST_SOURCES}
