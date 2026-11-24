@@ -15,6 +15,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cmath>
 #include <cstdint>
 #include <cstdlib>
 #include <memory>
@@ -35,6 +36,8 @@
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/subwindows/measure/subwindow.hpp>
+#include <pv/views/spectrum/view.hpp>
+#include <pv/views/xy/view.hpp>
 #include <pv/subwindows/search/subwindow.hpp>
 #include <pv/views/trace/flag.hpp>
 #include <pv/views/trace/view.hpp>
@@ -357,6 +360,84 @@ BOOST_AUTO_TEST_CASE(AnalogMeasurements)
 	QFile::remove(path);
 	BOOST_REQUIRE_EQUAL(restored.analog_channels.size(), 2u);
 	BOOST_CHECK(restored.analog_channels[1] == "A1");
+}
+
+BOOST_AUTO_TEST_CASE(AnalysisViews)
+{
+	shared_ptr<FakeDevice> mso;
+	for (const shared_ptr<Device> &d : manager->devices())
+		if (d->full_name() == "Fake MSO")
+			mso = dynamic_pointer_cast<FakeDevice>(d);
+	BOOST_REQUIRE(mso);
+
+	vector< shared_ptr<Channel> > analog_channels;
+	for (const shared_ptr<Channel> &channel : mso->channels())
+		if (channel->type() == ChannelType::Analog)
+			analog_channels.push_back(channel);
+
+	const size_t count = 8192;
+	const double pi = 3.14159265358979323846;
+	vector<float> analog(2 * count);
+	for (size_t i = 0; i < count; i++) {
+		analog[i * 2] = 2.0f * std::sin(2 * pi * 512 * i / 4096.0);
+		analog[i * 2 + 1] = 2.0f * std::cos(2 * pi * 512 * i / 4096.0);
+	}
+
+	mso->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(4096000);
+		sink.feed_analog(analog_channels, analog.data(), count);
+		sink.feed_end();
+	};
+
+	pv::Session analog_session(*manager, "Analog");
+	analog_session.set_device(mso);
+	analog_session.start_capture([](QString) {});
+	analog_session.stop_capture();
+
+	pv::views::spectrum::View spectrum_view(analog_session);
+	spectrum_view.set_source("A0");
+
+	const auto &spectrum_points = spectrum_view.plot()->points();
+	BOOST_REQUIRE_EQUAL(spectrum_points.size(), 4096u / 2 + 1);
+	size_t peak = 1;
+	for (size_t k = 1; k < spectrum_points.size(); k++)
+		if (spectrum_points[k].y() > spectrum_points[peak].y())
+			peak = k;
+	BOOST_CHECK_EQUAL(peak, 512u);
+	BOOST_CHECK_CLOSE(spectrum_points[peak].x(), 512000.0, 1e-6);
+	BOOST_CHECK_CLOSE(spectrum_points[peak].y(), 20 * std::log10(std::sqrt(2.0)), 1.0);
+
+	spectrum_view.set_source("missing");
+	BOOST_CHECK_EQUAL(spectrum_view.plot()->points().size(), 2049u);
+
+	pv::views::xy::View xy_view(analog_session);
+	xy_view.set_sources("A0", "A1");
+
+	const auto &xy_points = xy_view.plot()->points();
+	BOOST_REQUIRE_EQUAL(xy_points.size(), count);
+	for (size_t i = 0; i < count; i += 97) {
+		const double radius = std::sqrt(xy_points[i].x() * xy_points[i].x() +
+			xy_points[i].y() * xy_points[i].y());
+		BOOST_CHECK_CLOSE(radius, 2.0, 0.01);
+	}
+
+	const QString path = QDir::tempPath() + "/risetime-test-views-" +
+		QString::number(QCoreApplication::applicationPid()) + ".ini";
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		xy_view.set_sources("A1", "A0");
+		xy_view.save_settings(settings);
+	}
+	{
+		pv::views::xy::View restored(analog_session);
+		QSettings settings(path, QSettings::IniFormat);
+		restored.restore_settings(settings);
+		BOOST_REQUIRE_EQUAL(restored.plot()->points().size(), count);
+		BOOST_CHECK_CLOSE(restored.plot()->points()[100].x(),
+			xy_points[100].x(), 1e-6);
+	}
+	QFile::remove(path);
 }
 
 BOOST_AUTO_TEST_CASE(EdgeJump)

@@ -50,7 +50,9 @@
 #include "subwindows/measure/subwindow.hpp"
 #include "subwindows/search/subwindow.hpp"
 #include "subwindows/trigger/subwindow.hpp"
+#include "views/spectrum/view.hpp"
 #include "views/trace/standardbar.hpp"
+#include "views/xy/view.hpp"
 
 #ifdef ENABLE_DECODE
 #include "subwindows/decoder_selector/subwindow.hpp"
@@ -178,6 +180,11 @@ shared_ptr<views::ViewBase> MainWindow::add_view(views::ViewType type,
 	if (type == views::ViewTypeTabularDecoder)
 		v = make_shared<views::tabular_decoder::View>(session, false, dock_main);
 #endif
+
+	if (type == views::ViewTypeSpectrum)
+		v = make_shared<views::spectrum::View>(session, false, dock_main);
+	if (type == views::ViewTypeXY)
+		v = make_shared<views::xy::View>(session, false, dock_main);
 
 	if (!v)
 		return nullptr;

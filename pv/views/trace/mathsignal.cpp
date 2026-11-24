@@ -253,6 +253,36 @@ MathEditDialog::MathEditDialog(pv::Session &session,
 	tabs->addTab(control2_page, tr("Flow Control 2"));
 	tabs->addTab(example_page, tr("Examples"));
 
+	QWidget *two_signal_page = new QWidget();
+	QVBoxLayout *two_signal_layout = new QVBoxLayout(two_signal_page);
+	QComboBox *first_signal = new QComboBox();
+	QComboBox *second_signal = new QComboBox();
+	for (const shared_ptr<data::SignalBase>& base : session_.signalbases())
+		if (base->type() == data::SignalBase::AnalogChannel) {
+			first_signal->addItem(base->name());
+			second_signal->addItem(base->name());
+		}
+	if (second_signal->count() > 1)
+		second_signal->setCurrentIndex(1);
+	two_signal_layout->addWidget(first_signal);
+	two_signal_layout->addWidget(second_signal);
+
+	const vector< pair<QString, QString> > operations = {
+		{tr("Add"), "+"}, {tr("Subtract"), "-"},
+		{tr("Multiply"), "*"}, {tr("Divide"), "/"}};
+	for (const pair<QString, QString> &operation : operations) {
+		QPushButton *btn = new QPushButton(operation.first);
+		const QString op = operation.second;
+		connect(btn, &QPushButton::clicked, this,
+			[this, first_signal, second_signal, op]() {
+				set_expr(QString("%1 %2 %3").arg(first_signal->currentText(),
+					op, second_signal->currentText()));
+			});
+		two_signal_layout->addWidget(btn);
+	}
+	two_signal_layout->addStretch();
+	tabs->addTab(two_signal_page, tr("Two Signals"));
+
 	QVBoxLayout *root_layout = new QVBoxLayout(this);
 	root_layout->addWidget(tabs);
 	root_layout->addWidget(expr_edit_);

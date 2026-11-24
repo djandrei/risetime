@@ -41,6 +41,7 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/segment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signalbase.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signaldata.cpp
+	${PROJECT_SOURCE_DIR}/pv/data/spectrum.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/config.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/device.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/trigger.cpp
@@ -92,6 +93,9 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/views/trace/viewport.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/viewwidget.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/viewbase.cpp
+	${PROJECT_SOURCE_DIR}/pv/views/analysis/plotwidget.cpp
+	${PROJECT_SOURCE_DIR}/pv/views/spectrum/view.cpp
+	${PROJECT_SOURCE_DIR}/pv/views/xy/view.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/standardbar.cpp
 	${PROJECT_SOURCE_DIR}/pv/widgets/colorbutton.cpp
 	${PROJECT_SOURCE_DIR}/pv/widgets/colorpopup.cpp
@@ -114,6 +118,7 @@ set(pulseview_TEST_SOURCES
 	data/boundedsegment.cpp
 	data/logicanalysis.cpp
 	data/segment.cpp
+	data/spectrum.cpp
 	view/ruler.cpp
 	test.cpp
 	util.cpp
@@ -174,6 +179,9 @@ set(pulseview_TEST_HEADERS
 	${PROJECT_SOURCE_DIR}/pv/views/trace/viewport.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/viewwidget.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/viewbase.hpp
+	${PROJECT_SOURCE_DIR}/pv/views/analysis/plotwidget.hpp
+	${PROJECT_SOURCE_DIR}/pv/views/spectrum/view.hpp
+	${PROJECT_SOURCE_DIR}/pv/views/xy/view.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/standardbar.hpp
 	${PROJECT_SOURCE_DIR}/pv/widgets/colorbutton.hpp
 	${PROJECT_SOURCE_DIR}/pv/widgets/colorpopup.hpp

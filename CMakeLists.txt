@@ -121,6 +121,7 @@ else()
 endif()
 
 list(APPEND PKGDEPS glib-2.0>=2.28.0)
+list(APPEND PKGDEPS fftw3)
 
 # Try to find the prefered glibmm-2.4. If not found then add glibmm-2.68
 # to the dependency list.
@@ -416,6 +417,7 @@ set(pulseview_SOURCES
 	pv/data/mathsignal.cpp
 	pv/data/signalbase.cpp
 	pv/data/signaldata.cpp
+	pv/data/spectrum.cpp
 	pv/data/segment.cpp
 	pv/backend/config.cpp
 	pv/backend/device.cpp
@@ -468,6 +470,9 @@ set(pulseview_SOURCES
 	pv/views/trace/viewport.cpp
 	pv/views/trace/viewwidget.cpp
 	pv/views/viewbase.cpp
+	pv/views/analysis/plotwidget.cpp
+	pv/views/spectrum/view.cpp
+	pv/views/xy/view.cpp
 	pv/views/trace/standardbar.cpp
 	pv/widgets/colorbutton.cpp
 	pv/widgets/colorpopup.cpp
@@ -535,6 +540,9 @@ set(pulseview_HEADERS
 	pv/views/trace/viewport.hpp
 	pv/views/trace/viewwidget.hpp
 	pv/views/viewbase.hpp
+	pv/views/analysis/plotwidget.hpp
+	pv/views/spectrum/view.hpp
+	pv/views/xy/view.hpp
 	pv/views/trace/standardbar.hpp
 	pv/widgets/colorbutton.hpp
 	pv/widgets/colorpopup.hpp
