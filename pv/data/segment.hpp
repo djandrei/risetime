@@ -26,6 +26,7 @@
 #include <atomic>
 #include <memory>
 #include <mutex>
+#include <stdexcept>
 #include <thread>
 #include <deque>
 
@@ -48,6 +49,10 @@ struct MaxSize32MultiAtOnce;
 struct MaxSize32MultiIterated;
 }  // namespace SegmentTest
 
+namespace BoundedSegmentTest {
+struct MemoryBound;
+}
+
 namespace pv {
 namespace data {
 
@@ -56,19 +61,34 @@ typedef struct {
 	uint8_t* chunk;
 } SegmentDataIterator;
 
+class DiscardedSamples : public std::out_of_range
+{
+public:
+	DiscardedSamples() :
+		std::out_of_range("Samples were discarded from bounded storage")
+	{
+	}
+};
+
 class Segment : public QObject
 {
 	Q_OBJECT
 
 private:
 	static const uint64_t MaxChunkSize;
+	static const uint64_t MinCapacity;
 
 public:
-	Segment(uint32_t segment_id, uint64_t samplerate, unsigned int unit_size);
+	Segment(uint32_t segment_id, uint64_t samplerate, unsigned int unit_size,
+		uint64_t capacity = 0);
 
 	virtual ~Segment();
 
 	uint64_t get_sample_count() const;
+
+	uint64_t capacity() const;
+
+	uint64_t first_sample() const;
 
 	const pv::util::Timestamp& start_time() const;
 
@@ -90,6 +110,8 @@ Q_SIGNALS:
 protected:
 	void append_single_sample(void *data);
 	void append_samples(void *data, uint64_t samples);
+	bool discard_old_samples();
+	uint64_t chunk_index(uint64_t sample_num) const;
 	const uint8_t* get_raw_sample(uint64_t sample_num) const;
 	void get_raw_samples(uint64_t start, uint64_t count, uint8_t *dest) const;
 
@@ -105,6 +127,9 @@ protected:
 	uint8_t* current_chunk_;
 	uint64_t used_samples_, unused_samples_;
 	atomic<uint64_t> sample_count_;
+	uint64_t capacity_;
+	atomic<uint64_t> first_sample_;
+	uint64_t dropped_chunks_;
 	pv::util::Timestamp start_time_;
 	double samplerate_;
 	uint64_t chunk_size_;
@@ -113,6 +138,7 @@ protected:
 	bool mem_optimization_requested_;
 	bool is_complete_;
 
+	friend struct BoundedSegmentTest::MemoryBound;
 	friend struct SegmentTest::SmallSize8Single;
 	friend struct SegmentTest::MediumSize8Single;
 	friend struct SegmentTest::MaxSize8Single;

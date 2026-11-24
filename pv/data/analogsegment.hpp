@@ -62,6 +62,7 @@ private:
 	struct Envelope
 	{
 		uint64_t length;
+		uint64_t offset;
 		uint64_t data_length;
 		EnvelopeSample *samples;
 	};
@@ -74,7 +75,8 @@ private:
 	static const uint64_t EnvelopeDataUnit;
 
 public:
-	AnalogSegment(Analog& owner, uint32_t segment_id, uint64_t samplerate);
+	AnalogSegment(Analog& owner, uint32_t segment_id, uint64_t samplerate,
+		uint64_t capacity = 0);
 
 	virtual ~AnalogSegment();
 
@@ -95,6 +97,7 @@ private:
 	void reallocate_envelope(Envelope &e);
 
 	void append_payload_to_envelope_levels();
+	void trim_envelope_levels();
 
 private:
 	Analog& owner_;
@@ -103,6 +106,7 @@ private:
 
 	float min_value_, max_value_;
 
+	friend struct BoundedSegmentTest::MemoryBound;
 	friend struct AnalogSegmentTest::Basic;
 };
 

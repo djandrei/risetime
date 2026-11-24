@@ -48,8 +48,9 @@ const int AnalogSegment::EnvelopeScaleFactor = 1 << EnvelopeScalePower;
 const float AnalogSegment::LogEnvelopeScaleFactor = logf(EnvelopeScaleFactor);
 const uint64_t AnalogSegment::EnvelopeDataUnit = 64 * 1024;	// bytes
 
-AnalogSegment::AnalogSegment(Analog& owner, uint32_t segment_id, uint64_t samplerate) :
-	Segment(segment_id, samplerate, sizeof(float)),
+AnalogSegment::AnalogSegment(Analog& owner, uint32_t segment_id, uint64_t samplerate,
+	uint64_t capacity) :
+	Segment(segment_id, samplerate, sizeof(float), capacity),
 	owner_(owner),
 	min_value_(0),
 	max_value_(0)
@@ -83,10 +84,28 @@ void AnalogSegment::append_interleaved_samples(const float *data,
 		data += stride;
 	}
 
-	append_samples(deint_data.get(), sample_count);
+	if (capacity_) {
+		const uint64_t slice_samples = chunk_size_ / unit_size_;
+		float *slice = deint_data.get();
+		uint64_t remaining_samples = sample_count;
 
-	// Generate the first mip-map from the data
-	append_payload_to_envelope_levels();
+		while (remaining_samples > 0) {
+			const uint64_t count = min(remaining_samples, slice_samples);
+
+			append_samples(slice, count);
+			append_payload_to_envelope_levels();
+			if (discard_old_samples())
+				trim_envelope_levels();
+
+			slice += count;
+			remaining_samples -= count;
+		}
+	} else {
+		append_samples(deint_data.get(), sample_count);
+
+		// Generate the first mip-map from the data
+		append_payload_to_envelope_levels();
+	}
 
 	if (sample_count > 1)
 		owner_.notify_samples_added(shared_ptr<Segment>(shared_from_this()),
@@ -118,6 +137,12 @@ void AnalogSegment::get_samples(int64_t start_sample, int64_t end_sample,
 
 	lock_guard<recursive_mutex> lock(mutex_);
 
+	if ((uint64_t)start_sample < first_sample_)
+		throw DiscardedSamples();
+
+	if (start_sample == end_sample)
+		return;
+
 	get_raw_samples(start_sample, (end_sample - start_sample), (uint8_t*)dest);
 }
 
@@ -146,6 +171,13 @@ void AnalogSegment::get_envelope_section(EnvelopeSection &s,
 		LogEnvelopeScaleFactor) - 1, 0);
 	const unsigned int scale_power = (min_level + 1) *
 		EnvelopeScalePower;
+	const Envelope &e = envelope_levels_[min_level];
+
+	if (start < first_sample_) {
+		const uint64_t block = UINT64_C(1) << scale_power;
+		start = min(end, (first_sample_ + block - 1) / block * block);
+	}
+
 	start >>= scale_power;
 	end >>= scale_power;
 
@@ -153,13 +185,13 @@ void AnalogSegment::get_envelope_section(EnvelopeSection &s,
 	s.scale = 1 << scale_power;
 	s.length = end - start;
 	s.samples = new EnvelopeSample[s.length];
-	memcpy(s.samples, envelope_levels_[min_level].samples + start,
+	memcpy(s.samples, e.samples + (start - e.offset),
 		s.length * sizeof(EnvelopeSample));
 }
 
 void AnalogSegment::reallocate_envelope(Envelope &e)
 {
-	const uint64_t new_data_length = ((e.length + EnvelopeDataUnit - 1) /
+	const uint64_t new_data_length = ((e.length - e.offset + EnvelopeDataUnit - 1) /
 		EnvelopeDataUnit) * EnvelopeDataUnit;
 	if (new_data_length > e.data_length) {
 		e.data_length = new_data_length;
@@ -181,7 +213,7 @@ void AnalogSegment::append_payload_to_envelope_levels()
 
 	// Calculate min/max values in case we have too few samples for an envelope
 	const float old_min_value = min_value_, old_max_value = max_value_;
-	if (sample_count_ < EnvelopeScaleFactor) {
+	if ((sample_count_ < EnvelopeScaleFactor) && (first_sample_ == 0)) {
 		it = begin_sample_iteration(0);
 		for (uint64_t i = 0; i < sample_count_; i++) {
 			const float sample = *get_iterator_value_ptr(it);
@@ -200,7 +232,7 @@ void AnalogSegment::append_payload_to_envelope_levels()
 
 	reallocate_envelope(e0);
 
-	dest_ptr = e0.samples + prev_length;
+	dest_ptr = e0.samples + (prev_length - e0.offset);
 
 	// Iterate through the samples to populate the first level mipmap
 	uint64_t start_sample = prev_length * EnvelopeScaleFactor;
@@ -242,10 +274,11 @@ void AnalogSegment::append_payload_to_envelope_levels()
 
 		// Subsample the lower level
 		const EnvelopeSample *src_ptr =
-			el.samples + prev_length * EnvelopeScaleFactor;
-		const EnvelopeSample *const end_dest_ptr = e.samples + e.length;
+			el.samples + (prev_length * EnvelopeScaleFactor - el.offset);
+		const EnvelopeSample *const end_dest_ptr =
+			e.samples + (e.length - e.offset);
 
-		for (dest_ptr = e.samples + prev_length;
+		for (dest_ptr = e.samples + (prev_length - e.offset);
 				dest_ptr < end_dest_ptr; dest_ptr++) {
 			const EnvelopeSample *const end_src_ptr =
 				src_ptr + EnvelopeScaleFactor;
@@ -264,6 +297,36 @@ void AnalogSegment::append_payload_to_envelope_levels()
 	// Notify if the min or max value changed
 	if ((old_min_value != min_value_) || (old_max_value != max_value_))
 		owner_.min_max_changed(min_value_, max_value_);
+}
+
+void AnalogSegment::trim_envelope_levels()
+{
+	const uint64_t first_sample = first_sample_;
+
+	for (unsigned int level = 0; level < ScaleStepCount; level++) {
+		Envelope &e = envelope_levels_[level];
+		if (!e.samples)
+			break;
+
+		uint64_t keep_from =
+			first_sample >> ((level + 1) * EnvelopeScalePower);
+		if (level + 1 < ScaleStepCount)
+			keep_from = min(keep_from,
+				envelope_levels_[level + 1].length * EnvelopeScaleFactor);
+		keep_from = min(keep_from, e.length);
+
+		if (keep_from <= e.offset)
+			continue;
+
+		const uint64_t drop_count = keep_from - e.offset;
+		const uint64_t keep_count = e.length - keep_from;
+		if (drop_count < keep_count)
+			continue;
+
+		memmove(e.samples, e.samples + drop_count,
+			keep_count * sizeof(EnvelopeSample));
+		e.offset = keep_from;
+	}
 }
 
 } // namespace data

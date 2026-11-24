@@ -48,8 +48,8 @@ const float LogicSegment::LogMipMapScaleFactor = logf(MipMapScaleFactor);
 const uint64_t LogicSegment::MipMapDataUnit = 64 * 1024; // bytes
 
 LogicSegment::LogicSegment(pv::data::Logic& owner, uint32_t segment_id,
-	unsigned int unit_size,	uint64_t samplerate) :
-	Segment(segment_id, samplerate, unit_size),
+	unsigned int unit_size,	uint64_t samplerate, uint64_t capacity) :
+	Segment(segment_id, samplerate, unit_size, capacity),
 	owner_(owner),
 	last_append_sample_(0),
 	last_append_accumulator_(0),
@@ -340,10 +340,28 @@ void LogicSegment::append_payload(void *data, uint64_t data_size)
 	const uint64_t prev_sample_count = sample_count_;
 	const uint64_t sample_count = data_size / unit_size_;
 
-	append_samples(data, sample_count);
+	if (capacity_) {
+		const uint64_t slice_samples = chunk_size_ / unit_size_;
+		uint8_t *slice = (uint8_t*)data;
+		uint64_t remaining_samples = sample_count;
 
-	// Generate the first mip-map from the data
-	append_payload_to_mipmap();
+		while (remaining_samples > 0) {
+			const uint64_t count = min(remaining_samples, slice_samples);
+
+			append_samples(slice, count);
+			append_payload_to_mipmap();
+			if (discard_old_samples())
+				trim_mipmap();
+
+			slice += count * unit_size_;
+			remaining_samples -= count;
+		}
+	} else {
+		append_samples(data, sample_count);
+
+		// Generate the first mip-map from the data
+		append_payload_to_mipmap();
+	}
 
 	if (sample_count > 1)
 		owner_.notify_samples_added(SharedPtrToSegment(shared_from_this()),
@@ -390,6 +408,12 @@ void LogicSegment::get_samples(int64_t start_sample,
 
 	lock_guard<recursive_mutex> lock(mutex_);
 
+	if ((uint64_t)start_sample < first_sample_)
+		throw DiscardedSamples();
+
+	if (start_sample == end_sample)
+		return;
+
 	get_raw_samples(start_sample, (end_sample - start_sample), dest);
 }
 
@@ -398,7 +422,6 @@ void LogicSegment::get_subsampled_edges(
 	uint64_t start, uint64_t end,
 	float min_length, int sig_index, bool first_change_only)
 {
-	uint64_t index = start;
 	unsigned int level;
 	bool last_sample;
 	bool fast_forward;
@@ -413,6 +436,15 @@ void LogicSegment::get_subsampled_edges(
 	// Make sure we only process as many samples as we have
 	if (end > get_sample_count())
 		end = get_sample_count();
+
+	// Samples that were discarded from bounded storage cannot be searched
+	if (start < first_sample_) {
+		start = first_sample_;
+		if (start >= end)
+			return;
+	}
+
+	uint64_t index = start;
 
 	const uint64_t block_length = (uint64_t)max(min_length, 1.0f);
 	const unsigned int min_level = max((int)floorf(logf(min_length) /
@@ -565,7 +597,7 @@ void LogicSegment::get_subsampled_edges(
 void LogicSegment::get_surrounding_edges(vector<EdgePair> &dest,
 	uint64_t origin_sample, float min_length, int sig_index)
 {
-	if (origin_sample >= sample_count_)
+	if ((origin_sample >= sample_count_) || (origin_sample < first_sample_))
 		return;
 
 	// Put the edges vector on the heap, it can become quite big until we can
@@ -606,7 +638,7 @@ void LogicSegment::reallocate_mipmap_level(MipMapLevel &m)
 {
 	lock_guard<recursive_mutex> lock(mutex_);
 
-	const uint64_t new_data_length = ((m.length + MipMapDataUnit - 1) /
+	const uint64_t new_data_length = ((m.length - m.offset + MipMapDataUnit - 1) /
 		MipMapDataUnit) * MipMapDataUnit;
 
 	if (new_data_length > m.data_length) {
@@ -637,7 +669,7 @@ void LogicSegment::append_payload_to_mipmap()
 
 	reallocate_mipmap_level(m0);
 
-	dest_ptr = (uint8_t*)m0.data + prev_length * unit_size_;
+	dest_ptr = (uint8_t*)m0.data + (prev_length - m0.offset) * unit_size_;
 
 	// Iterate through the samples to populate the first level mipmap
 	const uint64_t start_sample = prev_length * MipMapScaleFactor;
@@ -684,12 +716,12 @@ void LogicSegment::append_payload_to_mipmap()
 
 		// Subsample the lower level
 		const uint8_t* src_ptr = (uint8_t*)ml.data +
-			unit_size_ * prev_length * MipMapScaleFactor;
+			unit_size_ * (prev_length * MipMapScaleFactor - ml.offset);
 		const uint8_t *const end_dest_ptr =
-			(uint8_t*)m.data + unit_size_ * m.length;
+			(uint8_t*)m.data + unit_size_ * (m.length - m.offset);
 
 		for (dest_ptr = (uint8_t*)m.data +
-				unit_size_ * prev_length;
+				unit_size_ * (prev_length - m.offset);
 				dest_ptr < end_dest_ptr;
 				dest_ptr += unit_size_) {
 			accumulator = 0;
@@ -701,6 +733,36 @@ void LogicSegment::append_payload_to_mipmap()
 
 			pack_sample(dest_ptr, accumulator);
 		}
+	}
+}
+
+void LogicSegment::trim_mipmap()
+{
+	const uint64_t first_sample = first_sample_;
+
+	for (unsigned int level = 0; level < ScaleStepCount; level++) {
+		MipMapLevel &m = mip_map_[level];
+		if (!m.data)
+			break;
+
+		uint64_t keep_from =
+			first_sample >> ((level + 1) * MipMapScalePower);
+		if (level + 1 < ScaleStepCount)
+			keep_from = min(keep_from,
+				mip_map_[level + 1].length * MipMapScaleFactor);
+		keep_from = min(keep_from, m.length);
+
+		if (keep_from <= m.offset)
+			continue;
+
+		const uint64_t drop_count = keep_from - m.offset;
+		const uint64_t keep_count = m.length - keep_from;
+		if (drop_count < keep_count)
+			continue;
+
+		memmove(m.data, (uint8_t*)m.data + drop_count * unit_size_,
+			keep_count * unit_size_);
+		m.offset = keep_from;
 	}
 }
 
@@ -720,8 +782,10 @@ uint64_t LogicSegment::get_subsample(int level, uint64_t offset) const
 {
 	assert(level >= 0);
 	assert(mip_map_[level].data);
+	assert(offset >= mip_map_[level].offset);
+
 	return unpack_sample((uint8_t*)mip_map_[level].data +
-		unit_size_ * offset);
+		unit_size_ * (offset - mip_map_[level].offset));
 }
 
 uint64_t LogicSegment::pow2_ceil(uint64_t x, unsigned int power)

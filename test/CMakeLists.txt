@@ -102,6 +102,7 @@ set(pulseview_TEST_SOURCES
 	data/logicsegment.cpp
 	backend/backend.cpp
 	backend/fakebackend.cpp
+	data/boundedsegment.cpp
 	data/segment.cpp
 	view/ruler.cpp
 	test.cpp

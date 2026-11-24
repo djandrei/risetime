@@ -61,13 +61,14 @@ private:
 	struct MipMapLevel
 	{
 		uint64_t length;
+		uint64_t offset;
 		uint64_t data_length;
 		void *data;
 	};
 
 public:
 	LogicSegment(pv::data::Logic& owner, uint32_t segment_id,
-		unsigned int unit_size, uint64_t samplerate);
+		unsigned int unit_size, uint64_t samplerate, uint64_t capacity = 0);
 
 	virtual ~LogicSegment();
 
@@ -120,6 +121,7 @@ private:
 	void reallocate_mipmap_level(MipMapLevel &m);
 
 	void append_payload_to_mipmap();
+	void trim_mipmap();
 
 	uint64_t get_unpacked_sample(uint64_t index) const;
 
@@ -140,6 +142,7 @@ private:
 	uint64_t last_append_accumulator_;
 	uint64_t last_append_extra_;
 
+	friend struct BoundedSegmentTest::MemoryBound;
 	friend struct LogicSegmentTest::Pow2;
 	friend struct LogicSegmentTest::Basic;
 	friend struct LogicSegmentTest::LargeData;

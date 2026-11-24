@@ -28,6 +28,7 @@
 
 using std::bad_alloc;
 using std::lock_guard;
+using std::max;
 using std::min;
 using std::recursive_mutex;
 
@@ -35,10 +36,15 @@ namespace pv {
 namespace data {
 
 const uint64_t Segment::MaxChunkSize = 10 * 1024 * 1024;  /* 10MiB */
+const uint64_t Segment::MinCapacity = 1024;
 
-Segment::Segment(uint32_t segment_id, uint64_t samplerate, unsigned int unit_size) :
+Segment::Segment(uint32_t segment_id, uint64_t samplerate, unsigned int unit_size,
+	uint64_t capacity) :
 	segment_id_(segment_id),
 	sample_count_(0),
+	capacity_(capacity ? max(capacity, MinCapacity) : 0),
+	first_sample_(0),
+	dropped_chunks_(0),
 	start_time_(0),
 	samplerate_(samplerate),
 	unit_size_(unit_size),
@@ -51,6 +57,12 @@ Segment::Segment(uint32_t segment_id, uint64_t samplerate, unsigned int unit_siz
 	// Determine the number of samples we can fit in one chunk
 	// without exceeding MaxChunkSize
 	chunk_size_ = min(MaxChunkSize, (MaxChunkSize / unit_size_) * unit_size_);
+
+	if (capacity_) {
+		const uint64_t samples_per_chunk =
+			max(MinCapacity, (capacity_ / 4) / MinCapacity * MinCapacity);
+		chunk_size_ = min(chunk_size_, samples_per_chunk * unit_size_);
+	}
 
 	// Create the initial chunk
 	current_chunk_ = new uint8_t[chunk_size_ + 7];  /* FIXME +7 is workaround for #1284 */
@@ -70,6 +82,16 @@ Segment::~Segment()
 uint64_t Segment::get_sample_count() const
 {
 	return sample_count_;
+}
+
+uint64_t Segment::capacity() const
+{
+	return capacity_;
+}
+
+uint64_t Segment::first_sample() const
+{
+	return first_sample_;
 }
 
 const pv::util::Timestamp& Segment::start_time() const
@@ -211,14 +233,45 @@ void Segment::append_samples(void* data, uint64_t samples)
 	sample_count_ += samples;
 }
 
+bool Segment::discard_old_samples()
+{
+	lock_guard<recursive_mutex> lock(mutex_);
+
+	if (!capacity_ || (sample_count_ <= capacity_))
+		return false;
+
+	first_sample_ = sample_count_ - capacity_;
+
+	if (iterator_count_ > 0)
+		return true;
+
+	const uint64_t samples_per_chunk = chunk_size_ / unit_size_;
+	while ((data_chunks_.size() > 1) &&
+		((dropped_chunks_ + 1) * samples_per_chunk <= first_sample_)) {
+		delete[] data_chunks_.front();
+		data_chunks_.pop_front();
+		dropped_chunks_++;
+	}
+
+	return true;
+}
+
+uint64_t Segment::chunk_index(uint64_t sample_num) const
+{
+	return (sample_num * unit_size_) / chunk_size_ - dropped_chunks_;
+}
+
 const uint8_t* Segment::get_raw_sample(uint64_t sample_num) const
 {
 	assert(sample_num <= sample_count_);
 
-	uint64_t chunk_num = (sample_num * unit_size_) / chunk_size_;
-	uint64_t chunk_offs = (sample_num * unit_size_) % chunk_size_;
-
 	lock_guard<recursive_mutex> lock(mutex_);  // Because of free_unused_memory()
+
+	if (sample_num < first_sample_)
+		throw DiscardedSamples();
+
+	uint64_t chunk_num = chunk_index(sample_num);
+	uint64_t chunk_offs = (sample_num * unit_size_) % chunk_size_;
 
 	const uint8_t* chunk = data_chunks_[chunk_num];
 
@@ -234,10 +287,13 @@ void Segment::get_raw_samples(uint64_t start, uint64_t count, uint8_t* dest) con
 
 	uint8_t* dest_ptr = dest;
 
-	uint64_t chunk_num = (start * unit_size_) / chunk_size_;
-	uint64_t chunk_offs = (start * unit_size_) % chunk_size_;
-
 	lock_guard<recursive_mutex> lock(mutex_);  // Because of free_unused_memory()
+
+	if (start < first_sample_)
+		throw DiscardedSamples();
+
+	uint64_t chunk_num = chunk_index(start);
+	uint64_t chunk_offs = (start * unit_size_) % chunk_size_;
 
 	while (count > 0) {
 		const uint8_t* chunk = data_chunks_[chunk_num];
@@ -266,7 +322,7 @@ SegmentDataIterator* Segment::begin_sample_iteration(uint64_t start)
 	it->sample_index = start;
 	it->chunk_num = (start * unit_size_) / chunk_size_;
 	it->chunk_offs = (start * unit_size_) % chunk_size_;
-	it->chunk = data_chunks_[it->chunk_num];
+	it->chunk = data_chunks_[it->chunk_num - dropped_chunks_];
 
 	return it;
 }
@@ -279,7 +335,7 @@ void Segment::continue_sample_iteration(SegmentDataIterator* it, uint64_t increa
 	if (it->chunk_offs > (chunk_size_ - 1)) {
 		it->chunk_num++;
 		it->chunk_offs -= chunk_size_;
-		it->chunk = data_chunks_[it->chunk_num];
+		it->chunk = data_chunks_[it->chunk_num - dropped_chunks_];
 	}
 }
 
