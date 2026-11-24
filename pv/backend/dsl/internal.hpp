@@ -140,6 +140,8 @@ public:
 
 	void set_data_sink(DataSink *sink) override;
 
+	bool set_continuous(bool enable) override;
+
 	void on_packet(const struct sr_datafeed_packet *packet);
 	void on_collect_end(bool error);
 
@@ -170,6 +172,7 @@ private:
 	uint64_t emitted_samples_;
 	uint64_t sample_limit_;
 	bool trigger_pending_;
+	bool continuous_;
 	uint64_t trigger_position_;
 
 	std::mutex collect_mutex_;

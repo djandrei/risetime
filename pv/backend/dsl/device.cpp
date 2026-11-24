@@ -218,6 +218,7 @@ DslDevice::DslDevice(DslBackend *backend, ds_device_handle handle,
 	emitted_samples_(0),
 	sample_limit_(0),
 	trigger_pending_(false),
+	continuous_(false),
 	trigger_position_(0),
 	collecting_(false),
 	collect_error_(false)
@@ -235,6 +236,7 @@ DslDevice::DslDevice(DslBackend *backend, const string &file_name) :
 	emitted_samples_(0),
 	sample_limit_(0),
 	trigger_pending_(false),
+	continuous_(false),
 	trigger_position_(0),
 	collecting_(false),
 	collect_error_(false)
@@ -398,7 +400,7 @@ void DslDevice::start()
 	emitted_samples_ = 0;
 	trigger_pending_ = false;
 	trigger_position_ = 0;
-	sample_limit_ = read_config(ConfigId::LimitSamples);
+	sample_limit_ = continuous_ ? 0 : read_config(ConfigId::LimitSamples);
 }
 
 void DslDevice::run()
@@ -453,7 +455,26 @@ vector<shared_ptr<ConfigItem>> DslDevice::config_items() const
 
 set<Capability> DslDevice::capabilities() const
 {
-	return set<Capability>();
+	set<Capability> result;
+
+	if (!active_ || is_file_ || (driver_name_ != "DSLogic"))
+		return result;
+
+	if (channels_.size() == 16) {
+		result.insert(Capability::StageTrigger);
+		result.insert(Capability::SerialTrigger);
+	}
+
+	GVariant *data = nullptr;
+	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_OPERATION_MODE,
+		&data) == SR_OK) && data) {
+		result.insert(Capability::StreamMode);
+		if (g_variant_get_int16(data) == LO_OP_STREAM)
+			result.insert(Capability::LoopCapture);
+		g_variant_unref(data);
+	}
+
+	return result;
 }
 
 vector<TriggerMatch> DslDevice::trigger_matches() const
@@ -472,7 +493,16 @@ TriggerSpec DslDevice::trigger() const
 
 void DslDevice::set_trigger(const TriggerSpec &spec)
 {
-	translate_simple_trigger(spec, channels_.size());
+	if (spec.kind == TriggerKind::Simple) {
+		translate_simple_trigger(spec, channels_.size());
+	} else {
+		const set<Capability> caps = capabilities();
+		if (!caps.count((spec.kind == TriggerKind::Staged) ?
+			Capability::StageTrigger : Capability::SerialTrigger))
+			throw Error("The device does not support this trigger type");
+
+		translate_advanced_trigger(spec, channels_.size());
+	}
 
 	trigger_ = spec;
 }
@@ -481,6 +511,22 @@ void DslDevice::set_data_sink(DataSink *sink)
 {
 	lock_guard<mutex> lock(sink_mutex_);
 	sink_ = sink;
+}
+
+bool DslDevice::set_continuous(bool enable)
+{
+	if (!active_ || is_file_)
+		return !enable;
+
+	if (enable && !capabilities().count(Capability::LoopCapture))
+		return false;
+
+	if (ds_set_actived_device_config(nullptr, nullptr, SR_CONF_LOOP_MODE,
+		g_variant_new_boolean(enable)) != SR_OK)
+		return !enable;
+
+	continuous_ = enable;
+	return true;
 }
 
 void DslDevice::load_channels()
@@ -525,6 +571,9 @@ void DslDevice::load_config_items()
 		return;
 
 	const pair<int, const char*> options[] = {
+		{SR_CONF_OPERATION_MODE, "operation_mode"},
+		{SR_CONF_BUFFER_OPTIONS, "buffer_options"},
+		{SR_CONF_RLE_SUPPORT, "rle"},
 		{SR_CONF_CHANNEL_MODE, "channel_mode"},
 		{SR_CONF_THRESHOLD, "threshold"},
 		{SR_CONF_VTH, "vth"},
@@ -542,10 +591,35 @@ void DslDevice::load_config_items()
 
 void DslDevice::apply_trigger()
 {
+	ds_trigger_reset();
+
+	if (trigger_.kind != TriggerKind::Simple) {
+		const TriggerProgram program =
+			translate_advanced_trigger(trigger_, channels_.size());
+
+		ds_trigger_set_en(1);
+		ds_trigger_set_mode(program.mode);
+		ds_trigger_set_stage(program.stage_setting);
+
+		for (const TriggerProgram::StageValue &value : program.values) {
+			std::string trigger0 = value.trigger0, trigger1 = value.trigger1;
+			ds_trigger_stage_set_value(value.stage, value.probes,
+				&trigger0[0], &trigger1[0]);
+		}
+		for (const TriggerProgram::StageLogic &logic : program.logic)
+			ds_trigger_stage_set_logic(logic.stage, TriggerProbes, logic.logic);
+		for (const TriggerProgram::StageInvert &invert : program.invert)
+			ds_trigger_stage_set_inv(invert.stage, TriggerProbes,
+				invert.invert0, invert.invert1);
+		for (const TriggerProgram::StageCount &count : program.counts)
+			ds_trigger_stage_set_count(count.stage, TriggerProbes,
+				count.count0, count.count1);
+		return;
+	}
+
 	const SimpleTriggerSetting setting =
 		translate_simple_trigger(trigger_, channels_.size());
 
-	ds_trigger_reset();
 	ds_trigger_set_mode(SIMPLE_TRIGGER);
 
 	for (size_t probe = 0; probe < setting.probe_codes.size(); probe++)

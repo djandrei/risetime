@@ -49,6 +49,7 @@
 #include "views/trace/view.hpp"
 #include "subwindows/measure/subwindow.hpp"
 #include "subwindows/search/subwindow.hpp"
+#include "subwindows/trigger/subwindow.hpp"
 #include "views/trace/standardbar.hpp"
 
 #ifdef ENABLE_DECODE
@@ -221,6 +222,8 @@ shared_ptr<views::ViewBase> MainWindow::add_view(views::ViewType type,
 				this, SLOT(on_show_decoder_selector(Session*)));
 			connect(main_bar.get(), SIGNAL(show_subwindow(Session*, int)),
 				this, SLOT(on_show_subwindow(Session*, int)));
+			connect(main_bar.get(), SIGNAL(instant_capture(Session*)),
+				this, SLOT(on_instant_capture(Session*)));
 
 			main_bar->action_view_show_cursors()->setChecked(tv->cursors_shown());
 
@@ -299,6 +302,9 @@ shared_ptr<subwindows::SubWindowBase> MainWindow::add_subwindow(
 		case subwindows::SubWindowTypeSearch:
 			title = tr("Search");
 			break;
+		case subwindows::SubWindowTypeTrigger:
+			title = tr("Trigger");
+			break;
 		default:
 			break;
 	}
@@ -323,6 +329,9 @@ shared_ptr<subwindows::SubWindowBase> MainWindow::add_subwindow(
 
 	if (type == subwindows::SubWindowTypeSearch)
 		w = make_shared<subwindows::search::SubWindow>(session, dock_main);
+
+	if (type == subwindows::SubWindowTypeTrigger)
+		w = make_shared<subwindows::trigger::SubWindow>(session, dock_main);
 
 	if (!w)
 		return nullptr;
@@ -940,6 +949,15 @@ void MainWindow::on_show_decoder_selector(Session *session)
 #else
 	(void)session;
 #endif
+}
+
+void MainWindow::on_instant_capture(Session *session)
+{
+	for (shared_ptr<Session>& s : sessions_)
+		if ((s.get() == session) &&
+			(s->get_capture_state() == Session::Stopped))
+			s->start_capture([&](QString message) {
+				Q_EMIT session_error_raised("Capture failed", message);}, true);
 }
 
 void MainWindow::on_show_subwindow(Session *session, int type)

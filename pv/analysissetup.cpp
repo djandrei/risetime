@@ -88,6 +88,57 @@ void MeasureSetup::restore(QSettings &settings)
 	settings.endArray();
 }
 
+void TriggerSetup::save(QSettings &settings) const
+{
+	settings.setValue("kind", kind);
+	settings.setValue("serial_start", serial_start);
+	settings.setValue("serial_stop", serial_stop);
+	settings.setValue("serial_clock", serial_clock);
+	settings.setValue("serial_data_channel", serial_data_channel);
+	settings.setValue("serial_data_bits", serial_data_bits);
+	settings.setValue("serial_data_value", serial_data_value);
+
+	settings.beginWriteArray("stages");
+	for (size_t i = 0; i < stages.size(); i++) {
+		settings.setArrayIndex(i);
+		settings.setValue("conditions0", stages[i].conditions0);
+		settings.setValue("conditions1", stages[i].conditions1);
+		settings.setValue("combine_with_and", stages[i].combine_with_and);
+		settings.setValue("invert0", stages[i].invert0);
+		settings.setValue("invert1", stages[i].invert1);
+		settings.setValue("count", stages[i].count);
+		settings.setValue("contiguous", stages[i].contiguous);
+	}
+	settings.endArray();
+}
+
+void TriggerSetup::restore(QSettings &settings)
+{
+	stages.clear();
+
+	kind = settings.value("kind", 0).toInt();
+	serial_start = settings.value("serial_start").toString();
+	serial_stop = settings.value("serial_stop").toString();
+	serial_clock = settings.value("serial_clock").toString();
+	serial_data_channel = settings.value("serial_data_channel", 0).toInt();
+	serial_data_bits = settings.value("serial_data_bits", 8).toInt();
+	serial_data_value = settings.value("serial_data_value").toString();
+
+	const int count = settings.beginReadArray("stages");
+	for (int i = 0; i < count; i++) {
+		settings.setArrayIndex(i);
+		stages.push_back({
+			settings.value("conditions0").toString(),
+			settings.value("conditions1").toString(),
+			settings.value("combine_with_and").toBool(),
+			settings.value("invert0").toBool(),
+			settings.value("invert1").toBool(),
+			settings.value("count", 1).toInt(),
+			settings.value("contiguous").toBool()});
+	}
+	settings.endArray();
+}
+
 void SearchSetup::save(QSettings &settings) const
 {
 	settings.setValue("start_marker", start_marker);

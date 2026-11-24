@@ -64,6 +64,7 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/subwindows/subwindowbase.cpp
 	${PROJECT_SOURCE_DIR}/pv/subwindows/measure/subwindow.cpp
 	${PROJECT_SOURCE_DIR}/pv/subwindows/search/subwindow.cpp
+	${PROJECT_SOURCE_DIR}/pv/subwindows/trigger/subwindow.cpp
 	${PROJECT_SOURCE_DIR}/pv/toolbars/mainbar.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/analogsignal.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/cursor.cpp
@@ -105,6 +106,7 @@ set(pulseview_TEST_SOURCES
 	data/analogsegment.cpp
 	data/logicsegment.cpp
 	analysispanels.cpp
+	backend/acquisition.cpp
 	backend/backend.cpp
 	backend/fakebackend.cpp
 	data/boundedsegment.cpp
@@ -148,6 +150,7 @@ set(pulseview_TEST_HEADERS
 	${PROJECT_SOURCE_DIR}/pv/subwindows/subwindowbase.hpp
 	${PROJECT_SOURCE_DIR}/pv/subwindows/measure/subwindow.hpp
 	${PROJECT_SOURCE_DIR}/pv/subwindows/search/subwindow.hpp
+	${PROJECT_SOURCE_DIR}/pv/subwindows/trigger/subwindow.hpp
 	${PROJECT_SOURCE_DIR}/pv/toolbars/mainbar.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/analogsignal.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/cursor.hpp

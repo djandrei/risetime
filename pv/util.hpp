@@ -147,6 +147,8 @@ QString format_time_minutes(const Timestamp& t, signed precision = 0,
 
 vector<string> split_string(string text, string separator);
 
+bool parse_duration(const QString &text, double &seconds);
+
 /**
  * Return the width of a string in a given font.
  * @param[in] metric metrics of the font

@@ -644,50 +644,56 @@ void SignalBase::convert_single_segment_range(shared_ptr<AnalogSegment> asegment
 		// Convert
 		uint64_t i = start_sample;
 
-		if (conversion_type_ == A2LConversionByThreshold) {
-			const float threshold = get_conversion_thresholds()[0];
+		try {
 
-			while (i < end_sample) {
-				const uint64_t count =
-					min((uint64_t)ConversionBlockSize, end_sample - i);
+			if (conversion_type_ == A2LConversionByThreshold) {
+				const float threshold = get_conversion_thresholds()[0];
 
-				asegment->get_samples(i, i + count, asamples);
+				while (i < end_sample) {
+					const uint64_t count =
+						min((uint64_t)ConversionBlockSize, end_sample - i);
 
-				for (uint64_t n = 0; n < count; n++)
-					lsamples[n] = (asamples[n] >= threshold) ? 1 : 0;
+					asegment->get_samples(i, i + count, asamples);
 
-				lsegment->append_payload(lsamples, count);
-				samples_added(lsegment->segment_id(), i, i + count);
-				i += count;
-			}
-		}
+					for (uint64_t n = 0; n < count; n++)
+						lsamples[n] = (asamples[n] >= threshold) ? 1 : 0;
 
-		if (conversion_type_ == A2LConversionBySchmittTrigger) {
-			const vector<double> thresholds = get_conversion_thresholds();
-			const float lo_thr = thresholds[0];
-			const float hi_thr = thresholds[1];
-
-			uint8_t state = 0;  // TODO Use value of logic sample n-1 instead of 0
-
-			while (i < end_sample) {
-				const uint64_t count =
-					min((uint64_t)ConversionBlockSize, end_sample - i);
-
-				asegment->get_samples(i, i + count, asamples);
-
-				for (uint64_t n = 0; n < count; n++) {
-					if (asamples[n] < lo_thr)
-						state = 0;
-					else if (asamples[n] > hi_thr)
-						state = 1;
-
-					lsamples[n] = state;
+					lsegment->append_payload(lsamples, count);
+					samples_added(lsegment->segment_id(), i, i + count);
+					i += count;
 				}
-
-				lsegment->append_payload(lsamples, count);
-				samples_added(lsegment->segment_id(), i, i + count);
-				i += count;
 			}
+
+			if (conversion_type_ == A2LConversionBySchmittTrigger) {
+				const vector<double> thresholds = get_conversion_thresholds();
+				const float lo_thr = thresholds[0];
+				const float hi_thr = thresholds[1];
+
+				uint8_t state = 0;  // TODO Use value of logic sample n-1 instead of 0
+
+				while (i < end_sample) {
+					const uint64_t count =
+						min((uint64_t)ConversionBlockSize, end_sample - i);
+
+					asegment->get_samples(i, i + count, asamples);
+
+					for (uint64_t n = 0; n < count; n++) {
+						if (asamples[n] < lo_thr)
+							state = 0;
+						else if (asamples[n] > hi_thr)
+							state = 1;
+
+						lsamples[n] = state;
+					}
+
+					lsegment->append_payload(lsamples, count);
+					samples_added(lsegment->segment_id(), i, i + count);
+					i += count;
+				}
+			}
+
+		} catch (DiscardedSamples&) {
+			qWarning() << "Conversion stopped: samples were discarded from the rolling capture buffer";
 		}
 
 		// If acquisition is ongoing, start-/endsample may have changed

@@ -331,6 +331,11 @@ void SigrokDevice::set_data_sink(DataSink *sink)
 	sink_ = sink;
 }
 
+bool SigrokDevice::set_continuous(bool enable)
+{
+	return !enable;
+}
+
 void SigrokDevice::attach_session()
 {
 	assert(session_);

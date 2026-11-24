@@ -557,7 +557,8 @@ void MathSignal::update_signal_sample(signal_data* sig_data, uint32_t segment_id
 
 	sig_data->sample_num = sample_num;
 
-	if (sample_num < segment->get_sample_count())
+	if ((sample_num < segment->get_sample_count()) &&
+		(sample_num >= segment->first_sample()))
 		sig_data->sample_value = segment->get_sample(sample_num);
 	else
 		sig_data->sample_value = 0;

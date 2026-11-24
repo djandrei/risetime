@@ -37,6 +37,9 @@
 
 #include <glibmm/datetime.h>
 
+#include <atomic>
+#include <condition_variable>
+
 #include <QObject>
 #include <QSettings>
 #include <QString>
@@ -115,6 +118,12 @@ public:
 		Running
 	};
 
+	enum CollectMode {
+		CollectSingle,
+		CollectRepetitive,
+		CollectLoop
+	};
+
 public:
 	Session(DeviceManager &device_manager, QString name);
 
@@ -139,6 +148,9 @@ public:
 
 	MeasureSetup& measure_setup();
 	SearchSetup& search_setup();
+	TriggerSetup& trigger_setup();
+
+	void apply_trigger_setup();
 	void set_main_bar(shared_ptr<pv::toolbars::MainBar> main_bar);
 
 	/**
@@ -172,7 +184,14 @@ public:
 			map<string, Glib::VariantBase>());
 
 	capture_state get_capture_state() const;
-	void start_capture(function<void (const QString)> error_handler);
+	void start_capture(function<void (const QString)> error_handler,
+		bool ignore_trigger = false);
+
+	CollectMode collect_mode() const;
+	void set_collect_mode(CollectMode mode);
+
+	int repeat_interval() const;
+	void set_repeat_interval(int milliseconds);
 	void stop_capture();
 
 	double get_samplerate() const;
@@ -281,8 +300,17 @@ private:
 
 	shared_ptr<pv::toolbars::MainBar> main_bar_;
 
+	CollectMode collect_mode_;
+	int repeat_interval_ms_;
+	bool ignore_trigger_;
+	uint64_t loop_capacity_;
+	std::atomic<bool> stop_requested_;
+	std::mutex repeat_mutex_;
+	std::condition_variable repeat_cond_;
+
 	MeasureSetup measure_setup_;
 	SearchSetup search_setup_;
+	TriggerSetup trigger_setup_;
 
 	mutable mutex sampling_mutex_; //!< Protects access to capture_state_
 	capture_state capture_state_;

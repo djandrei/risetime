@@ -238,4 +238,28 @@ BOOST_AUTO_TEST_CASE(format_time_minutes_test)
 	BOOST_CHECK_EQUAL(format_time_minutes(ts(-100), 0, false), "-1:40");
 }
 
+BOOST_AUTO_TEST_CASE(parse_duration_test)
+{
+	double seconds = 0;
+
+	BOOST_REQUIRE(pv::util::parse_duration("2", seconds));
+	BOOST_CHECK_CLOSE(seconds, 2.0, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_duration(" 1.5 s ", seconds));
+	BOOST_CHECK_CLOSE(seconds, 1.5, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_duration("250ms", seconds));
+	BOOST_CHECK_CLOSE(seconds, 0.25, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_duration("10 us", seconds));
+	BOOST_CHECK_CLOSE(seconds, 10e-6, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_duration(QString::fromUtf8("10 \u00b5s"), seconds));
+	BOOST_CHECK_CLOSE(seconds, 10e-6, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_duration("5ns", seconds));
+	BOOST_CHECK_CLOSE(seconds, 5e-9, 1e-9);
+
+	BOOST_CHECK(!pv::util::parse_duration("", seconds));
+	BOOST_CHECK(!pv::util::parse_duration("abc", seconds));
+	BOOST_CHECK(!pv::util::parse_duration("5 minutes", seconds));
+	BOOST_CHECK(!pv::util::parse_duration("-3 s", seconds));
+	BOOST_CHECK(!pv::util::parse_duration("1.2.3 s", seconds));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

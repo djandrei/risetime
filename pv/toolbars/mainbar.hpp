@@ -30,6 +30,8 @@
 #include <QDoubleSpinBox>
 #include <QMenu>
 #include <QToolBar>
+#include <QComboBox>
+#include <QDoubleSpinBox>
 #include <QToolButton>
 
 #include <pv/session.hpp>
@@ -82,6 +84,9 @@ public:
 		pv::views::trace::View *view);
 
 	void update_device_list();
+
+	void update_capture_mode_widgets();
+	void update_duration_button();
 
 	void set_capture_state(pv::Session::capture_state state);
 
@@ -140,6 +145,11 @@ private Q_SLOTS:
 	void on_add_decoder_clicked();
 	void on_add_math_signal_clicked();
 	void on_measure_clicked();
+	void on_collect_mode_changed(int index);
+	void on_repeat_interval_changed(double seconds);
+	void on_instant_clicked();
+	void on_duration_clicked();
+	void on_trigger_clicked();
 	void on_search_clicked();
 
 protected:
@@ -151,6 +161,7 @@ Q_SIGNALS:
 	void new_view(Session *session, int type);
 	void show_decoder_selector(Session *session);
 	void show_subwindow(Session *session, int type);
+	void instant_capture(Session *session);
 
 private:
 	QAction *const action_new_view_;
@@ -185,6 +196,13 @@ private:
 
 	QToolButton *add_math_signal_button_;
 	QToolButton *measure_button_;
+	QToolButton *trigger_button_;
+	QToolButton *instant_button_;
+	QToolButton *duration_button_;
+	QComboBox *collect_mode_;
+	QDoubleSpinBox *repeat_interval_;
+	QAction *collect_mode_action_, *repeat_interval_action_;
+	QAction *instant_action_, *duration_action_, *trigger_action_;
 	QToolButton *search_button_;
 };
 

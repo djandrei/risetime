@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 #include <pv/backend/trigger.hpp>
@@ -59,6 +60,49 @@ struct SimpleTriggerSetting
 };
 
 SimpleTriggerSetting translate_simple_trigger(const TriggerSpec &spec,
+	unsigned int num_probes);
+
+struct TriggerProgram
+{
+	struct StageValue
+	{
+		unsigned int stage;
+		unsigned int probes;
+		std::string trigger0;
+		std::string trigger1;
+	};
+
+	struct StageLogic
+	{
+		unsigned int stage;
+		unsigned char logic;
+	};
+
+	struct StageInvert
+	{
+		unsigned int stage;
+		unsigned char invert0;
+		unsigned char invert1;
+	};
+
+	struct StageCount
+	{
+		unsigned int stage;
+		uint32_t count0;
+		uint32_t count1;
+	};
+
+	int mode;
+	unsigned int stage_setting;
+	std::vector<StageValue> values;
+	std::vector<StageLogic> logic;
+	std::vector<StageInvert> invert;
+	std::vector<StageCount> counts;
+};
+
+std::string format_trigger_conditions(const std::string &conditions);
+
+TriggerProgram translate_advanced_trigger(const TriggerSpec &spec,
 	unsigned int num_probes);
 
 } // namespace dsl

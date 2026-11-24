@@ -18,7 +18,9 @@
 #ifndef RISETIME_PV_BACKEND_TRIGGER_HPP
 #define RISETIME_PV_BACKEND_TRIGGER_HPP
 
+#include <cstdint>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "channel.hpp"
@@ -36,6 +38,33 @@ enum class TriggerMatch {
 	Under = 7
 };
 
+enum class TriggerKind {
+	Simple,
+	Staged,
+	Serial
+};
+
+struct StagedTriggerStage
+{
+	std::string conditions0;
+	std::string conditions1;
+	bool combine_with_and;
+	bool invert0;
+	bool invert1;
+	uint32_t count;
+	bool contiguous;
+};
+
+struct SerialTriggerSpec
+{
+	std::string start_conditions;
+	std::string stop_conditions;
+	std::string clock_conditions;
+	unsigned int data_channel;
+	unsigned int data_bits;
+	std::string data_value;
+};
+
 struct TriggerSpec
 {
 	struct Match
@@ -46,10 +75,19 @@ struct TriggerSpec
 
 	typedef std::vector<Match> Stage;
 
+	TriggerKind kind = TriggerKind::Simple;
+
 	std::vector<Stage> stages;
+
+	std::vector<StagedTriggerStage> staged;
+
+	SerialTriggerSpec serial = {"", "", "", 0, 8, ""};
 
 	bool empty() const;
 };
+
+bool valid_trigger_conditions(const std::string &conditions,
+	unsigned int num_channels);
 
 } // namespace backend
 } // namespace pv

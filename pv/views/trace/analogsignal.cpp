@@ -270,10 +270,11 @@ void AnalogSignal::paint_mid(QPainter &p, ViewItemPaintParams &pp)
 			const pv::util::Timestamp start = samplerate * (pp.offset() - start_time);
 			const pv::util::Timestamp end = start + samples_per_pixel * pp.width();
 
+			const int64_t first_sample = (int64_t)segment->first_sample();
 			const int64_t start_sample = min(max(floor(start).convert_to<int64_t>(),
-				(int64_t)0), last_sample);
+				first_sample), last_sample);
 			const int64_t end_sample = min(max((ceil(end) + 1).convert_to<int64_t>(),
-				(int64_t)0), last_sample);
+				first_sample), last_sample);
 
 			if (samples_per_pixel < EnvelopeThreshold)
 				paint_trace(p, segment, y, pp.left(), start_sample, end_sample,

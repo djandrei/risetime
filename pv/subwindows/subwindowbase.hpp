@@ -46,6 +46,7 @@ enum SubWindowType {
 	SubWindowTypeDecoderSelector,
 	SubWindowTypeMeasure,
 	SubWindowTypeSearch,
+	SubWindowTypeTrigger,
 };
 
 class SubWindowBase : public QWidget

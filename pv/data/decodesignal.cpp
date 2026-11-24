@@ -1148,8 +1148,17 @@ void DecodeSignal::mux_logic_samples(uint32_t segment_id, const int64_t start, c
 			segments.push_back(segment);
 
 			uint8_t* data = new uint8_t[(end - start) * segment->unit_size()];
-			segment->get_samples(start, end, data);
 			signal_data.push_back(data);
+			try {
+				segment->get_samples(start, end, data);
+			} catch (DiscardedSamples&) {
+				for (const uint8_t *buffer : signal_data)
+					delete[] buffer;
+				set_error_message(tr("The decoder fell behind the rolling "
+					"capture buffer"));
+				logic_mux_interrupt_ = true;
+				return;
+			}
 
 			const int bitpos = ch.assigned_signal->logic_bit_index();
 			signal_in_bytepos.push_back(bitpos / 8);
@@ -1318,7 +1327,15 @@ void DecodeSignal::decode_data(
 
 		int64_t data_size = (chunk_end - i) * unit_size;
 		uint8_t* chunk = new uint8_t[data_size];
-		input_segment->get_samples(i, chunk_end, chunk);
+		try {
+			input_segment->get_samples(i, chunk_end, chunk);
+		} catch (DiscardedSamples&) {
+			delete[] chunk;
+			set_error_message(tr("The decoder fell behind the rolling "
+				"capture buffer"));
+			decode_interrupt_ = true;
+			break;
+		}
 
 		if (srd_session_send(srd_session_, i, chunk_end, chunk,
 				data_size, unit_size) != SRD_OK) {

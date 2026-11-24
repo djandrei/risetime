@@ -150,6 +150,114 @@ SimpleTriggerSetting translate_simple_trigger(const TriggerSpec &spec,
 	return setting;
 }
 
+static const unsigned int AdvancedTriggerProbes = 16;
+static const unsigned int SerialDataStage = 3;
+
+std::string format_trigger_conditions(const std::string &conditions)
+{
+	std::string result;
+
+	for (size_t i = conditions.size(); i > 0; i--) {
+		if (!result.empty())
+			result += ' ';
+		result += conditions[i - 1];
+	}
+
+	return result;
+}
+
+static std::string checked_conditions(const std::string &conditions,
+	unsigned int num_probes)
+{
+	const std::string padded = conditions.empty() ?
+		std::string(num_probes, 'X') : conditions;
+
+	if (!valid_trigger_conditions(padded, num_probes))
+		throw Error("Trigger conditions must give one of X, 0, 1, R, F or C "
+			"for each of the " + std::to_string(num_probes) + " channels");
+
+	return format_trigger_conditions(padded);
+}
+
+TriggerProgram translate_advanced_trigger(const TriggerSpec &spec,
+	unsigned int num_probes)
+{
+	if (num_probes != AdvancedTriggerProbes)
+		throw Error("Advanced triggers need a 16 channel device");
+
+	TriggerProgram program;
+	const std::string dont_care =
+		format_trigger_conditions(std::string(num_probes, 'X'));
+
+	if (spec.kind == TriggerKind::Staged) {
+		if (spec.staged.empty() || (spec.staged.size() > 16))
+			throw Error("A stage trigger needs between 1 and 16 stages");
+
+		program.mode = 1;
+		program.stage_setting = spec.staged.size() - 1;
+
+		for (size_t i = 0; i < spec.staged.size(); i++) {
+			const StagedTriggerStage &stage = spec.staged[i];
+
+			program.values.push_back({(unsigned int)i, num_probes,
+				checked_conditions(stage.conditions0, num_probes),
+				checked_conditions(stage.conditions1, num_probes)});
+			program.logic.push_back({(unsigned int)i, (unsigned char)(
+				((stage.contiguous ? 1 : 0) << 1) +
+				(stage.combine_with_and ? 1 : 0))});
+			program.invert.push_back({(unsigned int)i,
+				(unsigned char)(stage.invert0 ? 1 : 0),
+				(unsigned char)(stage.invert1 ? 1 : 0)});
+			program.counts.push_back({(unsigned int)i, stage.count, 0});
+		}
+
+		return program;
+	}
+
+	if (spec.kind == TriggerKind::Serial) {
+		const SerialTriggerSpec &serial = spec.serial;
+
+		if (serial.data_channel >= num_probes)
+			throw Error("The serial trigger data channel does not exist");
+		if ((serial.data_bits < 1) || (serial.data_bits > 16))
+			throw Error("The serial trigger needs between 1 and 16 data bits");
+
+		std::string data_value = serial.data_value;
+		if (data_value.empty())
+			data_value = std::string(num_probes, 'X');
+		for (const char c : data_value)
+			if ((c != 'X') && (c != '0') && (c != '1'))
+				throw Error("The serial trigger data value may only contain "
+					"X, 0 and 1");
+		if (data_value.size() != num_probes)
+			throw Error("The serial trigger data value needs " +
+				std::to_string(num_probes) + " characters");
+
+		std::string channel_mask(num_probes, 'X');
+		channel_mask[serial.data_channel] = '0';
+
+		program.mode = 2;
+		program.stage_setting = 0;
+		program.values.push_back({0, num_probes,
+			checked_conditions(serial.start_conditions, num_probes),
+			checked_conditions(serial.stop_conditions, num_probes)});
+		program.values.push_back({1, num_probes,
+			checked_conditions(serial.clock_conditions, num_probes), dont_care});
+		program.values.push_back({2, num_probes,
+			format_trigger_conditions(channel_mask), dont_care});
+		program.values.push_back({SerialDataStage, num_probes,
+			format_trigger_conditions(data_value), dont_care});
+		program.logic.push_back({0, 0});
+		program.invert.push_back({0, 0, 0});
+		program.counts.push_back({1, 1, 0});
+		program.counts.push_back({3, serial.data_bits - 1, 0});
+
+		return program;
+	}
+
+	throw Error("Not an advanced trigger");
+}
+
 } // namespace dsl
 } // namespace backend
 } // namespace pv

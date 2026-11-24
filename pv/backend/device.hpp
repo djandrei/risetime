@@ -91,6 +91,8 @@ public:
 
 	virtual void set_data_sink(DataSink *sink) = 0;
 
+	virtual bool set_continuous(bool enable) = 0;
+
 	uint64_t read_config(ConfigId id, uint64_t default_value = 0) const;
 };
 

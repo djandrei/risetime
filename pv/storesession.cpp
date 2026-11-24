@@ -158,6 +158,13 @@ bool StoreSession::start()
 		}
 	}
 
+	const uint64_t first_sample = any_segment->first_sample();
+	if (start_sample_ < first_sample) {
+		const uint64_t skipped = first_sample - start_sample_;
+		sample_count_ = (sample_count_ > skipped) ? (sample_count_ - skipped) : 0;
+		start_sample_ = first_sample;
+	}
+
 	// Make sure the sample range is valid
 	if (start_sample_ > any_segment->get_sample_count()) {
 		error_ = tr("Can't save range without sample data.");

@@ -119,7 +119,13 @@ public:
 
 	void set_data_sink(backend::DataSink *sink) override;
 
+	bool set_continuous(bool enable) override;
+
 	bool is_open;
+	bool continuous;
+	bool supports_continuous;
+	int run_count;
+	std::vector<bool> triggered_runs;
 	int start_count;
 	std::function<void (backend::DataSink&)> script;
 

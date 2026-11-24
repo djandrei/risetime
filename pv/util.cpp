@@ -296,5 +296,37 @@ std::streamsize text_width(const QFontMetrics &metric, const QString &string)
 #endif
 }
 
+bool parse_duration(const QString &text, double &seconds)
+{
+	const QString trimmed = text.trimmed();
+
+	int number_length = 0;
+	while ((number_length < trimmed.size()) &&
+		(trimmed[number_length].isDigit() || (trimmed[number_length] == '.')))
+		number_length++;
+
+	bool ok = false;
+	const double value = trimmed.left(number_length).toDouble(&ok);
+	if (!ok || (value < 0))
+		return false;
+
+	const QString unit = trimmed.mid(number_length).trimmed();
+	double factor;
+
+	if (unit.isEmpty() || (unit == "s"))
+		factor = 1;
+	else if (unit == "ms")
+		factor = 1e-3;
+	else if ((unit == "us") || (unit == QString::fromUtf8("\u00b5s")))
+		factor = 1e-6;
+	else if (unit == "ns")
+		factor = 1e-9;
+	else
+		return false;
+
+	seconds = value * factor;
+	return true;
+}
+
 } // namespace util
 } // namespace pv

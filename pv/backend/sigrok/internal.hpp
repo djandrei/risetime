@@ -137,6 +137,8 @@ public:
 
 	void set_data_sink(DataSink *sink) override;
 
+	bool set_continuous(bool enable) override;
+
 protected:
 	void attach_session();
 	void reset_channels();

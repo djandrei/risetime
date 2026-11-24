@@ -143,6 +143,7 @@ private Q_SLOTS:
 
 	void on_show_decoder_selector(Session *session);
 	void on_show_subwindow(Session *session, int type);
+	void on_instant_capture(Session *session);
 	void on_sub_window_close_clicked();
 
 	void on_view_colored_bg_shortcut();

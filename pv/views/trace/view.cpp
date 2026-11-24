@@ -2081,7 +2081,8 @@ void View::capture_state_updated(int state)
 
 		// Enable sticky scrolling if the setting is enabled
 		sticky_scrolling_ = !restoring_state_ &&
-			settings.value(GlobalSettings::Key_View_StickyScrolling).toBool();
+			(settings.value(GlobalSettings::Key_View_StickyScrolling).toBool() ||
+			(session_.collect_mode() == Session::CollectLoop));
 
 		// Reset all traces to segment 0
 		current_segment_ = 0;

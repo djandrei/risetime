@@ -27,6 +27,8 @@
 #include <QFileDialog>
 #include <QHelpEvent>
 #include <QMenu>
+#include <QInputDialog>
+#include <QLineEdit>
 #include <QMessageBox>
 #include <QSettings>
 #include <QToolTip>
@@ -114,6 +116,11 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 #endif
 	add_math_signal_button_(new QToolButton()),
 	measure_button_(new QToolButton()),
+	trigger_button_(new QToolButton()),
+	instant_button_(new QToolButton()),
+	duration_button_(new QToolButton()),
+	collect_mode_(new QComboBox()),
+	repeat_interval_(new QDoubleSpinBox()),
 	search_button_(new QToolButton())
 {
 	setObjectName(QString::fromUtf8("MainBar"));
@@ -268,6 +275,31 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	measure_button_->setToolTip(tr("Measure panel"));
 	measure_button_->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_M));
 	connect(measure_button_, SIGNAL(clicked()), this, SLOT(on_measure_clicked()));
+
+	trigger_button_->setIcon(QIcon(":/icons/trigger-rising.svg"));
+	trigger_button_->setToolTip(tr("Trigger panel"));
+	trigger_button_->setShortcut(QKeySequence(Qt::Key_T));
+	connect(trigger_button_, SIGNAL(clicked()), this, SLOT(on_trigger_clicked()));
+
+	instant_button_->setText(tr("Instant"));
+	instant_button_->setToolTip(tr("Capture now, ignoring the trigger"));
+	instant_button_->setShortcut(QKeySequence(Qt::Key_I));
+	connect(instant_button_, SIGNAL(clicked()), this, SLOT(on_instant_clicked()));
+
+	duration_button_->setToolTip(tr("Capture duration; click to enter a duration"));
+	connect(duration_button_, SIGNAL(clicked()), this, SLOT(on_duration_clicked()));
+
+	collect_mode_->setToolTip(tr("Collect mode"));
+	connect(collect_mode_, SIGNAL(activated(int)),
+		this, SLOT(on_collect_mode_changed(int)));
+
+	repeat_interval_->setToolTip(tr("Interval between repeated captures"));
+	repeat_interval_->setRange(0.1, 3600);
+	repeat_interval_->setSingleStep(0.1);
+	repeat_interval_->setDecimals(1);
+	repeat_interval_->setSuffix(tr(" s"));
+	connect(repeat_interval_, SIGNAL(valueChanged(double)),
+		this, SLOT(on_repeat_interval_changed(double)));
 
 	search_button_->setIcon(QIcon(":/icons/search.svg"));
 	search_button_->setToolTip(tr("Search panel"));
@@ -538,6 +570,8 @@ void MainBar::update_device_config_widgets()
 
 	const shared_ptr<backend::Device> device = device_selector_.selected_device();
 
+	update_capture_mode_widgets();
+
 	// Hide the widgets if no device is selected
 	channels_button_action_->setVisible(!!device);
 	if (!device) {
@@ -573,6 +607,7 @@ void MainBar::update_device_config_widgets()
 	// Update sweep timing widgets.
 	update_sample_count_selector();
 	update_sample_rate_selector();
+	update_capture_mode_widgets();
 }
 
 void MainBar::commit_sample_rate()
@@ -799,12 +834,16 @@ void MainBar::on_sample_count_changed()
 {
 	if (!updating_sample_count_)
 		commit_sample_count();
+
+	update_duration_button();
 }
 
 void MainBar::on_sample_rate_changed()
 {
 	if (!updating_sample_rate_)
 		commit_sample_rate();
+
+	update_duration_button();
 }
 
 void MainBar::on_config_changed()
@@ -815,6 +854,8 @@ void MainBar::on_config_changed()
 
 	commit_sample_count();
 	commit_sample_rate();
+
+	update_capture_mode_widgets();
 }
 
 void MainBar::on_actionNewView_triggered(QAction* action)
@@ -947,7 +988,12 @@ void MainBar::add_toolbar_widgets()
 	configure_button_action_ = addWidget(&configure_button_);
 	channels_button_action_ = addWidget(&channels_button_);
 	addWidget(&sample_count_);
+	duration_action_ = addWidget(duration_button_);
 	addWidget(&sample_rate_);
+	collect_mode_action_ = addWidget(collect_mode_);
+	repeat_interval_action_ = addWidget(repeat_interval_);
+	instant_action_ = addWidget(instant_button_);
+	trigger_action_ = addWidget(trigger_button_);
 #ifdef ENABLE_DECODE
 	addSeparator();
 	addWidget(add_decoder_button_);
@@ -956,6 +1002,106 @@ void MainBar::add_toolbar_widgets()
 	addSeparator();
 	addWidget(measure_button_);
 	addWidget(search_button_);
+}
+
+void MainBar::update_capture_mode_widgets()
+{
+	const shared_ptr<backend::Device> device = session_.device();
+	const bool hardware = device &&
+		(device->kind() == backend::DeviceKind::Hardware);
+
+	collect_mode_action_->setVisible(hardware);
+
+	bool can_loop = false, has_trigger = false, advanced_trigger = false;
+	if (hardware && device->is_valid()) {
+		try {
+			const auto capabilities = device->capabilities();
+			can_loop = capabilities.count(backend::Capability::LoopCapture) > 0;
+			advanced_trigger =
+				(capabilities.count(backend::Capability::StageTrigger) > 0) ||
+				(capabilities.count(backend::Capability::SerialTrigger) > 0);
+			has_trigger = !device->trigger_matches().empty();
+		} catch (Error&) {
+		}
+	}
+
+	if (!can_loop && (session_.collect_mode() == Session::CollectLoop))
+		session_.set_collect_mode(Session::CollectSingle);
+
+	collect_mode_->clear();
+	collect_mode_->addItem(tr("Single"), (int)Session::CollectSingle);
+	collect_mode_->addItem(tr("Repetitive"), (int)Session::CollectRepetitive);
+	if (can_loop)
+		collect_mode_->addItem(tr("Loop"), (int)Session::CollectLoop);
+	collect_mode_->setCurrentIndex(
+		collect_mode_->findData((int)session_.collect_mode()));
+
+	repeat_interval_->setValue(session_.repeat_interval() / 1000.0);
+	repeat_interval_action_->setVisible(hardware &&
+		(session_.collect_mode() == Session::CollectRepetitive));
+
+	instant_action_->setVisible(hardware && has_trigger);
+	trigger_action_->setVisible(hardware && advanced_trigger);
+
+	update_duration_button();
+}
+
+void MainBar::update_duration_button()
+{
+	const bool visible = sample_count_supported_ && (sample_rate_.value() > 0);
+	duration_action_->setVisible(visible);
+
+	if (visible)
+		duration_button_->setText(pv::util::format_time_si(
+			pv::util::Timestamp(sample_count_.value()) / sample_rate_.value(),
+			pv::util::SIPrefix::unspecified, 3, "s", false));
+}
+
+void MainBar::on_collect_mode_changed(int index)
+{
+	session_.set_collect_mode(
+		(Session::CollectMode)collect_mode_->itemData(index).toInt());
+	repeat_interval_action_->setVisible(
+		session_.collect_mode() == Session::CollectRepetitive);
+}
+
+void MainBar::on_repeat_interval_changed(double seconds)
+{
+	session_.set_repeat_interval((int)(seconds * 1000 + 0.5));
+}
+
+void MainBar::on_instant_clicked()
+{
+	instant_capture(&session_);
+}
+
+void MainBar::on_duration_clicked()
+{
+	if (sample_rate_.value() == 0)
+		return;
+
+	bool ok = false;
+	const QString text = QInputDialog::getText(this, tr("Capture duration"),
+		tr("Duration (for example 2 s, 250 ms, 10 us):"), QLineEdit::Normal,
+		duration_button_->text(), &ok);
+	if (!ok)
+		return;
+
+	double seconds = 0;
+	if (!pv::util::parse_duration(text, seconds) || (seconds <= 0)) {
+		QMessageBox::warning(this, tr("Capture duration"),
+			tr("\"%1\" is not a duration.").arg(text));
+		return;
+	}
+
+	sample_count_.set_value((uint64_t)(seconds * sample_rate_.value() + 0.5));
+	commit_sample_count();
+	update_duration_button();
+}
+
+void MainBar::on_trigger_clicked()
+{
+	show_subwindow(&session_, subwindows::SubWindowTypeTrigger);
 }
 
 void MainBar::on_measure_clicked()

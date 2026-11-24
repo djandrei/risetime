@@ -17,7 +17,9 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <cassert>
+#include <chrono>
 #include <memory>
 #include <mutex>
 #include <stdexcept>
@@ -108,6 +110,7 @@ using pv::views::trace::LogicSignal;
 
 namespace pv {
 
+static const uint64_t DefaultLoopCapacity = 10000000;
 
 Session::Session(DeviceManager &device_manager, QString name) :
 	shutting_down_(false),
@@ -116,7 +119,12 @@ Session::Session(DeviceManager &device_manager, QString name) :
 	name_(name),
 	capture_state_(Stopped),
 	cur_samplerate_(0),
-	data_saved_(true)
+	data_saved_(true),
+	collect_mode_(CollectSingle),
+	repeat_interval_ms_(1000),
+	ignore_trigger_(false),
+	loop_capacity_(0),
+	stop_requested_(false)
 {
 	// Use this name also for the QObject instance
 	setObjectName(name_);
@@ -211,6 +219,61 @@ SearchSetup& Session::search_setup()
 	return search_setup_;
 }
 
+TriggerSetup& Session::trigger_setup()
+{
+	return trigger_setup_;
+}
+
+static string trigger_conditions(const QString &text, size_t num_channels)
+{
+	string conditions = text.simplified().remove(' ').toUpper().toStdString();
+	std::reverse(conditions.begin(), conditions.end());
+
+	if (conditions.empty())
+		conditions.assign(num_channels, 'X');
+
+	return conditions;
+}
+
+void Session::apply_trigger_setup()
+{
+	if (!device_ || !device_->is_valid())
+		throw Error(tr("No device").toStdString());
+
+	const size_t num_channels = device_->channels().size();
+
+	backend::TriggerSpec spec;
+	spec.kind = (backend::TriggerKind)trigger_setup_.kind;
+
+	if (spec.kind == backend::TriggerKind::Simple) {
+		spec = device_->trigger();
+		spec.kind = backend::TriggerKind::Simple;
+		spec.staged.clear();
+		device_->set_trigger(spec);
+		return;
+	}
+
+	for (const TriggerStageSetup &stage : trigger_setup_.stages)
+		spec.staged.push_back({
+			trigger_conditions(stage.conditions0, num_channels),
+			trigger_conditions(stage.conditions1, num_channels),
+			stage.combine_with_and, stage.invert0, stage.invert1,
+			(uint32_t)max(stage.count, 0), stage.contiguous});
+
+	spec.serial.start_conditions =
+		trigger_conditions(trigger_setup_.serial_start, num_channels);
+	spec.serial.stop_conditions =
+		trigger_conditions(trigger_setup_.serial_stop, num_channels);
+	spec.serial.clock_conditions =
+		trigger_conditions(trigger_setup_.serial_clock, num_channels);
+	spec.serial.data_channel = max(trigger_setup_.serial_data_channel, 0);
+	spec.serial.data_bits = max(trigger_setup_.serial_data_bits, 0);
+	spec.serial.data_value =
+		trigger_conditions(trigger_setup_.serial_data_value, num_channels);
+
+	device_->set_trigger(spec);
+}
+
 bool Session::data_saved() const
 {
 	return data_saved_;
@@ -246,12 +309,19 @@ void Session::save_setup(QSettings &settings) const
 	settings.setValue("decode_signals", decode_signal_count);
 	settings.setValue("generated_signals", gen_signal_count);
 
+	settings.setValue("collect_mode", (int)collect_mode_);
+	settings.setValue("repeat_interval", repeat_interval_ms_);
+
 	settings.beginGroup("analysis_measure");
 	measure_setup_.save(settings);
 	settings.endGroup();
 
 	settings.beginGroup("analysis_search");
 	search_setup_.save(settings);
+	settings.endGroup();
+
+	settings.beginGroup("analysis_trigger");
+	trigger_setup_.save(settings);
 	settings.endGroup();
 
 	// Save view states and their signal settings
@@ -379,6 +449,11 @@ void Session::restore_setup(QSettings &settings)
 		settings.endGroup();
 	}
 
+	if (settings.contains("collect_mode"))
+		collect_mode_ = (CollectMode)settings.value("collect_mode").toInt();
+	if (settings.contains("repeat_interval"))
+		set_repeat_interval(settings.value("repeat_interval").toInt());
+
 	settings.beginGroup("analysis_measure");
 	measure_setup_.restore(settings);
 	settings.endGroup();
@@ -386,6 +461,18 @@ void Session::restore_setup(QSettings &settings)
 	settings.beginGroup("analysis_search");
 	search_setup_.restore(settings);
 	settings.endGroup();
+
+	settings.beginGroup("analysis_trigger");
+	trigger_setup_.restore(settings);
+	settings.endGroup();
+
+	if (trigger_setup_.kind != 0) {
+		try {
+			apply_trigger_setup();
+		} catch (Error& e) {
+			qWarning() << "The saved trigger could not be applied:" << e.what();
+		}
+	}
 
 	analysis_setup_restored();
 
@@ -744,7 +831,28 @@ Session::capture_state Session::get_capture_state() const
 	return capture_state_;
 }
 
-void Session::start_capture(function<void (const QString)> error_handler)
+Session::CollectMode Session::collect_mode() const
+{
+	return collect_mode_;
+}
+
+void Session::set_collect_mode(CollectMode mode)
+{
+	collect_mode_ = mode;
+}
+
+int Session::repeat_interval() const
+{
+	return repeat_interval_ms_;
+}
+
+void Session::set_repeat_interval(int milliseconds)
+{
+	repeat_interval_ms_ = max(milliseconds, 100);
+}
+
+void Session::start_capture(function<void (const QString)> error_handler,
+	bool ignore_trigger)
 {
 	if (!device_) {
 		error_handler(tr("No active device set, can't start acquisition."));
@@ -780,12 +888,21 @@ void Session::start_capture(function<void (const QString)> error_handler)
 
 	acq_start_time_ = Glib::DateTime::create_now_local();
 
+	stop_requested_ = false;
+	ignore_trigger_ = ignore_trigger;
+
 	// Begin the session
 	sampling_thread_ = std::thread(&Session::sample_thread_proc, this, error_handler);
 }
 
 void Session::stop_capture()
 {
+	{
+		lock_guard<mutex> lock(repeat_mutex_);
+		stop_requested_ = true;
+	}
+	repeat_cond_.notify_all();
+
 	if (get_capture_state() != Stopped)
 		device_->stop();
 
@@ -1221,27 +1338,85 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 	highest_segment_id_ = -1;
 	frame_began_ = false;
 
+	const bool file_device = (device_->kind() != backend::DeviceKind::Hardware);
+	const CollectMode mode = file_device ? CollectSingle : collect_mode_;
+
+	loop_capacity_ = 0;
+	if (mode == CollectLoop) {
+		if (!device_->set_continuous(true)) {
+			error_handler(tr("The device cannot capture continuously, "
+				"which loop mode needs."));
+			return;
+		}
+
+		loop_capacity_ = device_->config_can_get(ConfigId::LimitSamples) ?
+			device_->read_config(ConfigId::LimitSamples) : 0;
+		if (loop_capacity_ == 0)
+			loop_capacity_ = DefaultLoopCapacity;
+	}
+
+	const backend::TriggerSpec saved_trigger = device_->trigger();
+	const bool trigger_ignored = ignore_trigger_ && !saved_trigger.empty();
+
+	const auto finish = [&]() {
+		try {
+			if (trigger_ignored)
+				device_->set_trigger(saved_trigger);
+			if (mode == CollectLoop)
+				device_->set_continuous(false);
+		} catch (Error& e) {
+			qWarning() << "Restoring the device after the capture failed:" << e.what();
+		}
+	};
+
 	try {
-		device_->start();
+		if (trigger_ignored)
+			device_->set_trigger(backend::TriggerSpec());
 	} catch (Error& e) {
 		error_handler(e.what());
+		finish();
 		return;
 	}
 
-	set_capture_state(device_->trigger().empty() ?
-		Running : AwaitingTrigger);
+	while (true) {
+		frame_began_ = false;
 
-	try {
-		device_->run();
-	} catch (Error& e) {
-		error_handler(e.what());
-		set_capture_state(Stopped);
-		return;
-	} catch (QString& e) {
-		error_handler(e);
-		set_capture_state(Stopped);
-		return;
+		try {
+			device_->start();
+		} catch (Error& e) {
+			error_handler(e.what());
+			finish();
+			return;
+		}
+
+		set_capture_state(device_->trigger().empty() ?
+			Running : AwaitingTrigger);
+
+		try {
+			device_->run();
+		} catch (Error& e) {
+			error_handler(e.what());
+			set_capture_state(Stopped);
+			finish();
+			return;
+		} catch (QString& e) {
+			error_handler(e);
+			set_capture_state(Stopped);
+			finish();
+			return;
+		}
+
+		if ((mode != CollectRepetitive) || stop_requested_ || out_of_memory_)
+			break;
+
+		std::unique_lock<mutex> lock(repeat_mutex_);
+		if (repeat_cond_.wait_for(lock,
+			std::chrono::milliseconds(repeat_interval_ms_),
+			[this]() { return stop_requested_.load(); }))
+			break;
 	}
+
+	finish();
 
 	set_capture_state(Stopped);
 
@@ -1501,7 +1676,7 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 		// Create a new data segment
 		cur_logic_segment_ = make_shared<data::LogicSegment>(
 			*logic_data_, logic_data_->get_segment_count(),
-			unit_size, cur_samplerate_);
+			unit_size, cur_samplerate_, loop_capacity_);
 		logic_data_->push_segment(cur_logic_segment_);
 
 		signal_new_segment();
@@ -1561,7 +1736,7 @@ void Session::append_analog(const vector< shared_ptr<Channel> > &channels,
 
 			// Create a segment, keep it in the maps of channels
 			segment = make_shared<data::AnalogSegment>(
-				*data, data->get_segment_count(), cur_samplerate_);
+				*data, data->get_segment_count(), cur_samplerate_, loop_capacity_);
 			cur_analog_segments_[channel] = segment;
 
 			// Push the segment into the analog data.

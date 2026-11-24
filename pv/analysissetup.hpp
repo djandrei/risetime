@@ -58,6 +58,32 @@ struct MeasureSetup
 	void restore(QSettings &settings);
 };
 
+struct TriggerStageSetup
+{
+	QString conditions0;
+	QString conditions1;
+	bool combine_with_and;
+	bool invert0;
+	bool invert1;
+	int count;
+	bool contiguous;
+};
+
+struct TriggerSetup
+{
+	int kind = 0;
+	std::vector<TriggerStageSetup> stages;
+	QString serial_start;
+	QString serial_stop;
+	QString serial_clock;
+	int serial_data_channel = 0;
+	int serial_data_bits = 8;
+	QString serial_data_value;
+
+	void save(QSettings &settings) const;
+	void restore(QSettings &settings);
+};
+
 struct SearchSetup
 {
 	std::map<QString, int> conditions;

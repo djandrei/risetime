@@ -134,6 +134,9 @@ void FakeChannel::set_enabled(bool value)
 FakeDevice::FakeDevice(FakeBackend *backend, const string &model,
 	unsigned int logic_channels, unsigned int analog_channels) :
 	is_open(false),
+	continuous(false),
+	supports_continuous(true),
+	run_count(0),
 	start_count(0),
 	backend_(backend),
 	model_(model),
@@ -208,8 +211,20 @@ void FakeDevice::start()
 	start_count++;
 }
 
+bool FakeDevice::set_continuous(bool enable)
+{
+	if (enable && !supports_continuous)
+		return false;
+
+	continuous = enable;
+	return true;
+}
+
 void FakeDevice::run()
 {
+	run_count++;
+	triggered_runs.push_back(!trigger_.empty());
+
 	if (sink_ && script)
 		script(*sink_);
 }

@@ -20,8 +20,28 @@
 namespace pv {
 namespace backend {
 
+bool valid_trigger_conditions(const std::string &conditions,
+	unsigned int num_channels)
+{
+	if (conditions.size() != num_channels)
+		return false;
+
+	for (const char c : conditions)
+		if ((c != 'X') && (c != '0') && (c != '1') && (c != 'R') &&
+			(c != 'F') && (c != 'C'))
+			return false;
+
+	return true;
+}
+
 bool TriggerSpec::empty() const
 {
+	if (kind == TriggerKind::Staged)
+		return staged.empty();
+
+	if (kind == TriggerKind::Serial)
+		return false;
+
 	for (const Stage &stage : stages)
 		if (!stage.empty())
 			return false;
