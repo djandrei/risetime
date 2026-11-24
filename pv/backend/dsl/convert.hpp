@@ -53,6 +53,22 @@ private:
 	std::vector<uint8_t> pending_;
 };
 
+struct AnalogScale
+{
+	double zero_count;
+	double units_per_count;
+	double zero_value;
+};
+
+AnalogScale scope_scale(unsigned int hw_offset, uint64_t vdiv_millivolts,
+	uint64_t probe_factor, unsigned int ref_min, unsigned int ref_max);
+
+AnalogScale acquisition_scale(unsigned int hw_offset, unsigned int bits,
+	double map_min, double map_max);
+
+void convert_analog_samples(const uint8_t *raw, size_t num_samples,
+	const std::vector<AnalogScale> &scales, std::vector<float> &out);
+
 struct SimpleTriggerSetting
 {
 	bool enabled;

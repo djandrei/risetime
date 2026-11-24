@@ -38,6 +38,9 @@
 #include <pv/backend/dsl/convert.hpp>
 #include <pv/backend/dsl/dslbackend.hpp>
 #include <pv/backend/sigrok/sigrokbackend.hpp>
+#include <pv/data/analog.hpp>
+#include <pv/data/analogmeasure.hpp>
+#include <pv/data/analogsegment.hpp>
 #include <pv/data/logic.hpp>
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
@@ -462,6 +465,261 @@ BOOST_AUTO_TEST_CASE(DemoDeviceCapture)
 
 	channels[3]->set_enabled(true);
 	device->close();
+}
+
+BOOST_AUTO_TEST_CASE(AnalogConversion)
+{
+	using pv::backend::dsl::AnalogScale;
+	using pv::backend::dsl::acquisition_scale;
+	using pv::backend::dsl::convert_analog_samples;
+	using pv::backend::dsl::scope_scale;
+
+	const AnalogScale scope = scope_scale(128, 1000, 1, 1, 255);
+	BOOST_CHECK_CLOSE(scope.units_per_count, 10.0 / 254, 1e-9);
+
+	const AnalogScale probe10 = scope_scale(128, 500, 10, 1, 255);
+	BOOST_CHECK_CLOSE(probe10.units_per_count, 50.0 / 254, 1e-9);
+
+	const AnalogScale fallback = scope_scale(128, 1000, 1, 0, 0);
+	BOOST_CHECK_CLOSE(fallback.units_per_count, 10.0 / 254, 1e-9);
+
+	const AnalogScale mapped = acquisition_scale(128, 8, -5, 5);
+	BOOST_CHECK_CLOSE(mapped.units_per_count, 10.0 / 255, 1e-9);
+	BOOST_CHECK_SMALL(mapped.zero_value, 1e-12);
+
+	const AnalogScale shifted = acquisition_scale(128, 0, 0, 100);
+	BOOST_CHECK_CLOSE(shifted.zero_value, 50.0, 1e-9);
+
+	const uint8_t raw[] = {128, 128, 78, 255, 178, 0};
+	vector<float> out;
+	convert_analog_samples(raw, 3, {scope, mapped}, out);
+
+	BOOST_REQUIRE_EQUAL(out.size(), 6u);
+	BOOST_CHECK_SMALL((double)out[0], 1e-6);
+	BOOST_CHECK_SMALL((double)out[1], 1e-6);
+	BOOST_CHECK_CLOSE(out[2], 50 * 10.0 / 254, 1e-4);
+	BOOST_CHECK_CLOSE(out[3], -127 * 10.0 / 255, 1e-4);
+	BOOST_CHECK_CLOSE(out[4], -50 * 10.0 / 254, 1e-4);
+	BOOST_CHECK_CLOSE(out[5], 128 * 10.0 / 255, 1e-4);
+}
+
+namespace {
+
+class AnalogCollector : public DataSink
+{
+public:
+	void feed_header() override {}
+	void feed_samplerate(uint64_t) override {}
+	void feed_trigger() override {}
+	void feed_frame_begin() override { frame_begins++; }
+	void feed_frame_end() override { frame_ends++; }
+	void feed_logic(const uint8_t*, size_t, unsigned int) override { logic_packets++; }
+
+	void feed_analog(const vector< shared_ptr<Channel> > &channels,
+		const float *data, size_t num_samples) override
+	{
+		channel_count = channels.size();
+		for (size_t i = 0; i < num_samples; i++)
+			for (size_t ch = 0; ch < channels.size(); ch++) {
+				if (samples.size() <= ch)
+					samples.resize(ch + 1);
+				samples[ch].push_back(data[i * channels.size() + ch]);
+			}
+	}
+
+	void feed_end() override { ends++; }
+
+	int frame_begins = 0, frame_ends = 0, ends = 0, logic_packets = 0;
+	size_t channel_count = 0;
+	vector< vector<float> > samples;
+};
+
+}
+
+BOOST_AUTO_TEST_CASE(ScopeSessionFile)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+	const string path = string(TEST_FIXTURE_DIR) + "/sine-dso.dsl";
+
+	const shared_ptr<Device> device = backend->create_session_file(path);
+	device->open();
+
+	const auto channels = device->channels();
+	BOOST_REQUIRE_EQUAL(channels.size(), 2u);
+	BOOST_CHECK(channels[0]->type() == ChannelType::Analog);
+	BOOST_CHECK(channels[1]->type() == ChannelType::Analog);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::Samplerate), 100000000u);
+	BOOST_CHECK_EQUAL(device->channel_groups().size(), 2u);
+
+	AnalogCollector sink;
+	device->set_data_sink(&sink);
+	device->start();
+	device->run();
+	device->set_data_sink(nullptr);
+	device->close();
+
+	BOOST_CHECK_EQUAL(sink.frame_begins, 1);
+	BOOST_CHECK_EQUAL(sink.frame_ends, 1);
+	BOOST_CHECK_EQUAL(sink.ends, 1);
+	BOOST_CHECK_EQUAL(sink.logic_packets, 0);
+	BOOST_REQUIRE_EQUAL(sink.samples.size(), 2u);
+	BOOST_REQUIRE_EQUAL(sink.samples[0].size(), 10000u);
+
+	for (unsigned int ch = 0; ch < 2; ch++) {
+		const vector<uint8_t> raw =
+			read_zip_entry(path, "O-" + std::to_string(ch) + "/0");
+		BOOST_REQUIRE_EQUAL(raw.size(), 10000u);
+
+		for (size_t i = 0; i < raw.size(); i++)
+			BOOST_REQUIRE_CLOSE((double)sink.samples[ch][i] + 100.0,
+				(128.0 - raw[i]) * 10.0 / 254 + 100.0, 1e-4);
+	}
+
+	const auto m = pv::data::analogmeasure::measure(sink.samples[0].data(),
+		sink.samples[0].size(), 100000000);
+	BOOST_CHECK_CLOSE(m.v_max, 50 * 10.0 / 254, 0.01);
+	BOOST_CHECK_CLOSE(m.v_min, -50 * 10.0 / 254, 0.01);
+	BOOST_CHECK(m.has_period);
+	BOOST_CHECK_CLOSE(m.frequency, 1000000.0, 2.0);
+}
+
+BOOST_AUTO_TEST_CASE(AcquisitionSessionFile)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+	const string path = string(TEST_FIXTURE_DIR) + "/sine-analog.dsl";
+
+	const shared_ptr<Device> device = backend->create_session_file(path);
+	device->open();
+
+	BOOST_REQUIRE_EQUAL(device->channels().size(), 2u);
+	BOOST_CHECK(device->channels()[0]->type() == ChannelType::Analog);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::Samplerate), 10u);
+
+	AnalogCollector sink;
+	device->set_data_sink(&sink);
+	device->start();
+	device->run();
+	device->set_data_sink(nullptr);
+	device->close();
+
+	BOOST_CHECK_EQUAL(sink.frame_begins, 0);
+	BOOST_CHECK_EQUAL(sink.ends, 1);
+	BOOST_REQUIRE_EQUAL(sink.samples.size(), 2u);
+	BOOST_REQUIRE_EQUAL(sink.samples[0].size(), 122u);
+
+	const vector<uint8_t> raw = read_zip_entry(path, "A-0/0");
+	BOOST_REQUIRE_EQUAL(raw.size(), 244u);
+	for (size_t i = 0; i < 122; i++)
+		for (size_t ch = 0; ch < 2; ch++)
+			BOOST_REQUIRE_CLOSE((double)sink.samples[ch][i] + 100.0,
+				(128.0 - raw[i * 2 + ch]) * 10.0 / 255 + 100.0, 1e-4);
+}
+
+BOOST_AUTO_TEST_CASE(DemoDeviceModes)
+{
+	const shared_ptr<Backend> backend = dsl_backend();
+	const shared_ptr<Device> device = backend->scan("dsl", {}).front();
+
+	device->open();
+
+	BOOST_CHECK(device->capabilities().count(Capability::MultiMode));
+	const auto modes = device->modes();
+	BOOST_REQUIRE_EQUAL(modes.size(), 3u);
+	BOOST_CHECK_EQUAL(device->mode(), 0);
+	BOOST_CHECK_EQUAL(device->channels().size(), 16u);
+
+	device->set_mode(1);
+	BOOST_CHECK_EQUAL(device->mode(), 1);
+	BOOST_REQUIRE_EQUAL(device->channels().size(), 2u);
+	BOOST_CHECK(device->channels()[0]->type() == ChannelType::Analog);
+
+	const auto groups = device->channel_groups();
+	BOOST_REQUIRE_EQUAL(groups.size(), 2u);
+	const auto items = groups[0]->config_items();
+	BOOST_REQUIRE(!items.empty());
+	bool has_vdiv = false;
+	for (const auto &item : items)
+		if (item->identifier() == "vdiv") {
+			has_vdiv = true;
+			BOOST_CHECK(!item->named_values().empty());
+			BOOST_CHECK(item->get().is_of_type(Glib::VariantType("t")));
+		}
+	BOOST_CHECK(has_vdiv);
+
+	{
+		AnalogCollector sink;
+		device->set_data_sink(&sink);
+		device->start();
+		device->run();
+		device->set_data_sink(nullptr);
+
+		BOOST_CHECK_EQUAL(sink.frame_begins, 1);
+		BOOST_CHECK_EQUAL(sink.frame_ends, 1);
+		BOOST_CHECK_EQUAL(sink.ends, 1);
+		BOOST_REQUIRE_EQUAL(sink.samples.size(), 2u);
+		BOOST_CHECK_EQUAL(sink.samples[0].size(), 10000u);
+		BOOST_CHECK_EQUAL(sink.samples[1].size(), 10000u);
+	}
+
+	device->set_mode(2);
+	BOOST_CHECK_EQUAL(device->mode(), 2);
+	BOOST_REQUIRE_EQUAL(device->channels().size(), 2u);
+
+	device->config_set(ConfigId::LimitSamples,
+		Glib::Variant<guint64>::create(20000));
+	{
+		AnalogCollector sink;
+		device->set_data_sink(&sink);
+		device->start();
+		device->run();
+		device->set_data_sink(nullptr);
+
+		BOOST_CHECK_EQUAL(sink.frame_begins, 0);
+		BOOST_REQUIRE_EQUAL(sink.samples.size(), 2u);
+		BOOST_CHECK_EQUAL(sink.samples[0].size(), 20000u);
+	}
+
+	device->set_mode(0);
+	BOOST_CHECK_EQUAL(device->channels().size(), 16u);
+	device->close();
+}
+
+BOOST_AUTO_TEST_CASE(SessionModeSwitch)
+{
+	const shared_ptr<Backend> sigrok_backend = sigrok::create_backend();
+	const shared_ptr<Backend> backend = dsl_backend();
+	pv::DeviceManager manager({sigrok_backend, backend}, "", false);
+
+	const shared_ptr<Device> device = backend->scan("dsl", {}).front();
+
+	pv::Session session(manager, "Test");
+	session.set_device(device);
+	BOOST_REQUIRE(session.device());
+	BOOST_CHECK_EQUAL(session.signalbases().size(), 16u);
+
+	session.set_device_mode(1);
+	BOOST_REQUIRE_EQUAL(session.signalbases().size(), 2u);
+	BOOST_CHECK(session.signalbases().front()->type() ==
+		pv::data::SignalBase::AnalogChannel);
+
+	session.start_capture([](QString) {});
+	for (int i = 0; i < 500; i++) {
+		if (session.get_capture_state() == pv::Session::Stopped &&
+			session.signalbases().front()->analog_data() &&
+			!session.signalbases().front()->analog_data()->analog_segments().empty())
+			break;
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	session.stop_capture();
+
+	const auto &segments =
+		session.signalbases().front()->analog_data()->analog_segments();
+	BOOST_REQUIRE_EQUAL(segments.size(), 1u);
+	BOOST_CHECK_EQUAL(segments.front()->get_sample_count(), 10000u);
+	BOOST_CHECK(segments.front()->is_complete());
+
+	session.set_device_mode(0);
+	BOOST_CHECK_EQUAL(session.signalbases().size(), 16u);
 }
 
 BOOST_AUTO_TEST_CASE(SessionLoadsDslAndSavesSr)

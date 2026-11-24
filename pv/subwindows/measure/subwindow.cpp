@@ -28,6 +28,9 @@
 
 #include <pv/session.hpp>
 #include <pv/util.hpp>
+#include <pv/data/analog.hpp>
+#include <pv/data/analogmeasure.hpp>
+#include <pv/data/analogsegment.hpp>
 #include <pv/data/logic.hpp>
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/logicsegment.hpp>
@@ -46,6 +49,7 @@ namespace subwindows {
 namespace measure {
 
 static const int RefreshInterval = 300;
+static const uint64_t MaxAnalogMeasureSamples = 4000000;
 
 static QTableWidget* create_table(const QStringList &headers, QWidget *parent)
 {
@@ -144,6 +148,24 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	edge_table_ = create_table({tr("Edges"), tr("Distance")}, edge_box);
 	edge_layout->addWidget(edge_table_);
 	layout->addWidget(edge_box);
+
+	QGroupBox *const analog_box = new QGroupBox(tr("Analog measurements"), this);
+	QVBoxLayout *const analog_layout = new QVBoxLayout(analog_box);
+	QHBoxLayout *const analog_row = new QHBoxLayout();
+	analog_channel_ = new QComboBox(analog_box);
+	QPushButton *const analog_add = new QPushButton(tr("Add"), analog_box);
+	QPushButton *const analog_remove = new QPushButton(tr("Remove"), analog_box);
+	analog_row->addWidget(analog_channel_, 1);
+	analog_row->addWidget(analog_add);
+	analog_row->addWidget(analog_remove);
+	analog_layout->addLayout(analog_row);
+	analog_table_ = create_table({tr("Channel"), tr("Values")}, analog_box);
+	analog_table_->setWordWrap(true);
+	analog_layout->addWidget(analog_table_);
+	layout->addWidget(analog_box);
+
+	connect(analog_add, SIGNAL(clicked()), this, SLOT(on_add_analog_channel()));
+	connect(analog_remove, SIGNAL(clicked()), this, SLOT(on_remove_analog_channel()));
 
 	connect(distance_add, SIGNAL(clicked()), this, SLOT(on_add_marker_distance()));
 	connect(distance_remove, SIGNAL(clicked()), this, SLOT(on_remove_marker_distance()));
@@ -300,6 +322,91 @@ QString SubWindow::edge_distance_text(const EdgeDistanceSetup &setup) const
 	}
 }
 
+QString SubWindow::analog_measurement_text(const QString &channel) const
+{
+	const shared_ptr<views::trace::View> view = trace_view();
+	const uint32_t segment_id = view ? view->current_segment() : 0;
+
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases()) {
+		if ((base->type() != data::SignalBase::AnalogChannel) ||
+			(base->internal_name() != channel) || !base->analog_data())
+			continue;
+
+		const auto &segments = base->analog_data()->analog_segments();
+		if (segment_id >= segments.size())
+			return tr("No data");
+
+		const shared_ptr<data::AnalogSegment> segment = segments[segment_id];
+		const uint64_t count = segment->get_sample_count();
+		const uint64_t first = std::max(segment->first_sample(),
+			(count > MaxAnalogMeasureSamples) ?
+				(count - MaxAnalogMeasureSamples) : (uint64_t)0);
+		if (count <= first)
+			return tr("No data");
+
+		vector<float> samples(count - first);
+		try {
+			segment->get_samples(first, count, samples.data());
+		} catch (data::DiscardedSamples&) {
+			return tr("No data");
+		}
+
+		const data::analogmeasure::Measurements m =
+			data::analogmeasure::measure(samples.data(), samples.size(),
+				segment->samplerate());
+		if (!m.valid)
+			return tr("No data");
+
+		const data::analogmeasure::UnitMapping &mapping = base->unit_mapping();
+		const QString unit = mapping.unit_name();
+
+		const auto level = [&](double value) {
+			return QString("%1 %2").arg(mapping.map(value), 0, 'g', 5).arg(unit);
+		};
+		const auto span = [&](double value) {
+			return QString("%1 %2").arg(mapping.map_difference(value), 0, 'g', 5)
+				.arg(unit);
+		};
+		const auto time = [](double seconds) {
+			return pv::util::format_time_si(pv::util::Timestamp(seconds),
+				pv::util::SIPrefix::unspecified, 4, "s", false);
+		};
+
+		QStringList lines;
+		lines << tr("Vmax %1, Vmin %2, Vp-p %3").arg(level(m.v_max),
+			level(m.v_min), span(m.v_peak_to_peak));
+		lines << tr("Vmean %1, Vrms %2").arg(level(m.v_mean),
+			span(m.v_rms));
+		if (m.has_levels) {
+			lines << tr("Vhigh %1, Vlow %2, amplitude %3").arg(level(m.v_high),
+				level(m.v_low), span(m.v_amplitude));
+			lines << tr("Overshoot +%1 %, -%2 %")
+				.arg(m.positive_overshoot, 0, 'f', 1)
+				.arg(m.negative_overshoot, 0, 'f', 1);
+		}
+		if (m.has_period) {
+			lines << tr("Frequency %1, period %2").arg(
+				pv::util::format_value_si(m.frequency,
+					pv::util::SIPrefix::unspecified, 4, "Hz", false),
+				time(m.period));
+			lines << tr("Width +%1, -%2").arg(time(m.positive_width),
+				time(m.negative_width));
+			lines << tr("Duty +%1 %, -%2 %").arg(m.positive_duty, 0, 'f', 2)
+				.arg(m.negative_duty, 0, 'f', 2);
+		}
+		lines << tr("Pulses %1, burst width %2").arg(m.pulse_count)
+			.arg(time(m.burst_width));
+		if (m.has_rise_time || m.has_fall_time)
+			lines << tr("Rise time %1, fall time %2").arg(
+				m.has_rise_time ? time(m.rise_time) : tr("n/a"),
+				m.has_fall_time ? time(m.fall_time) : tr("n/a"));
+
+		return lines.join("\n");
+	}
+
+	return tr("No data");
+}
+
 QString SubWindow::state_key() const
 {
 	QString key;
@@ -318,6 +425,18 @@ QString SubWindow::state_key() const
 
 		key += base->internal_name() + ":" + base->name() + ":";
 		for (const auto &segment : base->logic_data()->logic_segments())
+			key += QString::number(segment->get_sample_count()) + ",";
+		key += ";";
+	}
+
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases()) {
+		if ((base->type() != data::SignalBase::AnalogChannel) || !base->analog_data())
+			continue;
+
+		key += base->internal_name() + ":" + base->name() + ":" +
+			base->unit_mapping().unit_name() + ":" +
+			QString::number(base->unit_mapping().map(1.0)) + ":";
+		for (const auto &segment : base->analog_data()->analog_segments())
 			key += QString::number(segment->get_sample_count()) + ",";
 		key += ";";
 	}
@@ -342,8 +461,16 @@ void SubWindow::populate_selectors()
 		if (base->type() == data::SignalBase::LogicChannel)
 			channels.emplace_back(base->name(), base->internal_name());
 
+	vector< std::pair<QString, QString> > analog_channels;
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if (base->type() == data::SignalBase::AnalogChannel)
+			analog_channels.emplace_back(base->name(), base->internal_name());
+
 	key = markers.join("|") + "#";
 	for (const auto &channel : channels)
+		key += channel.first + "=" + channel.second + "|";
+	key += "#";
+	for (const auto &channel : analog_channels)
 		key += channel.first + "=" + channel.second + "|";
 
 	if (key == last_selector_key_)
@@ -381,6 +508,14 @@ void SubWindow::populate_selectors()
 	fill_channels(statistics_channel_);
 	fill_channels(edge_first_channel_);
 	fill_channels(edge_second_channel_);
+
+	const QString current_analog = analog_channel_->currentData().toString();
+	analog_channel_->clear();
+	for (const auto &channel : analog_channels)
+		analog_channel_->addItem(channel.first, channel.second);
+	const int analog_index = analog_channel_->findData(current_analog);
+	if (analog_index >= 0)
+		analog_channel_->setCurrentIndex(analog_index);
 }
 
 void SubWindow::rebuild_tables()
@@ -417,6 +552,12 @@ void SubWindow::rebuild_tables()
 			entry.start_marker.isEmpty() ? tr("start of data") : entry.start_marker),
 			edge_distance_text(entry));
 	}
+
+	analog_table_->setRowCount(setup.analog_channels.size());
+	for (size_t i = 0; i < setup.analog_channels.size(); i++)
+		set_row(analog_table_, i, channel_label(setup.analog_channels[i]),
+			analog_measurement_text(setup.analog_channels[i]));
+	analog_table_->resizeRowsToContents();
 
 	last_state_key_ = state_key();
 }
@@ -494,6 +635,27 @@ void SubWindow::on_add_edge_distance()
 		edge_second_channel_->currentData().toString(),
 		edge_second_type_->currentData().toInt(),
 		edge_start_->currentData().toString()});
+	rebuild_tables();
+}
+
+void SubWindow::on_add_analog_channel()
+{
+	if (analog_channel_->count() == 0)
+		return;
+
+	session_.measure_setup().analog_channels.push_back(
+		analog_channel_->currentData().toString());
+	rebuild_tables();
+}
+
+void SubWindow::on_remove_analog_channel()
+{
+	auto &rows = session_.measure_setup().analog_channels;
+	const int row = analog_table_->currentRow();
+	if ((row < 0) || (row >= (int)rows.size()))
+		return;
+
+	rows.erase(rows.begin() + row);
 	rebuild_tables();
 }
 

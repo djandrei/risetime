@@ -56,6 +56,7 @@ public:
 	QString marker_distance_text(const MarkerDistanceSetup &setup) const;
 	QString edge_statistics_text(const EdgeStatisticsSetup &setup) const;
 	QString edge_distance_text(const EdgeDistanceSetup &setup) const;
+	QString analog_measurement_text(const QString &channel) const;
 
 public Q_SLOTS:
 	void on_signals_changed() override;
@@ -68,6 +69,8 @@ private Q_SLOTS:
 	void on_remove_edge_statistics();
 	void on_add_edge_distance();
 	void on_remove_edge_distance();
+	void on_add_analog_channel();
+	void on_remove_analog_channel();
 	void rebuild_tables();
 
 private:
@@ -89,6 +92,9 @@ private:
 	QComboBox *edge_first_channel_, *edge_first_type_;
 	QComboBox *edge_second_channel_, *edge_second_type_, *edge_start_;
 	QTableWidget *edge_table_;
+
+	QComboBox *analog_channel_;
+	QTableWidget *analog_table_;
 
 	QTimer refresh_timer_;
 	QString last_state_key_;

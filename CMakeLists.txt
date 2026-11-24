@@ -410,6 +410,7 @@ set(pulseview_SOURCES
 	pv/data/analog.cpp
 	pv/data/analogsegment.cpp
 	pv/data/logic.cpp
+	pv/data/analogmeasure.cpp
 	pv/data/logicanalysis.cpp
 	pv/data/logicsegment.cpp
 	pv/data/mathsignal.cpp

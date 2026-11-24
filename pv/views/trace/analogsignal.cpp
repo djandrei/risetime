@@ -31,7 +31,9 @@
 #include <QDebug>
 #include <QFormLayout>
 #include <QGridLayout>
+#include <QDoubleSpinBox>
 #include <QLabel>
+#include <QLineEdit>
 #include <QString>
 
 #include "analogsignal.hpp"
@@ -104,8 +106,12 @@ AnalogSignal::AnalogSignal(pv::Session &session, shared_ptr<data::SignalBase> ba
 	neg_vdivs_(1),
 	resolution_(0),
 	display_type_(DisplayAnalog),
-	autoranging_(true)
+	autoranging_(true),
+	y_cursors_enabled_(false)
 {
+	y_cursor_[0] = 0;
+	y_cursor_[1] = 1;
+
 	axis_pen_ = AxisPen;
 
 	pv::data::Analog* analog_data =
@@ -143,6 +149,9 @@ std::map<QString, QVariant> AnalogSignal::save_settings() const
 	result["display_type"] = display_type_;
 	result["autoranging"] = autoranging_;
 	result["div_height"] = div_height_;
+	result["y_cursors_enabled"] = y_cursors_enabled_;
+	result["y_cursor_1"] = y_cursor_[0];
+	result["y_cursor_2"] = y_cursor_[1];
 
 	return result;
 }
@@ -172,6 +181,18 @@ void AnalogSignal::restore_settings(std::map<QString, QVariant> settings)
 	entry = settings.find("autoranging");
 	if (entry != settings.end())
 		autoranging_ = settings["autoranging"].toBool();
+
+	entry = settings.find("y_cursors_enabled");
+	if (entry != settings.end())
+		y_cursors_enabled_ = settings["y_cursors_enabled"].toBool();
+
+	entry = settings.find("y_cursor_1");
+	if (entry != settings.end())
+		y_cursor_[0] = settings["y_cursor_1"].toDouble();
+
+	entry = settings.find("y_cursor_2");
+	if (entry != settings.end())
+		y_cursor_[1] = settings["y_cursor_2"].toDouble();
 
 	entry = settings.find("div_height");
 	if (entry != settings.end()) {
@@ -313,12 +334,28 @@ void AnalogSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 		// Show the info section on the right side of the trace, including
 		// the value at the hover point when the hover marker is enabled
 		// and we have corresponding data available
-		if (show_hover_marker_ && !std::isnan(value_at_hover_pos_)) {
+		const data::analogmeasure::UnitMapping &mapping = base_->unit_mapping();
+
+		if (mapping.enabled) {
+			const QString unit = mapping.unit_name();
+			if (show_hover_marker_ && !std::isnan(value_at_hover_pos_))
+				infotext = QString("[%1 %2] %3 %2/div")
+					.arg(mapping.map(value_at_hover_pos_), 0, 'g', 4)
+					.arg(unit)
+					.arg(mapping.map_difference(resolution_), 0, 'g', 4);
+			else
+				infotext = QString("%1 %2/div")
+					.arg(mapping.map_difference(resolution_), 0, 'g', 4)
+					.arg(unit);
+		} else if (show_hover_marker_ && !std::isnan(value_at_hover_pos_)) {
 			infotext = QString("[%1] %2 V/div")
 				.arg(format_value_si(value_at_hover_pos_, prefix, 3, "V", false))
 				.arg(resolution_);
 		} else
 			infotext = QString("%1 V/div").arg(resolution_);
+
+		if (y_cursors_enabled_)
+			paint_y_cursors(p, y, pp.left(), pp.right());
 
 		p.setPen(base_->color());
 		p.setFont(QApplication::font());
@@ -336,6 +373,54 @@ void AnalogSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 
 	if ((display_type_ == DisplayConverted) || (display_type_ == DisplayBoth))
 		LogicSignal::paint_fore(p, pp);
+}
+
+void AnalogSignal::paint_y_cursors(QPainter &p, int y, int left, int right)
+{
+	const data::analogmeasure::UnitMapping &mapping = base_->unit_mapping();
+	const QString unit = mapping.unit_name();
+
+	p.setPen(QPen(base_->color().darker(), 1, Qt::DashLine));
+	p.setFont(QApplication::font());
+
+	for (int i = 0; i < 2; i++) {
+		const float line_y = y - y_cursor_[i] * scale_;
+
+		p.drawLine(QLineF(left, line_y, right, line_y));
+		p.drawText(QPointF(left + 4, line_y - 3), QString("Y%1: %2 %3")
+			.arg(i + 1).arg(mapping.map(y_cursor_[i]), 0, 'g', 5).arg(unit));
+	}
+
+	const float delta_y = y - (y_cursor_[0] + y_cursor_[1]) / 2 * scale_;
+	p.drawText(QPointF(left + 4, delta_y), QString::fromUtf8("\u0394Y: %1 %2")
+		.arg(mapping.map_difference(y_cursor_[1] - y_cursor_[0]), 0, 'g', 5)
+		.arg(unit));
+}
+
+void AnalogSignal::on_unit_mapping_changed()
+{
+	data::analogmeasure::UnitMapping mapping;
+	mapping.enabled = unit_map_cb_->isChecked();
+	mapping.input_min = unit_map_input_min_->value();
+	mapping.input_max = unit_map_input_max_->value();
+	mapping.output_min = unit_map_output_min_->value();
+	mapping.output_max = unit_map_output_max_->value();
+	mapping.unit = unit_map_unit_->text();
+
+	base_->set_unit_mapping(mapping);
+
+	if (owner_)
+		owner_->row_item_appearance_changed(false, true);
+}
+
+void AnalogSignal::on_y_cursors_changed()
+{
+	y_cursors_enabled_ = y_cursors_cb_->isChecked();
+	y_cursor_[0] = y_cursor_sb_[0]->value();
+	y_cursor_[1] = y_cursor_sb_[1]->value();
+
+	if (owner_)
+		owner_->row_item_appearance_changed(false, true);
 }
 
 void AnalogSignal::paint_grid(QPainter &p, int y, int left, int right)
@@ -893,6 +978,54 @@ void AnalogSignal::populate_popup_form(QWidget *parent, QFormLayout *form)
 	display_type_cb_->setCurrentIndex(cur_idx);
 
 	form->addRow(tr("Show traces for"), display_type_cb_);
+
+	const data::analogmeasure::UnitMapping &mapping = base_->unit_mapping();
+
+	const auto create_value_box = [&](double value) {
+		QDoubleSpinBox *const box = new QDoubleSpinBox(parent);
+		box->setRange(-1e9, 1e9);
+		box->setDecimals(4);
+		box->setValue(value);
+		return box;
+	};
+
+	unit_map_cb_ = new QCheckBox(tr("Show values in a custom unit"), parent);
+	unit_map_cb_->setChecked(mapping.enabled);
+	unit_map_input_min_ = create_value_box(mapping.input_min);
+	unit_map_input_max_ = create_value_box(mapping.input_max);
+	unit_map_output_min_ = create_value_box(mapping.output_min);
+	unit_map_output_max_ = create_value_box(mapping.output_max);
+	unit_map_unit_ = new QLineEdit(mapping.unit, parent);
+
+	form->addRow(unit_map_cb_);
+	form->addRow(tr("Input minimum (V)"), unit_map_input_min_);
+	form->addRow(tr("Input maximum (V)"), unit_map_input_max_);
+	form->addRow(tr("Shown as minimum"), unit_map_output_min_);
+	form->addRow(tr("Shown as maximum"), unit_map_output_max_);
+	form->addRow(tr("Unit"), unit_map_unit_);
+
+	connect(unit_map_cb_, SIGNAL(toggled(bool)), this, SLOT(on_unit_mapping_changed()));
+	for (QDoubleSpinBox *box : {unit_map_input_min_, unit_map_input_max_,
+		unit_map_output_min_, unit_map_output_max_})
+		connect(box, SIGNAL(valueChanged(double)),
+			this, SLOT(on_unit_mapping_changed()));
+	connect(unit_map_unit_, SIGNAL(textChanged(QString)),
+		this, SLOT(on_unit_mapping_changed()));
+
+	y_cursors_cb_ = new QCheckBox(tr("Show Y cursors"), parent);
+	y_cursors_cb_->setChecked(y_cursors_enabled_);
+	y_cursor_sb_[0] = create_value_box(y_cursor_[0]);
+	y_cursor_sb_[1] = create_value_box(y_cursor_[1]);
+
+	form->addRow(y_cursors_cb_);
+	form->addRow(tr("Y cursor 1 (V)"), y_cursor_sb_[0]);
+	form->addRow(tr("Y cursor 2 (V)"), y_cursor_sb_[1]);
+
+	connect(y_cursors_cb_, SIGNAL(toggled(bool)), this, SLOT(on_y_cursors_changed()));
+	connect(y_cursor_sb_[0], SIGNAL(valueChanged(double)),
+		this, SLOT(on_y_cursors_changed()));
+	connect(y_cursor_sb_[1], SIGNAL(valueChanged(double)),
+		this, SLOT(on_y_cursors_changed()));
 
 	connect(display_type_cb_, SIGNAL(currentIndexChanged(int)),
 		this, SLOT(on_display_type_changed(int)));

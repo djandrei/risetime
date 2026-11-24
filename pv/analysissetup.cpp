@@ -48,6 +48,13 @@ void MeasureSetup::save(QSettings &settings) const
 		settings.setValue("start_marker", edge_distances[i].start_marker);
 	}
 	settings.endArray();
+
+	settings.beginWriteArray("analog_channels");
+	for (size_t i = 0; i < analog_channels.size(); i++) {
+		settings.setArrayIndex(i);
+		settings.setValue("channel", analog_channels[i]);
+	}
+	settings.endArray();
 }
 
 void MeasureSetup::restore(QSettings &settings)
@@ -84,6 +91,14 @@ void MeasureSetup::restore(QSettings &settings)
 			settings.value("second_channel").toString(),
 			settings.value("second_type").toInt(),
 			settings.value("start_marker").toString()});
+	}
+	settings.endArray();
+
+	analog_channels.clear();
+	count = settings.beginReadArray("analog_channels");
+	for (int i = 0; i < count; i++) {
+		settings.setArrayIndex(i);
+		analog_channels.push_back(settings.value("channel").toString());
 	}
 	settings.endArray();
 }

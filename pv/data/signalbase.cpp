@@ -563,8 +563,25 @@ bool SignalBase::is_decode_signal() const
 }
 #endif
 
+const analogmeasure::UnitMapping& SignalBase::unit_mapping() const
+{
+	return unit_mapping_;
+}
+
+void SignalBase::set_unit_mapping(const analogmeasure::UnitMapping &mapping)
+{
+	unit_mapping_ = mapping;
+}
+
 void SignalBase::save_settings(QSettings &settings) const
 {
+	settings.setValue("unit_map_enabled", unit_mapping_.enabled);
+	settings.setValue("unit_map_input_min", unit_mapping_.input_min);
+	settings.setValue("unit_map_input_max", unit_mapping_.input_max);
+	settings.setValue("unit_map_output_min", unit_mapping_.output_min);
+	settings.setValue("unit_map_output_max", unit_mapping_.output_max);
+	settings.setValue("unit_map_unit", unit_mapping_.unit);
+
 	settings.setValue("name", name());
 	settings.setValue("enabled", enabled());
 	settings.setValue("color", color().rgba());
@@ -581,6 +598,13 @@ void SignalBase::save_settings(QSettings &settings) const
 
 void SignalBase::restore_settings(QSettings &settings)
 {
+	unit_mapping_.enabled = settings.value("unit_map_enabled", false).toBool();
+	unit_mapping_.input_min = settings.value("unit_map_input_min", 0.0).toDouble();
+	unit_mapping_.input_max = settings.value("unit_map_input_max", 1.0).toDouble();
+	unit_mapping_.output_min = settings.value("unit_map_output_min", 0.0).toDouble();
+	unit_mapping_.output_max = settings.value("unit_map_output_max", 1.0).toDouble();
+	unit_mapping_.unit = settings.value("unit_map_unit", "V").toString();
+
 	if (settings.contains("name"))
 		set_name(settings.value("name").toString());
 

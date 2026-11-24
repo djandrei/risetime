@@ -38,6 +38,7 @@
 
 #include <pv/backend/channel.hpp>
 
+#include "analogmeasure.hpp"
 #include "segment.hpp"
 
 using std::atomic;
@@ -139,6 +140,9 @@ public:
 	 * Returns enabled status of this channel.
 	 */
 	bool enabled() const;
+
+	const analogmeasure::UnitMapping& unit_mapping() const;
+	void set_unit_mapping(const analogmeasure::UnitMapping &mapping);
 
 	/**
 	 * Sets the enabled status of this channel.
@@ -422,6 +426,7 @@ protected:
 	unsigned int index_;
 
 	QString error_message_;
+	analogmeasure::UnitMapping unit_mapping_;
 };
 
 } // namespace data

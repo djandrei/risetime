@@ -723,6 +723,51 @@ void Session::set_device(shared_ptr<backend::Device> device)
 	device_changed();
 }
 
+void Session::set_device_mode(int mode)
+{
+	if (!device_ || (device_->mode() == mode))
+		return;
+
+	stop_capture();
+
+	try {
+		device_->set_mode(mode);
+	} catch (const Error &e) {
+		MainWindow::show_session_error(tr("Failed to change the device mode"),
+			QString(e.what()));
+		return;
+	}
+
+	for (shared_ptr<views::ViewBase> view : views_) {
+		view->clear_signalbases();
+#ifdef ENABLE_DECODE
+		view->clear_decode_signals();
+#endif
+		view->reset_view_state();
+	}
+
+	for (SignalGroup* group : signal_groups_) {
+		group->clear();
+		delete group;
+	}
+	signal_groups_.clear();
+
+	for (const shared_ptr<data::SignalData>& d : all_signal_data_)
+		d->clear();
+
+	all_signal_data_.clear();
+	signalbases_.clear();
+	cur_logic_segment_.reset();
+	cur_analog_segments_.clear();
+	logic_data_.reset();
+
+	signals_changed();
+
+	update_signals();
+
+	device_changed();
+}
+
 void Session::set_default_device()
 {
 	const list< shared_ptr<backend::Device> > &devices =

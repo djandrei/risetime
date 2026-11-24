@@ -173,6 +173,8 @@ public:
 	 */
 	void set_device(shared_ptr<backend::Device> device);
 	void set_default_device();
+
+	void set_device_mode(int mode);
 	bool using_file_device() const;
 
 	void load_init_file(const string &file_name, const string &format,

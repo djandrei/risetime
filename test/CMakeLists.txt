@@ -34,6 +34,7 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/analog.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/analogsegment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/logic.cpp
+	${PROJECT_SOURCE_DIR}/pv/data/analogmeasure.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/logicanalysis.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/logicsegment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/mathsignal.cpp
@@ -109,6 +110,7 @@ set(pulseview_TEST_SOURCES
 	backend/acquisition.cpp
 	backend/backend.cpp
 	backend/fakebackend.cpp
+	data/analogmeasure.cpp
 	data/boundedsegment.cpp
 	data/logicanalysis.cpp
 	data/segment.cpp

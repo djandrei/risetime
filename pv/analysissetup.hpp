@@ -53,6 +53,7 @@ struct MeasureSetup
 	std::vector<MarkerDistanceSetup> marker_distances;
 	std::vector<EdgeStatisticsSetup> edge_statistics;
 	std::vector<EdgeDistanceSetup> edge_distances;
+	std::vector<QString> analog_channels;
 
 	void save(QSettings &settings) const;
 	void restore(QSettings &settings);

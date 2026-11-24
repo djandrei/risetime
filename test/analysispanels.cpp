@@ -24,13 +24,16 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QFile>
 #include <QSettings>
 
 #include <pv/analysissetup.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/mainwindow.hpp>
 #include <pv/session.hpp>
+#include <pv/data/analogmeasure.hpp>
 #include <pv/data/logicanalysis.hpp>
+#include <pv/data/signalbase.hpp>
 #include <pv/subwindows/measure/subwindow.hpp>
 #include <pv/subwindows/search/subwindow.hpp>
 #include <pv/views/trace/flag.hpp>
@@ -245,6 +248,115 @@ BOOST_AUTO_TEST_CASE(SetupPersistence)
 	BOOST_CHECK_EQUAL(search.conditions.size(), 2u);
 	BOOST_CHECK_EQUAL(search.conditions.at("D5"), (int)PatternCondition::Either);
 	BOOST_CHECK(search.start_marker == "C");
+}
+
+BOOST_AUTO_TEST_CASE(AnalogMeasurements)
+{
+	shared_ptr<FakeDevice> mso;
+	for (const shared_ptr<Device> &d : manager->devices())
+		if (d->full_name() == "Fake MSO")
+			mso = dynamic_pointer_cast<FakeDevice>(d);
+	BOOST_REQUIRE(mso);
+
+	vector< shared_ptr<Channel> > analog_channels;
+	for (const shared_ptr<Channel> &channel : mso->channels())
+		if (channel->type() == ChannelType::Analog)
+			analog_channels.push_back(channel);
+	BOOST_REQUIRE_EQUAL(analog_channels.size(), 2u);
+
+	vector<float> analog(2 * 20000);
+	for (size_t i = 0; i < 20000; i++) {
+		analog[i * 2] = ((i / 500) % 2 == 0) ? 3.0f : 0.0f;
+		analog[i * 2 + 1] = 1.5f;
+	}
+
+	mso->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		sink.feed_analog(analog_channels, analog.data(), 20000);
+		sink.feed_end();
+	};
+
+	pv::Session analog_session(*manager, "Analog");
+	analog_session.set_device(mso);
+	analog_session.start_capture([](QString) {});
+	analog_session.stop_capture();
+
+	pv::subwindows::measure::SubWindow panel(analog_session);
+
+	QString text = panel.analog_measurement_text("A0");
+	BOOST_CHECK(text.contains("Vmax 3 V"));
+	BOOST_CHECK(text.contains("Vmin 0 V"));
+	BOOST_CHECK(text.contains("Vp-p 3 V"));
+	BOOST_CHECK_MESSAGE(text.contains("Frequency 1.0 kHz"), text.toStdString());
+	BOOST_CHECK(text.contains("Vhigh 3 V, Vlow 0 V, amplitude 3 V"));
+	BOOST_CHECK(text.contains("Overshoot +0.0 %, -0.0 %"));
+	BOOST_CHECK(text.contains("Duty +50.00 %"));
+	BOOST_CHECK(text.contains("Pulses 19"));
+
+	text = panel.analog_measurement_text("A1");
+	BOOST_CHECK(text.contains("Vmax 1.5 V"));
+	BOOST_CHECK(text.contains("Vrms 1.5 V"));
+	BOOST_CHECK(!text.contains("Frequency"));
+
+	BOOST_CHECK(panel.analog_measurement_text("D0") == "No data");
+	BOOST_CHECK(panel.analog_measurement_text("missing") == "No data");
+
+	shared_ptr<pv::data::SignalBase> base;
+	for (const auto &candidate : analog_session.signalbases())
+		if (candidate->internal_name() == "A0")
+			base = candidate;
+	BOOST_REQUIRE(base);
+
+	pv::data::analogmeasure::UnitMapping mapping;
+	mapping.enabled = true;
+	mapping.input_min = 0;
+	mapping.input_max = 3;
+	mapping.output_min = 0;
+	mapping.output_max = 100;
+	mapping.unit = "%";
+	base->set_unit_mapping(mapping);
+
+	text = panel.analog_measurement_text("A0");
+	BOOST_CHECK(text.contains("Vmax 100 %"));
+	BOOST_CHECK(text.contains("Vp-p 100 %"));
+
+	const QString path = QDir::tempPath() + "/risetime-test-mapping-" +
+		QString::number(QCoreApplication::applicationPid()) + ".ini";
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		base->save_settings(settings);
+	}
+	base->set_unit_mapping(pv::data::analogmeasure::UnitMapping());
+	BOOST_CHECK(!base->unit_mapping().enabled);
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		base->restore_settings(settings);
+	}
+	QFile::remove(path);
+
+	BOOST_CHECK(base->unit_mapping().enabled);
+	BOOST_CHECK_CLOSE(base->unit_mapping().input_max, 3.0, 1e-9);
+	BOOST_CHECK_CLOSE(base->unit_mapping().output_max, 100.0, 1e-9);
+	BOOST_CHECK(base->unit_mapping().unit == "%");
+
+	analog_session.measure_setup().analog_channels = {"A0", "A1"};
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		settings.beginGroup("m");
+		analog_session.measure_setup().save(settings);
+		settings.endGroup();
+	}
+	pv::MeasureSetup restored;
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		settings.beginGroup("m");
+		restored.restore(settings);
+		settings.endGroup();
+	}
+	QFile::remove(path);
+	BOOST_REQUIRE_EQUAL(restored.analog_channels.size(), 2u);
+	BOOST_CHECK(restored.analog_channels[1] == "A1");
 }
 
 BOOST_AUTO_TEST_CASE(EdgeJump)

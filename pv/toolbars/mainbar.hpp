@@ -146,6 +146,7 @@ private Q_SLOTS:
 	void on_add_math_signal_clicked();
 	void on_measure_clicked();
 	void on_collect_mode_changed(int index);
+	void on_device_mode_changed(int index);
 	void on_repeat_interval_changed(double seconds);
 	void on_instant_clicked();
 	void on_duration_clicked();
@@ -200,6 +201,8 @@ private:
 	QToolButton *instant_button_;
 	QToolButton *duration_button_;
 	QComboBox *collect_mode_;
+	QComboBox *device_mode_;
+	QAction *device_mode_action_;
 	QDoubleSpinBox *repeat_interval_;
 	QAction *collect_mode_action_, *repeat_interval_action_;
 	QAction *instant_action_, *duration_action_, *trigger_action_;

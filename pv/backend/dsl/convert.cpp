@@ -108,6 +108,43 @@ void CrossLogicConverter::convert_block(const uint8_t *block,
 	}
 }
 
+static const unsigned int ScopeVerticalDivisions = 10;
+
+AnalogScale scope_scale(unsigned int hw_offset, uint64_t vdiv_millivolts,
+	uint64_t probe_factor, unsigned int ref_min, unsigned int ref_max)
+{
+	const double range = (ref_max > ref_min) ? (double)(ref_max - ref_min) : 254.0;
+
+	return {(double)hw_offset, vdiv_millivolts * (double)probe_factor *
+		ScopeVerticalDivisions / range / 1000.0, 0.0};
+}
+
+AnalogScale acquisition_scale(unsigned int hw_offset, unsigned int bits,
+	double map_min, double map_max)
+{
+	const unsigned int sample_bits = ((bits >= 2) && (bits <= 16)) ? bits : 8;
+	const double counts = (double)((1u << sample_bits) - 1);
+
+	return {(double)hw_offset, (map_max - map_min) / counts,
+		(map_max + map_min) / 2.0};
+}
+
+void convert_analog_samples(const uint8_t *raw, size_t num_samples,
+	const vector<AnalogScale> &scales, vector<float> &out)
+{
+	const size_t channels = scales.size();
+
+	out.resize(num_samples * channels);
+
+	for (size_t i = 0; i < num_samples; i++)
+		for (size_t ch = 0; ch < channels; ch++) {
+			const AnalogScale &scale = scales[ch];
+			out[i * channels + ch] = (float)(scale.zero_value +
+				(scale.zero_count - raw[i * channels + ch]) *
+				scale.units_per_count);
+		}
+}
+
 SimpleTriggerSetting translate_simple_trigger(const TriggerSpec &spec,
 	unsigned int num_probes)
 {

@@ -49,7 +49,7 @@ class DslConfigItem : public ConfigItem
 {
 public:
 	DslConfigItem(const DslDevice *device, ConfigId id, int key,
-		const std::string &identifier, bool can_set);
+		const std::string &identifier, bool can_set, int channel_index = -1);
 
 	ConfigId id() const override;
 	std::string identifier() const override;
@@ -74,6 +74,24 @@ private:
 	std::string description_;
 	int datatype_;
 	bool can_set_;
+	int channel_index_;
+
+	const struct sr_channel* channel() const;
+};
+
+class DslChannelGroup : public ChannelGroup
+{
+public:
+	DslChannelGroup(const std::shared_ptr<Channel> &channel,
+		const std::vector<std::shared_ptr<ConfigItem>> &items);
+
+	std::string name() const override;
+	std::vector<std::shared_ptr<Channel>> channels() const override;
+	std::vector<std::shared_ptr<ConfigItem>> config_items() const override;
+
+private:
+	std::shared_ptr<Channel> channel_;
+	std::vector<std::shared_ptr<ConfigItem>> items_;
 };
 
 class DslChannel : public Channel
@@ -142,6 +160,10 @@ public:
 
 	bool set_continuous(bool enable) override;
 
+	std::vector<DeviceMode> modes() const override;
+	int mode() const override;
+	void set_mode(int id) override;
+
 	void on_packet(const struct sr_datafeed_packet *packet);
 	void on_collect_end(bool error);
 
@@ -150,6 +172,9 @@ private:
 	void load_config_items();
 	void apply_trigger();
 	void emit_logic(const std::vector<uint8_t> &data);
+	void emit_analog(GSList *probes, const uint8_t *raw, uint64_t num_samples,
+		bool scope_frame);
+	void request_stop();
 
 private:
 	DslBackend *backend_;
@@ -162,6 +187,7 @@ private:
 
 	std::vector<std::shared_ptr<Channel>> channels_;
 	std::vector<std::shared_ptr<ConfigItem>> config_items_;
+	std::vector<std::shared_ptr<ChannelGroup>> channel_groups_;
 	TriggerSpec trigger_;
 
 	std::mutex sink_mutex_;
@@ -169,6 +195,11 @@ private:
 
 	std::unique_ptr<CrossLogicConverter> converter_;
 	std::vector<uint8_t> logic_buffer_;
+	std::vector<float> analog_buffer_;
+	unsigned int ref_min_, ref_max_;
+	uint64_t frames_emitted_;
+	bool stop_wanted_;
+	bool end_sent_;
 	uint64_t emitted_samples_;
 	uint64_t sample_limit_;
 	bool trigger_pending_;

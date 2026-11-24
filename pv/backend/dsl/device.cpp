@@ -42,13 +42,14 @@ namespace backend {
 namespace dsl {
 
 DslConfigItem::DslConfigItem(const DslDevice *device, ConfigId id, int key,
-	const string &identifier, bool can_set) :
+	const string &identifier, bool can_set, int channel_index) :
 	device_(device),
 	id_(id),
 	key_(key),
 	identifier_(identifier),
 	datatype_(0),
-	can_set_(can_set)
+	can_set_(can_set),
+	channel_index_(channel_index)
 {
 	const struct sr_config_info *const info =
 		ds_get_actived_device_config_info(key_);
@@ -58,6 +59,20 @@ DslConfigItem::DslConfigItem(const DslDevice *device, ConfigId id, int key,
 	} else {
 		description_ = identifier_;
 	}
+}
+
+const struct sr_channel* DslConfigItem::channel() const
+{
+	if (channel_index_ < 0)
+		return nullptr;
+
+	for (GSList *l = ds_get_actived_device_channels(); l; l = l->next) {
+		const struct sr_channel *const ch = (const struct sr_channel*)l->data;
+		if (ch->index == channel_index_)
+			return ch;
+	}
+
+	return nullptr;
 }
 
 ConfigId DslConfigItem::id() const
@@ -104,7 +119,7 @@ Glib::VariantBase DslConfigItem::get() const
 		throw Error("The device is not open");
 
 	GVariant *data = nullptr;
-	if (ds_get_actived_device_config(nullptr, nullptr, key_, &data) != SR_OK || !data)
+	if (ds_get_actived_device_config(channel(), nullptr, key_, &data) != SR_OK || !data)
 		throw Error("Reading option '" + description_ + "' failed");
 
 	return Glib::VariantBase(data, false);
@@ -118,7 +133,7 @@ void DslConfigItem::set(const Glib::VariantBase &value)
 	if (!can_set_)
 		throw Error("Option '" + description_ + "' cannot be changed");
 
-	if (ds_set_actived_device_config(nullptr, nullptr, key_,
+	if (ds_set_actived_device_config(channel(), nullptr, key_,
 		const_cast<GVariant*>(value.gobj())) != SR_OK)
 		throw Error("Setting option '" + description_ + "' failed");
 }
@@ -142,7 +157,45 @@ vector<pair<Glib::VariantBase, string>> DslConfigItem::named_values() const
 {
 	vector<pair<Glib::VariantBase, string>> result;
 
-	if ((datatype_ != SR_T_LIST) || !device_->is_active())
+	if (!device_->is_active())
+		return result;
+
+	if (key_ == SR_CONF_PROBE_COUPLING) {
+		result.emplace_back(Glib::Variant<guint8>::create(SR_DC_COUPLING), "DC");
+		result.emplace_back(Glib::Variant<guint8>::create(SR_AC_COUPLING), "AC");
+		return result;
+	}
+
+	if (key_ == SR_CONF_PROBE_FACTOR) {
+		for (const guint64 factor : {1, 10, 100})
+			result.emplace_back(Glib::Variant<guint64>::create(factor),
+				"x" + std::to_string(factor));
+		return result;
+	}
+
+	if (key_ == SR_CONF_PROBE_VDIV) {
+		GVariant *dict = nullptr;
+		if (ds_get_actived_device_config_list(nullptr, key_, &dict) != SR_OK || !dict)
+			return result;
+
+		GVariant *const list =
+			g_variant_lookup_value(dict, "vdivs", G_VARIANT_TYPE("at"));
+		if (list) {
+			gsize count = 0;
+			const guint64 *const values = (const guint64*)
+				g_variant_get_fixed_array(list, &count, sizeof(guint64));
+			for (gsize i = 0; i < count; i++)
+				result.emplace_back(Glib::Variant<guint64>::create(values[i]),
+					(values[i] >= 1000) ?
+						(std::to_string(values[i] / 1000) + " V/div") :
+						(std::to_string(values[i]) + " mV/div"));
+			g_variant_unref(list);
+		}
+		g_variant_unref(dict);
+		return result;
+	}
+
+	if (datatype_ != SR_T_LIST)
 		return result;
 
 	GVariant *data = nullptr;
@@ -158,6 +211,28 @@ vector<pair<Glib::VariantBase, string>> DslConfigItem::named_values() const
 			item->name ? item->name : "");
 
 	return result;
+}
+
+DslChannelGroup::DslChannelGroup(const shared_ptr<Channel> &channel,
+	const vector<shared_ptr<ConfigItem>> &items) :
+	channel_(channel),
+	items_(items)
+{
+}
+
+string DslChannelGroup::name() const
+{
+	return channel_->name();
+}
+
+vector<shared_ptr<Channel>> DslChannelGroup::channels() const
+{
+	return {channel_};
+}
+
+vector<shared_ptr<ConfigItem>> DslChannelGroup::config_items() const
+{
+	return items_;
 }
 
 DslChannel::DslChannel(const DslDevice *device, unsigned int index,
@@ -219,6 +294,11 @@ DslDevice::DslDevice(DslBackend *backend, ds_device_handle handle,
 	sample_limit_(0),
 	trigger_pending_(false),
 	continuous_(false),
+	ref_min_(1),
+	ref_max_(255),
+	frames_emitted_(0),
+	stop_wanted_(false),
+	end_sent_(false),
 	trigger_position_(0),
 	collecting_(false),
 	collect_error_(false)
@@ -237,6 +317,11 @@ DslDevice::DslDevice(DslBackend *backend, const string &file_name) :
 	sample_limit_(0),
 	trigger_pending_(false),
 	continuous_(false),
+	ref_min_(1),
+	ref_max_(255),
+	frames_emitted_(0),
+	stop_wanted_(false),
+	end_sent_(false),
 	trigger_position_(0),
 	collecting_(false),
 	collect_error_(false)
@@ -381,7 +466,7 @@ void DslDevice::start()
 	if (!active_)
 		throw Error("The device is not open");
 
-	if (!is_file_)
+	if (!is_file_ && (ds_get_actived_device_mode() == LOGIC))
 		apply_trigger();
 
 	vector<unsigned int> enabled_indices;
@@ -394,13 +479,32 @@ void DslDevice::start()
 			enabled_indices.push_back(channel->index());
 	}
 
-	converter_.reset(new CrossLogicConverter(enabled_indices,
-		(logic_channels + 7) / 8));
+	converter_.reset((logic_channels > 0) ?
+		new CrossLogicConverter(enabled_indices, (logic_channels + 7) / 8) :
+		nullptr);
 	logic_buffer_.clear();
 	emitted_samples_ = 0;
 	trigger_pending_ = false;
 	trigger_position_ = 0;
 	sample_limit_ = continuous_ ? 0 : read_config(ConfigId::LimitSamples);
+	frames_emitted_ = 0;
+	stop_wanted_ = false;
+	end_sent_ = false;
+
+	ref_min_ = 1;
+	ref_max_ = 255;
+	GVariant *data = nullptr;
+	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_REF_MIN,
+		&data) == SR_OK) && data) {
+		ref_min_ = g_variant_get_uint32(data);
+		g_variant_unref(data);
+	}
+	data = nullptr;
+	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_REF_MAX,
+		&data) == SR_OK) && data) {
+		ref_max_ = g_variant_get_uint32(data);
+		g_variant_unref(data);
+	}
 }
 
 void DslDevice::run()
@@ -421,7 +525,17 @@ void DslDevice::run()
 	}
 
 	unique_lock<mutex> lock(collect_mutex_);
-	collect_cond_.wait(lock, [this]() { return !collecting_; });
+	while (collecting_) {
+		collect_cond_.wait(lock,
+			[this]() { return !collecting_ || stop_wanted_; });
+
+		if (collecting_ && stop_wanted_) {
+			stop_wanted_ = false;
+			lock.unlock();
+			ds_stop_collect();
+			lock.lock();
+		}
+	}
 
 	if (collect_error_)
 		throw Error("The capture ended with a device error");
@@ -445,7 +559,7 @@ vector<shared_ptr<Channel>> DslDevice::channels() const
 
 vector<shared_ptr<ChannelGroup>> DslDevice::channel_groups() const
 {
-	return vector<shared_ptr<ChannelGroup>>();
+	return channel_groups_;
 }
 
 vector<shared_ptr<ConfigItem>> DslDevice::config_items() const
@@ -457,7 +571,13 @@ set<Capability> DslDevice::capabilities() const
 {
 	set<Capability> result;
 
-	if (!active_ || is_file_ || (driver_name_ != "DSLogic"))
+	if (!active_ || is_file_)
+		return result;
+
+	if (modes().size() > 1)
+		result.insert(Capability::MultiMode);
+
+	if (driver_name_ != "DSLogic")
 		return result;
 
 	if (channels_.size() == 16) {
@@ -513,6 +633,103 @@ void DslDevice::set_data_sink(DataSink *sink)
 	sink_ = sink;
 }
 
+vector<DeviceMode> DslDevice::modes() const
+{
+	vector<DeviceMode> result;
+
+	if (!active_ || is_file_)
+		return result;
+
+	for (const GSList *l = ds_get_actived_device_mode_list(); l; l = l->next) {
+		const struct sr_dev_mode *const m = (const struct sr_dev_mode*)l->data;
+		result.push_back({m->mode, m->name ? m->name : ""});
+	}
+
+	return result;
+}
+
+int DslDevice::mode() const
+{
+	return active_ ? ds_get_actived_device_mode() : 0;
+}
+
+void DslDevice::set_mode(int id)
+{
+	if (!active_ || is_file_)
+		throw Error("The device mode cannot be changed");
+
+	if (ds_set_actived_device_config(nullptr, nullptr, SR_CONF_DEVICE_MODE,
+		g_variant_new_int16(id)) != SR_OK)
+		throw Error("Changing the device mode failed");
+
+	trigger_ = TriggerSpec();
+	load_channels();
+	load_config_items();
+}
+
+void DslDevice::request_stop()
+{
+	{
+		lock_guard<mutex> lock(collect_mutex_);
+		stop_wanted_ = true;
+	}
+	collect_cond_.notify_all();
+}
+
+void DslDevice::emit_analog(GSList *probes, const uint8_t *raw,
+	uint64_t num_samples, bool scope_frame)
+{
+	vector<shared_ptr<Channel>> packet_channels;
+	vector<AnalogScale> scales;
+
+	for (GSList *l = probes; l; l = l->next) {
+		const struct sr_channel *const ch = (const struct sr_channel*)l->data;
+
+		shared_ptr<Channel> channel;
+		for (const shared_ptr<Channel> &candidate : channels_)
+			if (candidate->index() == ch->index)
+				channel = candidate;
+		if (!channel)
+			return;
+
+		packet_channels.push_back(channel);
+		scales.push_back((ch->type == SR_CHANNEL_DSO) ?
+			scope_scale(ch->hw_offset, ch->vdiv, ch->vfactor, ref_min_, ref_max_) :
+			acquisition_scale(ch->hw_offset, ch->bits, ch->map_min, ch->map_max));
+	}
+
+	if (packet_channels.empty() || (num_samples == 0))
+		return;
+
+	if (scope_frame) {
+		if (frames_emitted_ > 0)
+			return;
+
+		convert_analog_samples(raw, num_samples, scales, analog_buffer_);
+
+		sink_->feed_frame_begin();
+		sink_->feed_analog(packet_channels, analog_buffer_.data(), num_samples);
+		sink_->feed_frame_end();
+
+		frames_emitted_++;
+		if (!is_file_)
+			request_stop();
+		return;
+	}
+
+	if (sample_limit_ && (emitted_samples_ >= sample_limit_))
+		return;
+	if (sample_limit_ && (emitted_samples_ + num_samples > sample_limit_))
+		num_samples = sample_limit_ - emitted_samples_;
+
+	convert_analog_samples(raw, num_samples, scales, analog_buffer_);
+	sink_->feed_analog(packet_channels, analog_buffer_.data(), num_samples);
+	emitted_samples_ += num_samples;
+
+	if (sample_limit_ && (emitted_samples_ >= sample_limit_) && !is_file_)
+		request_stop();
+}
+
 bool DslDevice::set_continuous(bool enable)
 {
 	if (!active_ || is_file_)
@@ -532,6 +749,7 @@ bool DslDevice::set_continuous(bool enable)
 void DslDevice::load_channels()
 {
 	channels_.clear();
+	channel_groups_.clear();
 
 	for (GSList *l = ds_get_actived_device_channels(); l; l = l->next) {
 		const struct sr_channel *const ch = (const struct sr_channel*)l->data;
@@ -540,6 +758,43 @@ void DslDevice::load_channels()
 			(ch->type == SR_CHANNEL_LOGIC) ?
 				ChannelType::Logic : ChannelType::Analog,
 			ch->name ? ch->name : "", ch->enabled));
+
+		if (ch->type == SR_CHANNEL_LOGIC)
+			continue;
+
+		const pair<int, const char*> channel_options[] = {
+			{SR_CONF_PROBE_VDIV, "vdiv"},
+			{SR_CONF_PROBE_COUPLING, "coupling"},
+			{SR_CONF_PROBE_FACTOR, "probe_factor"},
+			{SR_CONF_PROBE_MAP_UNIT, "map_unit"},
+			{SR_CONF_PROBE_MAP_MIN, "map_min"},
+			{SR_CONF_PROBE_MAP_MAX, "map_max"},
+		};
+
+		vector<shared_ptr<ConfigItem>> items;
+		for (const pair<int, const char*> &option : channel_options) {
+			if ((ch->type == SR_CHANNEL_DSO) &&
+				(option.first >= SR_CONF_PROBE_MAP_UNIT) &&
+				(option.first <= SR_CONF_PROBE_MAP_MAX))
+				continue;
+			if ((ch->type == SR_CHANNEL_ANALOG) &&
+				(option.first == SR_CONF_PROBE_FACTOR))
+				continue;
+
+			GVariant *data = nullptr;
+			if (ds_get_actived_device_config(ch, nullptr, option.first,
+				&data) != SR_OK || !data)
+				continue;
+			g_variant_unref(data);
+
+			items.push_back(make_shared<DslConfigItem>(this,
+				ConfigId::BackendSpecific, option.first, option.second,
+				!is_file_, ch->index));
+		}
+
+		if (!items.empty())
+			channel_groups_.push_back(
+				make_shared<DslChannelGroup>(channels_.back(), items));
 	}
 }
 
@@ -581,6 +836,13 @@ void DslDevice::load_config_items()
 		{SR_CONF_CLOCK_TYPE, "clock_type"},
 		{SR_CONF_CLOCK_EDGE, "clock_edge"},
 		{SR_CONF_HORIZ_TRIGGERPOS, "horiz_triggerpos"},
+		{SR_CONF_TIMEBASE, "timebase"},
+		{SR_CONF_BANDWIDTH_LIMIT, "bandwidth_limit"},
+		{SR_CONF_TRIGGER_SOURCE, "trigger_source"},
+		{SR_CONF_TRIGGER_SLOPE, "trigger_slope"},
+		{SR_CONF_TRIGGER_HOLDOFF, "trigger_holdoff"},
+		{SR_CONF_TRIGGER_MARGIN, "trigger_margin"},
+		{SR_CONF_ROLL, "roll"},
 	};
 
 	for (const pair<int, const char*> &option : options)
@@ -662,7 +924,7 @@ void DslDevice::on_packet(const struct sr_datafeed_packet *packet)
 {
 	lock_guard<mutex> lock(sink_mutex_);
 
-	if (!sink_ || !converter_)
+	if (!sink_)
 		return;
 
 	switch (packet->type) {
@@ -685,7 +947,8 @@ void DslDevice::on_packet(const struct sr_datafeed_packet *packet)
 	{
 		const struct sr_datafeed_logic *const logic =
 			(const struct sr_datafeed_logic*)packet->payload;
-		if (!logic || !logic->data || (logic->format != LA_CROSS_DATA))
+		if (!converter_ || !logic || !logic->data ||
+			(logic->format != LA_CROSS_DATA))
 			break;
 
 		logic_buffer_.clear();
@@ -696,12 +959,36 @@ void DslDevice::on_packet(const struct sr_datafeed_packet *packet)
 		break;
 	}
 
+	case SR_DF_DSO:
+	{
+		const struct sr_datafeed_dso *const dso =
+			(const struct sr_datafeed_dso*)packet->payload;
+		if (dso && dso->data && (dso->num_samples > 0))
+			emit_analog(dso->probes, (const uint8_t*)dso->data,
+				dso->num_samples, true);
+		break;
+	}
+
+	case SR_DF_ANALOG:
+	{
+		const struct sr_datafeed_analog *const analog =
+			(const struct sr_datafeed_analog*)packet->payload;
+		if (analog && analog->data && (analog->num_samples > 0))
+			emit_analog(analog->probes, (const uint8_t*)analog->data,
+				analog->num_samples, false);
+		break;
+	}
+
 	case SR_DF_OVERFLOW:
 		qWarning() << QApplication::tr(
 			"The DreamSourceLab device reported a data overflow");
 		break;
 
 	case SR_DF_END:
+		if (end_sent_)
+			break;
+		end_sent_ = true;
+
 		if (trigger_pending_) {
 			sink_->feed_trigger();
 			trigger_pending_ = false;

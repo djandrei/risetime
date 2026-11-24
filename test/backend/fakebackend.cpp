@@ -211,6 +211,20 @@ void FakeDevice::start()
 	start_count++;
 }
 
+vector<DeviceMode> FakeDevice::modes() const
+{
+	return vector<DeviceMode>();
+}
+
+int FakeDevice::mode() const
+{
+	return 0;
+}
+
+void FakeDevice::set_mode(int)
+{
+}
+
 bool FakeDevice::set_continuous(bool enable)
 {
 	if (enable && !supports_continuous)

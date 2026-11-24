@@ -120,6 +120,7 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	instant_button_(new QToolButton()),
 	duration_button_(new QToolButton()),
 	collect_mode_(new QComboBox()),
+	device_mode_(new QComboBox()),
 	repeat_interval_(new QDoubleSpinBox()),
 	search_button_(new QToolButton())
 {
@@ -288,6 +289,10 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 
 	duration_button_->setToolTip(tr("Capture duration; click to enter a duration"));
 	connect(duration_button_, SIGNAL(clicked()), this, SLOT(on_duration_clicked()));
+
+	device_mode_->setToolTip(tr("Device mode"));
+	connect(device_mode_, SIGNAL(activated(int)),
+		this, SLOT(on_device_mode_changed(int)));
 
 	collect_mode_->setToolTip(tr("Collect mode"));
 	connect(collect_mode_, SIGNAL(activated(int)),
@@ -985,6 +990,7 @@ void MainBar::add_toolbar_widgets()
 	StandardBar::add_toolbar_widgets();
 
 	addWidget(&device_selector_);
+	device_mode_action_ = addWidget(device_mode_);
 	configure_button_action_ = addWidget(&configure_button_);
 	channels_button_action_ = addWidget(&channels_button_);
 	addWidget(&sample_count_);
@@ -1011,6 +1017,17 @@ void MainBar::update_capture_mode_widgets()
 		(device->kind() == backend::DeviceKind::Hardware);
 
 	collect_mode_action_->setVisible(hardware);
+
+	vector<backend::DeviceMode> modes;
+	if (hardware && device->is_valid())
+		modes = device->modes();
+
+	device_mode_->clear();
+	for (const backend::DeviceMode &mode : modes)
+		device_mode_->addItem(QString::fromStdString(mode.name), mode.id);
+	if (modes.size() > 1)
+		device_mode_->setCurrentIndex(device_mode_->findData(device->mode()));
+	device_mode_action_->setVisible(modes.size() > 1);
 
 	bool can_loop = false, has_trigger = false, advanced_trigger = false;
 	if (hardware && device->is_valid()) {
@@ -1055,6 +1072,11 @@ void MainBar::update_duration_button()
 		duration_button_->setText(pv::util::format_time_si(
 			pv::util::Timestamp(sample_count_.value()) / sample_rate_.value(),
 			pv::util::SIPrefix::unspecified, 3, "s", false));
+}
+
+void MainBar::on_device_mode_changed(int index)
+{
+	session_.set_device_mode(device_mode_->itemData(index).toInt());
 }
 
 void MainBar::on_collect_mode_changed(int index)

@@ -26,6 +26,10 @@
 #include <QComboBox>
 #include <QSpinBox>
 
+class QCheckBox;
+class QDoubleSpinBox;
+class QLineEdit;
+
 #include <pv/views/trace/signal.hpp>
 #include <pv/views/trace/logicsignal.hpp>
 
@@ -107,6 +111,8 @@ public:
 private:
 	void paint_grid(QPainter &p, int y, int left, int right);
 
+	void paint_y_cursors(QPainter &p, int y, int left, int right);
+
 	void paint_trace(QPainter &p,
 		const shared_ptr<pv::data::AnalogSegment> &segment,
 		int y, int left, const int64_t start, const int64_t end,
@@ -151,6 +157,9 @@ protected:
 private Q_SLOTS:
 	virtual void on_setting_changed(const QString &key, const QVariant &value);
 
+	void on_unit_mapping_changed();
+	void on_y_cursors_changed();
+
 	void on_min_max_changed(float min, float max);
 
 	void on_pos_vdivs_changed(int vdivs);
@@ -171,6 +180,16 @@ private:
 	QComboBox *resolution_cb_, *conversion_cb_, *conv_threshold_cb_,
 		*display_type_cb_;
 	QSpinBox *pvdiv_sb_, *nvdiv_sb_, *div_height_sb_;
+
+	QCheckBox *unit_map_cb_;
+	QDoubleSpinBox *unit_map_input_min_, *unit_map_input_max_;
+	QDoubleSpinBox *unit_map_output_min_, *unit_map_output_max_;
+	QLineEdit *unit_map_unit_;
+
+	QCheckBox *y_cursors_cb_;
+	QDoubleSpinBox *y_cursor_sb_[2];
+	bool y_cursors_enabled_;
+	double y_cursor_[2];
 
 	double signal_min_, signal_max_;  // Min/max values of this signal's analog data
 

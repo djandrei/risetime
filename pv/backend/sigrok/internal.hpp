@@ -139,6 +139,10 @@ public:
 
 	bool set_continuous(bool enable) override;
 
+	std::vector<DeviceMode> modes() const override;
+	int mode() const override;
+	void set_mode(int id) override;
+
 protected:
 	void attach_session();
 	void reset_channels();

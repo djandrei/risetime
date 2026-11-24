@@ -121,6 +121,10 @@ public:
 
 	bool set_continuous(bool enable) override;
 
+	std::vector<backend::DeviceMode> modes() const override;
+	int mode() const override;
+	void set_mode(int id) override;
+
 	bool is_open;
 	bool continuous;
 	bool supports_continuous;

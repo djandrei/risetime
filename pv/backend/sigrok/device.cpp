@@ -336,6 +336,21 @@ bool SigrokDevice::set_continuous(bool enable)
 	return !enable;
 }
 
+vector<DeviceMode> SigrokDevice::modes() const
+{
+	return vector<DeviceMode>();
+}
+
+int SigrokDevice::mode() const
+{
+	return 0;
+}
+
+void SigrokDevice::set_mode(int id)
+{
+	(void)id;
+}
+
 void SigrokDevice::attach_session()
 {
 	assert(session_);
