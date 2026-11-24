@@ -36,6 +36,8 @@
 
 /* Presence of features which depend on library versions. */
 #cmakedefine HAVE_SRD_SESSION_SEND_EOF 1
+#cmakedefine HAVE_SRD_OUTPUT_LOGIC 1
+#cmakedefine HAVE_SR_HEADER_PACKET_DATETIME 1
 
 #define PV_GLIBMM_VERSION "@PV_GLIBMM_VERSION@"
 

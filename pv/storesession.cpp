@@ -17,6 +17,8 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "config.h"
+
 #include <cassert>
 
 #include "storesession.hpp"
@@ -185,7 +187,14 @@ bool StoreSession::start()
 				any_segment->samplerate())}});
 		output_->receive(meta);
 
+#ifdef HAVE_SR_HEADER_PACKET_DATETIME
 		auto header = context->create_header_packet(session_.get_acquisition_start_time());
+#else
+		Glib::TimeVal start_time;
+		start_time.tv_sec = session_.get_acquisition_start_time().to_unix();
+		start_time.tv_usec = session_.get_acquisition_start_time().get_microsecond();
+		auto header = context->create_header_packet(start_time);
+#endif
 		output_->receive(header);
 	} catch (Error& error) {
 		error_ = tr("Error while saving: ") + error.what();

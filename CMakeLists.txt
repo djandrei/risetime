@@ -21,7 +21,7 @@
 
 cmake_minimum_required(VERSION 2.8.12...3.31.5)
 
-project(pulseview C CXX)
+project(risetime C CXX)
 
 include(GNUInstallDirs)
 
@@ -270,8 +270,34 @@ if(ENABLE_DECODE)
 		return srd_session_send_eof(NULL);
 	}
 	" HAVE_SRD_SESSION_SEND_EOF)
+	check_c_source_compiles("
+	#include <libsigrokdecode/libsigrokdecode.h>
+	int main(int argc, char *argv[])
+	{
+		(void)argc;
+		(void)argv;
+		return SRD_OUTPUT_LOGIC;
+	}
+	" HAVE_SRD_OUTPUT_LOGIC)
 	cmake_pop_check_state()
 endif()
+
+cmake_push_check_state()
+set(CMAKE_REQUIRED_INCLUDES "${PKGDEPS_INCLUDE_DIRS}")
+set(CMAKE_REQUIRED_FLAGS "-std=c++${CMAKE_CXX_STANDARD}")
+check_cxx_source_compiles("
+#include <libsigrokcxx/libsigrokcxx.hpp>
+int main(int argc, char *argv[])
+{
+	(void)argc;
+	(void)argv;
+	std::shared_ptr<sigrok::Packet> (sigrok::Context::*f)(Glib::DateTime) =
+		&sigrok::Context::create_header_packet;
+	(void)f;
+	return 0;
+}
+" HAVE_SR_HEADER_PACKET_DATETIME)
+cmake_pop_check_state()
 
 #===============================================================================
 #= System Introspection
@@ -283,8 +309,8 @@ memaccess_check_unaligned_le(HAVE_UNALIGNED_LITTLE_ENDIAN_ACCESS)
 #= Config Header
 #-------------------------------------------------------------------------------
 
-set(PV_TITLE PulseView)
-set(PV_VERSION_STRING "0.5.0")
+set(PV_TITLE Risetime)
+set(PV_VERSION_STRING "0.1.0")
 
 if(GLIBMM_2_4_FOUND)
 	set(PV_GLIBMM_VERSION ${PKGDEPS_glibmm-2.4_VERSION})
@@ -295,7 +321,7 @@ endif()
 include(GetGitRevisionDescription)
 
 # Append the revision hash unless we are exactly on a tagged release.
-git_describe(PV_TAG_VERSION_STRING --match "pulseview-${PV_VERSION_STRING}" --exact-match)
+git_describe(PV_TAG_VERSION_STRING --match "risetime-${PV_VERSION_STRING}" --exact-match)
 if(NOT PV_TAG_VERSION_STRING)
 	get_git_head_revision(PV_REVSPEC PV_HASH)
 	if(PV_HASH)
@@ -473,7 +499,7 @@ set(pulseview_HEADERS
 )
 
 set(pulseview_RESOURCES
-	pulseview.qrc
+	risetime.qrc
 )
 
 if(ENABLE_SIGNALS)
@@ -514,10 +540,10 @@ if(ENABLE_DECODE)
 endif()
 
 if(WIN32)
-	# Use the sigrok icon for the pulseview.exe executable.
+	# Use the sigrok icon for the risetime.exe executable.
 	set(CMAKE_RC_COMPILE_OBJECT "${CMAKE_RC_COMPILER} -O coff -I${CMAKE_CURRENT_SOURCE_DIR} <SOURCE> <OBJECT>")
 	enable_language(RC)
-	list(APPEND pulseview_SOURCES pulseviewico.rc)
+	list(APPEND pulseview_SOURCES risetimeico.rc)
 endif()
 
 if(ANDROID)
@@ -670,7 +696,7 @@ endif()
 target_link_libraries(${PROJECT_NAME} ${PULSEVIEW_LINK_LIBS})
 
 if(WIN32 AND NOT ${CMAKE_BUILD_TYPE} STREQUAL "Debug")
-	# Pass -mwindows so that no "DOS box" opens when PulseView is started.
+	# Pass -mwindows so that no "DOS box" opens when Risetime is started.
 	set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS "-mwindows")
 endif()
 
@@ -682,20 +708,20 @@ endif()
 install(TARGETS ${PROJECT_NAME} DESTINATION bin/)
 
 # Install the manpage.
-install(FILES doc/pulseview.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 COMPONENT doc)
+install(FILES doc/risetime.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 COMPONENT doc)
 
 # Install the desktop file.
-install(FILES contrib/org.sigrok.PulseView.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
+install(FILES contrib/org.risetime.Risetime.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
 
 # Install the AppData/AppStream file.
-install(FILES contrib/org.sigrok.PulseView.appdata.xml DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/metainfo)
+install(FILES contrib/org.risetime.Risetime.appdata.xml DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/metainfo)
 
-# Install the PulseView icons.
-install(FILES icons/pulseview.png DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/48x48/apps)
-install(FILES icons/pulseview.svg DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
+# Install the Risetime icons.
+install(FILES icons/risetime.png DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/48x48/apps)
+install(FILES icons/risetime.svg DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/icons/hicolor/scalable/apps)
 
 # Generate Windows installer script.
-configure_file(contrib/pulseview_cross.nsi.in ${CMAKE_CURRENT_BINARY_DIR}/contrib/pulseview_cross.nsi @ONLY)
+configure_file(contrib/risetime_cross.nsi.in ${CMAKE_CURRENT_BINARY_DIR}/contrib/risetime_cross.nsi @ONLY)
 
 #===============================================================================
 #= Packaging (handled by CPack)
@@ -719,5 +745,5 @@ include(CPack)
 if(ENABLE_TESTS)
 	add_subdirectory(test)
 	enable_testing()
-	add_test(test ${CMAKE_CURRENT_BINARY_DIR}/test/pulseview-test)
+	add_test(test ${CMAKE_CURRENT_BINARY_DIR}/test/risetime-test)
 endif()

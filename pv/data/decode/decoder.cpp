@@ -17,6 +17,8 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include "config.h"
+
 #include <cassert>
 
 #include <QDebug>
@@ -325,13 +327,18 @@ void Decoder::on_class_visibility_changed()
 
 bool Decoder::has_logic_output() const
 {
+#ifdef HAVE_SRD_OUTPUT_LOGIC
 	return (srd_decoder_->logic_output_channels != nullptr);
+#else
+	return false;
+#endif
 }
 
 const vector<DecoderLogicOutputChannel> Decoder::logic_output_channels() const
 {
 	vector<DecoderLogicOutputChannel> result;
 
+#ifdef HAVE_SRD_OUTPUT_LOGIC
 	for (GSList *l = srd_decoder_->logic_output_channels; l; l = l->next) {
 		const srd_decoder_logic_output_channel* ch_data =
 			(srd_decoder_logic_output_channel*)l->data;
@@ -339,6 +346,7 @@ const vector<DecoderLogicOutputChannel> Decoder::logic_output_channels() const
 		result.emplace_back(QString::fromUtf8(ch_data->id),
 			QString::fromUtf8(ch_data->desc));
 	}
+#endif
 
 	return result;
 }

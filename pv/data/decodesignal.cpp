@@ -1504,8 +1504,10 @@ void DecodeSignal::start_srd_session()
 	srd_pd_output_callback_add(srd_session_, SRD_OUTPUT_BINARY,
 		DecodeSignal::binary_callback, this);
 
+#ifdef HAVE_SRD_OUTPUT_LOGIC
 	srd_pd_output_callback_add(srd_session_, SRD_OUTPUT_LOGIC,
 		DecodeSignal::logic_output_callback, this);
+#endif
 
 	srd_session_start(srd_session_);
 
@@ -1759,6 +1761,7 @@ void DecodeSignal::binary_callback(srd_proto_data *pdata, void *decode_signal)
 	ds->new_binary_data(ds->current_segment_id_, (void*)dec, pdb->bin_class);
 }
 
+#ifdef HAVE_SRD_OUTPUT_LOGIC
 void DecodeSignal::logic_output_callback(srd_proto_data *pdata, void *decode_signal)
 {
 	assert(pdata);
@@ -1829,6 +1832,7 @@ void DecodeSignal::logic_output_callback(srd_proto_data *pdata, void *decode_sig
 		qWarning() << "Ignoring malformed logic output state change for group" << pdl->logic_group << "from decoder" \
 			<< QString::fromUtf8(decc->name) << "from" << pdata->start_sample << "to" << pdata->end_sample;
 }
+#endif
 
 void DecodeSignal::on_capture_state_changed(int state)
 {
