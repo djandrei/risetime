@@ -1,0 +1,25 @@
+DreamSourceLab hardware library
+===============================
+
+This directory holds the device library of DSView, the application of
+DreamSourceLab for its DSLogic and DSCope hardware.
+
+Origin:  https://github.com/DreamSourceLab/DSView
+Commit:  2e9e2c8e726df4ef5687d39b83d4f797cc44b574
+Licence: GPL version 3 or later (libsigrok4DSL/COPYING); the minizip code
+         under common/minizip carries the zlib licence.
+
+Copied without changes:
+  libsigrok4DSL/   from DSView's libsigrok4DSL/, without its tests/ folder
+  common/          ds_types.h, log/ and minizip/ from DSView's common/
+
+Added by Risetime:
+  CMakeLists.txt   builds the library as the shared library risetime-dsl
+  exports.map      linker version script: only the ds_* and xlog_*
+                   functions are exported, because the library defines the
+                   same sr_* names as the standard libsigrok
+  README           this file
+
+The library is only built with -DENABLE_DSL=ON. It is used solely by
+pv/backend/dsl. Firmware and FPGA bitstream files are not part of this
+directory.
