@@ -260,6 +260,10 @@ public:
 
 	virtual void focus_on_range(uint64_t start_sample, uint64_t end_sample);
 
+	uint64_t center_sample() const;
+
+	bool jump_to_edge(bool forward);
+
 	/**
 	 * Sets the scale and offset.
 	 * @param scale The new view scale in seconds per pixel.
@@ -440,6 +444,8 @@ private Q_SLOTS:
 	void on_zoom_out_shortcut_triggered();
 	void on_scroll_to_start_shortcut_triggered();
 	void on_scroll_to_end_shortcut_triggered();
+	void on_next_edge_shortcut_triggered();
+	void on_previous_edge_shortcut_triggered();
 
 	void h_scroll_value_changed(int value);
 	void v_scroll_value_changed();
@@ -512,6 +518,7 @@ private:
 	QShortcut *zoom_in_shortcut_, *zoom_in_shortcut_2_;
 	QShortcut *zoom_out_shortcut_, *zoom_out_shortcut_2_;
 	QShortcut *home_shortcut_, *end_shortcut_;
+	QShortcut *next_edge_shortcut_, *previous_edge_shortcut_;
 	QShortcut *grab_ruler_left_shortcut_, *grab_ruler_right_shortcut_;
 	QShortcut *cancel_grab_shortcut_;
 

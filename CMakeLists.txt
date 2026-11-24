@@ -410,6 +410,7 @@ set(pulseview_SOURCES
 	pv/data/analog.cpp
 	pv/data/analogsegment.cpp
 	pv/data/logic.cpp
+	pv/data/logicanalysis.cpp
 	pv/data/logicsegment.cpp
 	pv/data/mathsignal.cpp
 	pv/data/signalbase.cpp
@@ -435,7 +436,10 @@ set(pulseview_SOURCES
 	pv/prop/int.cpp
 	pv/prop/property.cpp
 	pv/prop/string.cpp
+	pv/analysissetup.cpp
 	pv/subwindows/subwindowbase.cpp
+	pv/subwindows/measure/subwindow.cpp
+	pv/subwindows/search/subwindow.cpp
 	pv/toolbars/mainbar.cpp
 	pv/views/trace/analogsignal.cpp
 	pv/views/trace/cursor.cpp
@@ -505,6 +509,8 @@ set(pulseview_HEADERS
 	pv/prop/property.hpp
 	pv/prop/string.hpp
 	pv/subwindows/subwindowbase.hpp
+	pv/subwindows/measure/subwindow.hpp
+	pv/subwindows/search/subwindow.hpp
 	pv/toolbars/mainbar.hpp
 	pv/views/trace/analogsignal.hpp
 	pv/views/trace/cursor.hpp

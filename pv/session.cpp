@@ -201,6 +201,16 @@ shared_ptr<pv::toolbars::MainBar> Session::main_bar() const
 	return main_bar_;
 }
 
+MeasureSetup& Session::measure_setup()
+{
+	return measure_setup_;
+}
+
+SearchSetup& Session::search_setup()
+{
+	return search_setup_;
+}
+
 bool Session::data_saved() const
 {
 	return data_saved_;
@@ -235,6 +245,14 @@ void Session::save_setup(QSettings &settings) const
 
 	settings.setValue("decode_signals", decode_signal_count);
 	settings.setValue("generated_signals", gen_signal_count);
+
+	settings.beginGroup("analysis_measure");
+	measure_setup_.save(settings);
+	settings.endGroup();
+
+	settings.beginGroup("analysis_search");
+	search_setup_.save(settings);
+	settings.endGroup();
 
 	// Save view states and their signal settings
 	// Note: main_view must be saved as view0
@@ -360,6 +378,16 @@ void Session::restore_setup(QSettings &settings)
 		base->restore_settings(settings);
 		settings.endGroup();
 	}
+
+	settings.beginGroup("analysis_measure");
+	measure_setup_.restore(settings);
+	settings.endGroup();
+
+	settings.beginGroup("analysis_search");
+	search_setup_.restore(settings);
+	settings.endGroup();
+
+	analysis_setup_restored();
 
 	// Restore generated signals
 	int gen_signal_count = settings.value("generated_signals").toInt();

@@ -47,6 +47,7 @@
 #include <libsigrokflow/libsigrokflow.hpp>
 #endif
 
+#include "analysissetup.hpp"
 #include "metadata_obj.hpp"
 #include "backend/datasink.hpp"
 #include "util.hpp"
@@ -135,6 +136,9 @@ public:
 
 	shared_ptr<views::ViewBase> main_view() const;
 	shared_ptr<pv::toolbars::MainBar> main_bar() const;
+
+	MeasureSetup& measure_setup();
+	SearchSetup& search_setup();
 	void set_main_bar(shared_ptr<pv::toolbars::MainBar> main_bar);
 
 	/**
@@ -241,6 +245,7 @@ private:
 
 Q_SIGNALS:
 	void capture_state_changed(int state);
+	void analysis_setup_restored();
 	void device_changed();
 
 	void signals_changed();
@@ -275,6 +280,9 @@ private:
 	shared_ptr<pv::views::ViewBase> main_view_;
 
 	shared_ptr<pv::toolbars::MainBar> main_bar_;
+
+	MeasureSetup measure_setup_;
+	SearchSetup search_setup_;
 
 	mutable mutex sampling_mutex_; //!< Protects access to capture_state_
 	capture_state capture_state_;

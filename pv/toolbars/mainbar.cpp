@@ -52,6 +52,7 @@
 #endif
 
 #include <pv/backend/backend.hpp>
+#include <pv/subwindows/subwindowbase.hpp>
 #include <pv/backend/device.hpp>
 #include <pv/backend/error.hpp>
 
@@ -111,7 +112,9 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 #ifdef ENABLE_DECODE
 	add_decoder_button_(new QToolButton()),
 #endif
-	add_math_signal_button_(new QToolButton())
+	add_math_signal_button_(new QToolButton()),
+	measure_button_(new QToolButton()),
+	search_button_(new QToolButton())
 {
 	setObjectName(QString::fromUtf8("MainBar"));
 
@@ -260,6 +263,16 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 
 	connect(add_math_signal_button_, SIGNAL(clicked()),
 		this, SLOT(on_add_math_signal_clicked()));
+
+	measure_button_->setIcon(QIcon(":/icons/measure.svg"));
+	measure_button_->setToolTip(tr("Measure panel"));
+	measure_button_->setShortcut(QKeySequence(Qt::SHIFT | Qt::Key_M));
+	connect(measure_button_, SIGNAL(clicked()), this, SLOT(on_measure_clicked()));
+
+	search_button_->setIcon(QIcon(":/icons/search.svg"));
+	search_button_->setToolTip(tr("Search panel"));
+	search_button_->setShortcut(QKeySequence(Qt::Key_R));
+	connect(search_button_, SIGNAL(clicked()), this, SLOT(on_search_clicked()));
 
 
 	connect(&sample_count_, SIGNAL(value_changed()),
@@ -940,6 +953,19 @@ void MainBar::add_toolbar_widgets()
 	addWidget(add_decoder_button_);
 #endif
 	addWidget(add_math_signal_button_);
+	addSeparator();
+	addWidget(measure_button_);
+	addWidget(search_button_);
+}
+
+void MainBar::on_measure_clicked()
+{
+	show_subwindow(&session_, subwindows::SubWindowTypeMeasure);
+}
+
+void MainBar::on_search_clicked()
+{
+	show_subwindow(&session_, subwindows::SubWindowTypeSearch);
 }
 
 bool MainBar::eventFilter(QObject *watched, QEvent *event)

@@ -1,0 +1,513 @@
+/*
+ * This file is part of the Risetime project.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include "subwindow.hpp"
+
+#include <algorithm>
+
+#include <QGroupBox>
+#include <QHBoxLayout>
+#include <QHeaderView>
+#include <QLabel>
+#include <QPushButton>
+#include <QVBoxLayout>
+
+#include <pv/session.hpp>
+#include <pv/util.hpp>
+#include <pv/data/logic.hpp>
+#include <pv/data/logicanalysis.hpp>
+#include <pv/data/logicsegment.hpp>
+#include <pv/data/signalbase.hpp>
+#include <pv/views/trace/flag.hpp>
+#include <pv/views/trace/view.hpp>
+
+using std::dynamic_pointer_cast;
+using std::shared_ptr;
+using std::vector;
+
+using pv::data::logicanalysis::EdgeType;
+
+namespace pv {
+namespace subwindows {
+namespace measure {
+
+static const int RefreshInterval = 300;
+
+static QTableWidget* create_table(const QStringList &headers, QWidget *parent)
+{
+	QTableWidget *const table = new QTableWidget(0, headers.size(), parent);
+	table->setHorizontalHeaderLabels(headers);
+	table->horizontalHeader()->setStretchLastSection(true);
+	table->verticalHeader()->hide();
+	table->setEditTriggers(QAbstractItemView::NoEditTriggers);
+	table->setSelectionBehavior(QAbstractItemView::SelectRows);
+	table->setSelectionMode(QAbstractItemView::SingleSelection);
+	return table;
+}
+
+static QComboBox* create_edge_type_selector(QWidget *parent)
+{
+	QComboBox *const selector = new QComboBox(parent);
+	selector->addItem(SubWindow::tr("Rising"), (int)EdgeType::Rising);
+	selector->addItem(SubWindow::tr("Falling"), (int)EdgeType::Falling);
+	selector->addItem(SubWindow::tr("Either"), (int)EdgeType::Either);
+	return selector;
+}
+
+static QString edge_type_name(int type)
+{
+	switch ((EdgeType)type) {
+	case EdgeType::Rising: return SubWindow::tr("rising");
+	case EdgeType::Falling: return SubWindow::tr("falling");
+	default: return SubWindow::tr("any");
+	}
+}
+
+SubWindow::SubWindow(Session &session, QWidget *parent) :
+	SubWindowBase(session, parent)
+{
+	QVBoxLayout *const layout = new QVBoxLayout(this);
+
+	QGroupBox *const distance_box = new QGroupBox(tr("Marker distances"), this);
+	QVBoxLayout *const distance_layout = new QVBoxLayout(distance_box);
+	QHBoxLayout *const distance_row = new QHBoxLayout();
+	distance_first_ = new QComboBox(distance_box);
+	distance_second_ = new QComboBox(distance_box);
+	QPushButton *const distance_add = new QPushButton(tr("Add"), distance_box);
+	QPushButton *const distance_remove = new QPushButton(tr("Remove"), distance_box);
+	distance_row->addWidget(new QLabel(tr("From"), distance_box));
+	distance_row->addWidget(distance_first_);
+	distance_row->addWidget(new QLabel(tr("to"), distance_box));
+	distance_row->addWidget(distance_second_);
+	distance_row->addWidget(distance_add);
+	distance_row->addWidget(distance_remove);
+	distance_layout->addLayout(distance_row);
+	distance_table_ = create_table({tr("Markers"), tr("Distance")}, distance_box);
+	distance_layout->addWidget(distance_table_);
+	layout->addWidget(distance_box);
+
+	QGroupBox *const statistics_box = new QGroupBox(tr("Edge statistics"), this);
+	QVBoxLayout *const statistics_layout = new QVBoxLayout(statistics_box);
+	QHBoxLayout *const statistics_row = new QHBoxLayout();
+	statistics_channel_ = new QComboBox(statistics_box);
+	statistics_first_ = new QComboBox(statistics_box);
+	statistics_second_ = new QComboBox(statistics_box);
+	QPushButton *const statistics_add = new QPushButton(tr("Add"), statistics_box);
+	QPushButton *const statistics_remove = new QPushButton(tr("Remove"), statistics_box);
+	statistics_row->addWidget(statistics_channel_);
+	statistics_row->addWidget(new QLabel(tr("from"), statistics_box));
+	statistics_row->addWidget(statistics_first_);
+	statistics_row->addWidget(new QLabel(tr("to"), statistics_box));
+	statistics_row->addWidget(statistics_second_);
+	statistics_row->addWidget(statistics_add);
+	statistics_row->addWidget(statistics_remove);
+	statistics_layout->addLayout(statistics_row);
+	statistics_table_ = create_table({tr("Channel and range"), tr("Edges")},
+		statistics_box);
+	statistics_layout->addWidget(statistics_table_);
+	layout->addWidget(statistics_box);
+
+	QGroupBox *const edge_box = new QGroupBox(tr("Edge distance"), this);
+	QVBoxLayout *const edge_layout = new QVBoxLayout(edge_box);
+	QHBoxLayout *const edge_row = new QHBoxLayout();
+	edge_first_channel_ = new QComboBox(edge_box);
+	edge_first_type_ = create_edge_type_selector(edge_box);
+	edge_second_channel_ = new QComboBox(edge_box);
+	edge_second_type_ = create_edge_type_selector(edge_box);
+	edge_start_ = new QComboBox(edge_box);
+	QPushButton *const edge_add = new QPushButton(tr("Add"), edge_box);
+	QPushButton *const edge_remove = new QPushButton(tr("Remove"), edge_box);
+	edge_row->addWidget(edge_first_channel_);
+	edge_row->addWidget(edge_first_type_);
+	edge_row->addWidget(new QLabel(tr("to"), edge_box));
+	edge_row->addWidget(edge_second_channel_);
+	edge_row->addWidget(edge_second_type_);
+	edge_row->addWidget(new QLabel(tr("after"), edge_box));
+	edge_row->addWidget(edge_start_);
+	edge_row->addWidget(edge_add);
+	edge_row->addWidget(edge_remove);
+	edge_layout->addLayout(edge_row);
+	edge_table_ = create_table({tr("Edges"), tr("Distance")}, edge_box);
+	edge_layout->addWidget(edge_table_);
+	layout->addWidget(edge_box);
+
+	connect(distance_add, SIGNAL(clicked()), this, SLOT(on_add_marker_distance()));
+	connect(distance_remove, SIGNAL(clicked()), this, SLOT(on_remove_marker_distance()));
+	connect(statistics_add, SIGNAL(clicked()), this, SLOT(on_add_edge_statistics()));
+	connect(statistics_remove, SIGNAL(clicked()), this, SLOT(on_remove_edge_statistics()));
+	connect(edge_add, SIGNAL(clicked()), this, SLOT(on_add_edge_distance()));
+	connect(edge_remove, SIGNAL(clicked()), this, SLOT(on_remove_edge_distance()));
+	connect(&session_, SIGNAL(analysis_setup_restored()), this, SLOT(rebuild_tables()));
+
+	populate_selectors();
+	rebuild_tables();
+
+	connect(&refresh_timer_, SIGNAL(timeout()), this, SLOT(refresh()));
+	refresh_timer_.start(RefreshInterval);
+}
+
+int SubWindow::minimum_width() const
+{
+	return 420;
+}
+
+shared_ptr<views::trace::View> SubWindow::trace_view() const
+{
+	return dynamic_pointer_cast<views::trace::View>(session_.main_view());
+}
+
+bool SubWindow::marker_sample(const QString &marker, uint64_t &sample) const
+{
+	const shared_ptr<views::trace::View> view = trace_view();
+	if (!view)
+		return false;
+
+	const double samplerate = session_.get_samplerate();
+
+	for (const shared_ptr<views::trace::Flag> &flag : view->flags()) {
+		if (flag->get_text() != marker)
+			continue;
+
+		const double time = flag->time().convert_to<double>();
+		sample = (time <= 0) ? 0 : (uint64_t)(time * samplerate + 0.5);
+		return true;
+	}
+
+	return false;
+}
+
+shared_ptr<data::LogicSegment> SubWindow::logic_segment(const QString &channel,
+	int &index) const
+{
+	const shared_ptr<views::trace::View> view = trace_view();
+	const uint32_t segment_id = view ? view->current_segment() : 0;
+
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases()) {
+		if ((base->type() != data::SignalBase::LogicChannel) ||
+			(base->internal_name() != channel) || !base->logic_data())
+			continue;
+
+		const auto &segments = base->logic_data()->logic_segments();
+		if (segment_id >= segments.size())
+			return nullptr;
+
+		index = base->index();
+		return segments[segment_id];
+	}
+
+	return nullptr;
+}
+
+QString SubWindow::channel_label(const QString &channel) const
+{
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if (base->internal_name() == channel)
+			return base->name();
+
+	return channel;
+}
+
+QString SubWindow::marker_distance_text(const MarkerDistanceSetup &setup) const
+{
+	uint64_t first = 0, second = 0;
+	if (!marker_sample(setup.first_marker, first) ||
+		!marker_sample(setup.second_marker, second))
+		return tr("Marker missing");
+
+	const double samplerate = session_.get_samplerate();
+	const uint64_t samples = (second > first) ? (second - first) : (first - second);
+
+	return tr("%1 (%2 samples)").arg(
+		pv::util::format_time_si(pv::util::Timestamp(samples / samplerate),
+			pv::util::SIPrefix::unspecified, 6, "s", false),
+		QString::number(samples));
+}
+
+QString SubWindow::edge_statistics_text(const EdgeStatisticsSetup &setup) const
+{
+	uint64_t first = 0, second = 0;
+	if (!marker_sample(setup.first_marker, first) ||
+		!marker_sample(setup.second_marker, second))
+		return tr("Marker missing");
+
+	int index = 0;
+	const shared_ptr<data::LogicSegment> segment =
+		logic_segment(setup.channel, index);
+	if (!segment || (segment->get_sample_count() == 0))
+		return tr("No data");
+
+	try {
+		const data::logicanalysis::EdgeCount count =
+			data::logicanalysis::count_edges(*segment, index,
+				std::min(first, second), std::max(first, second));
+
+		return tr("%1 rising, %2 falling, %3 total").arg(
+			QString::number(count.rising), QString::number(count.falling),
+			QString::number(count.rising + count.falling));
+	} catch (data::DiscardedSamples&) {
+		return tr("No data");
+	}
+}
+
+QString SubWindow::edge_distance_text(const EdgeDistanceSetup &setup) const
+{
+	uint64_t start = 0;
+	if (!setup.start_marker.isEmpty() &&
+		!marker_sample(setup.start_marker, start))
+		return tr("Marker missing");
+
+	int first_index = 0, second_index = 0;
+	const shared_ptr<data::LogicSegment> first_segment =
+		logic_segment(setup.first_channel, first_index);
+	const shared_ptr<data::LogicSegment> second_segment =
+		logic_segment(setup.second_channel, second_index);
+	if (!first_segment || (first_segment != second_segment) ||
+		(first_segment->get_sample_count() == 0))
+		return tr("No data");
+
+	try {
+		const data::logicanalysis::EdgeDistance distance =
+			data::logicanalysis::edge_distance(*first_segment,
+				first_index, (EdgeType)setup.first_type,
+				second_index, (EdgeType)setup.second_type, start);
+
+		if (!distance.valid)
+			return tr("No such edges");
+
+		const double samplerate = session_.get_samplerate();
+		const uint64_t samples = distance.second_edge - distance.first_edge;
+
+		return tr("%1 (%2 samples, from sample %3)").arg(
+			pv::util::format_time_si(pv::util::Timestamp(samples / samplerate),
+				pv::util::SIPrefix::unspecified, 6, "s", false),
+			QString::number(samples), QString::number(distance.first_edge));
+	} catch (data::DiscardedSamples&) {
+		return tr("No data");
+	}
+}
+
+QString SubWindow::state_key() const
+{
+	QString key;
+
+	const shared_ptr<views::trace::View> view = trace_view();
+	if (view) {
+		key += QString::number(view->current_segment()) + ";";
+		for (const shared_ptr<views::trace::Flag> &flag : view->flags())
+			key += flag->get_text() + "=" +
+				QString::number(flag->time().convert_to<double>(), 'g', 17) + ";";
+	}
+
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases()) {
+		if ((base->type() != data::SignalBase::LogicChannel) || !base->logic_data())
+			continue;
+
+		key += base->internal_name() + ":" + base->name() + ":";
+		for (const auto &segment : base->logic_data()->logic_segments())
+			key += QString::number(segment->get_sample_count()) + ",";
+		key += ";";
+	}
+
+	key += QString::number(session_.get_samplerate(), 'g', 17);
+
+	return key;
+}
+
+void SubWindow::populate_selectors()
+{
+	QString key;
+	QStringList markers;
+	vector< std::pair<QString, QString> > channels;
+
+	const shared_ptr<views::trace::View> view = trace_view();
+	if (view)
+		for (const shared_ptr<views::trace::Flag> &flag : view->flags())
+			markers << flag->get_text();
+
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if (base->type() == data::SignalBase::LogicChannel)
+			channels.emplace_back(base->name(), base->internal_name());
+
+	key = markers.join("|") + "#";
+	for (const auto &channel : channels)
+		key += channel.first + "=" + channel.second + "|";
+
+	if (key == last_selector_key_)
+		return;
+	last_selector_key_ = key;
+
+	const auto fill_markers = [&](QComboBox *selector, bool with_start) {
+		const QString current = selector->currentData().toString();
+		selector->clear();
+		if (with_start)
+			selector->addItem(tr("start of data"), QString());
+		for (const QString &marker : markers)
+			selector->addItem(marker, marker);
+		const int index = selector->findData(current);
+		if (index >= 0)
+			selector->setCurrentIndex(index);
+	};
+
+	const auto fill_channels = [&](QComboBox *selector) {
+		const QString current = selector->currentData().toString();
+		selector->clear();
+		for (const auto &channel : channels)
+			selector->addItem(channel.first, channel.second);
+		const int index = selector->findData(current);
+		if (index >= 0)
+			selector->setCurrentIndex(index);
+	};
+
+	fill_markers(distance_first_, false);
+	fill_markers(distance_second_, false);
+	fill_markers(statistics_first_, false);
+	fill_markers(statistics_second_, false);
+	fill_markers(edge_start_, true);
+
+	fill_channels(statistics_channel_);
+	fill_channels(edge_first_channel_);
+	fill_channels(edge_second_channel_);
+}
+
+void SubWindow::rebuild_tables()
+{
+	const MeasureSetup &setup = session_.measure_setup();
+
+	const auto set_row = [](QTableWidget *table, int row, const QString &label,
+		const QString &value) {
+		table->setItem(row, 0, new QTableWidgetItem(label));
+		table->setItem(row, 1, new QTableWidgetItem(value));
+	};
+
+	distance_table_->setRowCount(setup.marker_distances.size());
+	for (size_t i = 0; i < setup.marker_distances.size(); i++)
+		set_row(distance_table_, i, tr("%1 to %2").arg(
+			setup.marker_distances[i].first_marker,
+			setup.marker_distances[i].second_marker),
+			marker_distance_text(setup.marker_distances[i]));
+
+	statistics_table_->setRowCount(setup.edge_statistics.size());
+	for (size_t i = 0; i < setup.edge_statistics.size(); i++)
+		set_row(statistics_table_, i, tr("%1, %2 to %3").arg(
+			channel_label(setup.edge_statistics[i].channel),
+			setup.edge_statistics[i].first_marker,
+			setup.edge_statistics[i].second_marker),
+			edge_statistics_text(setup.edge_statistics[i]));
+
+	edge_table_->setRowCount(setup.edge_distances.size());
+	for (size_t i = 0; i < setup.edge_distances.size(); i++) {
+		const EdgeDistanceSetup &entry = setup.edge_distances[i];
+		set_row(edge_table_, i, tr("%1 %2 to %3 %4 after %5").arg(
+			channel_label(entry.first_channel), edge_type_name(entry.first_type),
+			channel_label(entry.second_channel), edge_type_name(entry.second_type),
+			entry.start_marker.isEmpty() ? tr("start of data") : entry.start_marker),
+			edge_distance_text(entry));
+	}
+
+	last_state_key_ = state_key();
+}
+
+void SubWindow::refresh()
+{
+	if (!isVisible())
+		return;
+
+	populate_selectors();
+
+	if (state_key() != last_state_key_)
+		rebuild_tables();
+}
+
+void SubWindow::on_signals_changed()
+{
+	populate_selectors();
+	rebuild_tables();
+}
+
+void SubWindow::on_add_marker_distance()
+{
+	if ((distance_first_->count() == 0) || (distance_second_->count() == 0))
+		return;
+
+	session_.measure_setup().marker_distances.push_back({
+		distance_first_->currentData().toString(),
+		distance_second_->currentData().toString()});
+	rebuild_tables();
+}
+
+void SubWindow::on_remove_marker_distance()
+{
+	auto &rows = session_.measure_setup().marker_distances;
+	const int row = distance_table_->currentRow();
+	if ((row < 0) || (row >= (int)rows.size()))
+		return;
+
+	rows.erase(rows.begin() + row);
+	rebuild_tables();
+}
+
+void SubWindow::on_add_edge_statistics()
+{
+	if ((statistics_channel_->count() == 0) || (statistics_first_->count() == 0))
+		return;
+
+	session_.measure_setup().edge_statistics.push_back({
+		statistics_channel_->currentData().toString(),
+		statistics_first_->currentData().toString(),
+		statistics_second_->currentData().toString()});
+	rebuild_tables();
+}
+
+void SubWindow::on_remove_edge_statistics()
+{
+	auto &rows = session_.measure_setup().edge_statistics;
+	const int row = statistics_table_->currentRow();
+	if ((row < 0) || (row >= (int)rows.size()))
+		return;
+
+	rows.erase(rows.begin() + row);
+	rebuild_tables();
+}
+
+void SubWindow::on_add_edge_distance()
+{
+	if (edge_first_channel_->count() == 0)
+		return;
+
+	session_.measure_setup().edge_distances.push_back({
+		edge_first_channel_->currentData().toString(),
+		edge_first_type_->currentData().toInt(),
+		edge_second_channel_->currentData().toString(),
+		edge_second_type_->currentData().toInt(),
+		edge_start_->currentData().toString()});
+	rebuild_tables();
+}
+
+void SubWindow::on_remove_edge_distance()
+{
+	auto &rows = session_.measure_setup().edge_distances;
+	const int row = edge_table_->currentRow();
+	if ((row < 0) || (row >= (int)rows.size()))
+		return;
+
+	rows.erase(rows.begin() + row);
+	rebuild_tables();
+}
+
+} // namespace measure
+} // namespace subwindows
+} // namespace pv

@@ -139,6 +139,8 @@ private Q_SLOTS:
 
 	void on_add_decoder_clicked();
 	void on_add_math_signal_clicked();
+	void on_measure_clicked();
+	void on_search_clicked();
 
 protected:
 	void add_toolbar_widgets();
@@ -148,6 +150,7 @@ protected:
 Q_SIGNALS:
 	void new_view(Session *session, int type);
 	void show_decoder_selector(Session *session);
+	void show_subwindow(Session *session, int type);
 
 private:
 	QAction *const action_new_view_;
@@ -181,6 +184,8 @@ private:
 #endif
 
 	QToolButton *add_math_signal_button_;
+	QToolButton *measure_button_;
+	QToolButton *search_button_;
 };
 
 } // namespace toolbars

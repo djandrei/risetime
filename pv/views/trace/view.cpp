@@ -47,6 +47,7 @@
 #include "pv/session.hpp"
 #include "pv/util.hpp"
 #include "pv/data/logic.hpp"
+#include "pv/data/logicanalysis.hpp"
 #include "pv/data/logicsegment.hpp"
 #include "pv/data/signalbase.hpp"
 #include "pv/backend/device.hpp"
@@ -234,6 +235,11 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 	end_shortcut_ = new QShortcut(QKeySequence(Qt::Key_End), this,
 		SLOT(on_scroll_to_end_shortcut_triggered()), nullptr, Qt::WidgetWithChildrenShortcut);
 	end_shortcut_->setAutoRepeat(false);
+
+	next_edge_shortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Right), this,
+		SLOT(on_next_edge_shortcut_triggered()), nullptr, Qt::WidgetWithChildrenShortcut);
+	previous_edge_shortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Left), this,
+		SLOT(on_previous_edge_shortcut_triggered()), nullptr, Qt::WidgetWithChildrenShortcut);
 
 	grab_ruler_left_shortcut_ = new QShortcut(QKeySequence(Qt::Key_1), this,
 		nullptr, nullptr, Qt::WidgetWithChildrenShortcut);
@@ -1751,6 +1757,67 @@ void View::on_scroll_to_start_shortcut_triggered()
 void View::on_scroll_to_end_shortcut_triggered()
 {
 	set_h_offset(get_h_scrollbar_maximum());
+}
+
+void View::on_next_edge_shortcut_triggered()
+{
+	jump_to_edge(true);
+}
+
+void View::on_previous_edge_shortcut_triggered()
+{
+	jump_to_edge(false);
+}
+
+uint64_t View::center_sample() const
+{
+	const double samplerate = session_.get_samplerate();
+	const double center_time =
+		offset_.convert_to<double>() + scale_ * viewport_->width() / 2.0;
+
+	return (center_time <= 0) ? 0 : (uint64_t)(center_time * samplerate + 0.5);
+}
+
+bool View::jump_to_edge(bool forward)
+{
+	shared_ptr<LogicSignal> signal =
+		dynamic_pointer_cast<LogicSignal>(signal_under_mouse_cursor_);
+
+	if (!signal)
+		for (const shared_ptr<Signal> &s : signals_) {
+			signal = dynamic_pointer_cast<LogicSignal>(s);
+			if (signal && signal->enabled())
+				break;
+			signal.reset();
+		}
+
+	if (!signal)
+		return false;
+
+	const shared_ptr<data::LogicSegment> segment =
+		signal->get_logic_segment_to_paint();
+	if (!segment || (segment->get_sample_count() == 0))
+		return false;
+
+	const uint64_t center = center_sample();
+	uint64_t edge = 0;
+	bool found = false;
+
+	try {
+		if (forward)
+			found = data::logicanalysis::next_edge(*segment,
+				signal->base()->index(), center, edge);
+		else if (center > 0)
+			found = data::logicanalysis::previous_edge(*segment,
+				signal->base()->index(), center - 1, edge);
+	} catch (data::DiscardedSamples&) {
+		return false;
+	}
+
+	if (found)
+		focus_on_range(edge, edge);
+
+	return found;
 }
 
 void View::h_scroll_value_changed(int value)

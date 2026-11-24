@@ -34,6 +34,7 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/analog.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/analogsegment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/logic.cpp
+	${PROJECT_SOURCE_DIR}/pv/data/logicanalysis.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/logicsegment.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/mathsignal.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/segment.cpp
@@ -59,7 +60,10 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/prop/string.cpp
 	${PROJECT_SOURCE_DIR}/pv/popups/channels.cpp
 	${PROJECT_SOURCE_DIR}/pv/popups/deviceoptions.cpp
+	${PROJECT_SOURCE_DIR}/pv/analysissetup.cpp
 	${PROJECT_SOURCE_DIR}/pv/subwindows/subwindowbase.cpp
+	${PROJECT_SOURCE_DIR}/pv/subwindows/measure/subwindow.cpp
+	${PROJECT_SOURCE_DIR}/pv/subwindows/search/subwindow.cpp
 	${PROJECT_SOURCE_DIR}/pv/toolbars/mainbar.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/analogsignal.cpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/cursor.cpp
@@ -100,9 +104,11 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/widgets/wellarray.cpp
 	data/analogsegment.cpp
 	data/logicsegment.cpp
+	analysispanels.cpp
 	backend/backend.cpp
 	backend/fakebackend.cpp
 	data/boundedsegment.cpp
+	data/logicanalysis.cpp
 	data/segment.cpp
 	view/ruler.cpp
 	test.cpp
@@ -140,6 +146,8 @@ set(pulseview_TEST_HEADERS
 	${PROJECT_SOURCE_DIR}/pv/prop/property.hpp
 	${PROJECT_SOURCE_DIR}/pv/prop/string.hpp
 	${PROJECT_SOURCE_DIR}/pv/subwindows/subwindowbase.hpp
+	${PROJECT_SOURCE_DIR}/pv/subwindows/measure/subwindow.hpp
+	${PROJECT_SOURCE_DIR}/pv/subwindows/search/subwindow.hpp
 	${PROJECT_SOURCE_DIR}/pv/toolbars/mainbar.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/analogsignal.hpp
 	${PROJECT_SOURCE_DIR}/pv/views/trace/cursor.hpp

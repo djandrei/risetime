@@ -1,0 +1,72 @@
+/*
+ * This file is part of the Risetime project.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef RISETIME_PV_ANALYSISSETUP_HPP
+#define RISETIME_PV_ANALYSISSETUP_HPP
+
+#include <map>
+#include <vector>
+
+#include <QSettings>
+#include <QString>
+
+namespace pv {
+
+struct MarkerDistanceSetup
+{
+	QString first_marker;
+	QString second_marker;
+};
+
+struct EdgeStatisticsSetup
+{
+	QString channel;
+	QString first_marker;
+	QString second_marker;
+};
+
+struct EdgeDistanceSetup
+{
+	QString first_channel;
+	int first_type;
+	QString second_channel;
+	int second_type;
+	QString start_marker;
+};
+
+struct MeasureSetup
+{
+	std::vector<MarkerDistanceSetup> marker_distances;
+	std::vector<EdgeStatisticsSetup> edge_statistics;
+	std::vector<EdgeDistanceSetup> edge_distances;
+
+	void save(QSettings &settings) const;
+	void restore(QSettings &settings);
+};
+
+struct SearchSetup
+{
+	std::map<QString, int> conditions;
+	QString start_marker;
+
+	void save(QSettings &settings) const;
+	void restore(QSettings &settings);
+};
+
+} // namespace pv
+
+#endif // RISETIME_PV_ANALYSISSETUP_HPP

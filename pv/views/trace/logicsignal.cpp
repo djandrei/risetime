@@ -36,6 +36,7 @@
 #include <pv/data/signalbase.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/backend/device.hpp>
+#include <pv/data/logicanalysis.hpp>
 #include <pv/globalsettings.hpp>
 #include <pv/session.hpp>
 
@@ -98,6 +99,8 @@ LogicSignal::LogicSignal(pv::Session &session, shared_ptr<data::SignalBase> base
 		settings.value(GlobalSettings::Key_View_ShowSamplingPoints).toBool();
 	fill_high_areas_ =
 		settings.value(GlobalSettings::Key_View_FillSignalHighAreas).toBool();
+	show_hover_measurement_ =
+		settings.value(GlobalSettings::Key_View_ShowHoverMeasurement).toBool();
 	high_fill_color_ = QColor::fromRgba(settings.value(
 		GlobalSettings::Key_View_FillSignalHighAreaColor).value<uint32_t>());
 
@@ -338,7 +341,90 @@ void LogicSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 
 		if (show_hover_marker_)
 			paint_hover_marker(p);
+
+		if (show_hover_measurement_)
+			paint_hover_measurement(p, pp);
 	}
+}
+
+void LogicSignal::paint_hover_measurement(QPainter &p, ViewItemPaintParams &pp)
+{
+	const View *view = owner_->view();
+	assert(view);
+
+	const QPoint hover = view->hover_point();
+	if ((hover.x() < 0) || (view->get_signal_under_mouse_cursor().get() != this))
+		return;
+
+	shared_ptr<LogicSegment> segment = get_logic_segment_to_paint();
+	if (!segment || (segment->get_sample_count() == 0))
+		return;
+
+	double samplerate = segment->samplerate();
+	if (samplerate == 0.0)
+		samplerate = 1.0;
+
+	const double samples_per_pixel = samplerate * pp.scale();
+	const pv::util::Timestamp start = samplerate * (pp.offset() - segment->start_time());
+	const double hover_sample =
+		start.convert_to<double>() + samples_per_pixel * hover.x();
+
+	if ((hover_sample < 0) || (hover_sample >= segment->get_sample_count()))
+		return;
+
+	data::logicanalysis::PulseMeasurement m;
+	try {
+		m = data::logicanalysis::measure_pulse(*segment, base_->index(),
+			(uint64_t)hover_sample);
+	} catch (data::DiscardedSamples&) {
+		return;
+	}
+
+	if (!m.valid)
+		return;
+
+	const auto to_x = [&](uint64_t sample) {
+		return (sample - start.convert_to<double>()) / samples_per_pixel;
+	};
+
+	const double y = get_visual_y() - signal_height_ / 2.0;
+	const double x0 = max(to_x(m.pulse_start), (double)pp.left());
+	const double x1 = min(to_x(m.pulse_end), (double)pp.right());
+
+	p.setPen(QPen(QApplication::palette().color(QPalette::Highlight)));
+	p.drawLine(QPointF(x0, y), QPointF(x1, y));
+	p.drawLine(QPointF(x0, y - 3), QPointF(x0, y + 3));
+	p.drawLine(QPointF(x1, y - 3), QPointF(x1, y + 3));
+
+	QStringList lines;
+	lines << tr("Width: %1").arg(pv::util::format_time_si(
+		pv::util::Timestamp(m.width(samplerate)), pv::util::SIPrefix::unspecified,
+		3, "s", false));
+	if (m.has_period) {
+		lines << tr("Period: %1").arg(pv::util::format_time_si(
+			pv::util::Timestamp(m.period(samplerate)),
+			pv::util::SIPrefix::unspecified, 3, "s", false));
+		lines << tr("Frequency: %1").arg(pv::util::format_value_si(
+			m.frequency(samplerate), pv::util::SIPrefix::unspecified, 3, "Hz",
+			false));
+		lines << tr("Duty cycle: %1%").arg(m.duty_cycle(), 0, 'f', 2);
+	}
+	const QString text = lines.join("\n");
+
+	const QRectF text_bounds = p.boundingRect(QRectF(), Qt::AlignLeft, text);
+	const double pad = 3;
+	QRectF box(hover.x() + 12, get_visual_y() - signal_height_ - text_bounds.height() - 2 * pad,
+		text_bounds.width() + 2 * pad, text_bounds.height() + 2 * pad);
+	if (box.right() > pp.right())
+		box.moveRight(hover.x() - 12);
+	if (box.top() < 0)
+		box.moveTop(get_visual_y() + 4);
+
+	p.setPen(QPen(QApplication::palette().color(QPalette::Highlight)));
+	p.setBrush(QApplication::palette().color(QPalette::ToolTipBase));
+	p.drawRoundedRect(box, pad, pad);
+	p.setPen(QApplication::palette().color(QPalette::ToolTipText));
+	p.drawText(box.adjusted(pad, pad, -pad, -pad), Qt::AlignLeft, text);
 }
 
 vector<LogicSegment::EdgePair> LogicSignal::get_nearest_level_changes(uint64_t sample_pos)
@@ -615,6 +701,9 @@ void LogicSignal::on_setting_changed(const QString &key, const QVariant &value)
 
 	if (key == GlobalSettings::Key_View_FillSignalHighAreaColor)
 		high_fill_color_ = QColor::fromRgba(value.value<uint32_t>());
+
+	if (key == GlobalSettings::Key_View_ShowHoverMeasurement)
+		show_hover_measurement_ = value.toBool();
 }
 
 void LogicSignal::on_trigger()

@@ -92,6 +92,8 @@ public:
 	 */
 	virtual void paint_fore(QPainter &p, ViewItemPaintParams &pp);
 
+	shared_ptr<pv::data::LogicSegment> get_logic_segment_to_paint() const;
+
 	/**
 	 * Determines the closest level change (i.e. edge) to a given sample, which
 	 * is useful for e.g. the "snap to edge" functionality.
@@ -107,7 +109,7 @@ protected:
 		bool level, double samples_per_pixel, double pixels_offset,
 		float x_offset, float y_offset);
 
-	shared_ptr<pv::data::LogicSegment> get_logic_segment_to_paint() const;
+	void paint_hover_measurement(QPainter &p, ViewItemPaintParams &pp);
 
 	void init_trigger_actions(QWidget *parent);
 
@@ -132,6 +134,7 @@ protected Q_SLOTS:
 protected:
 	QColor high_fill_color_;
 	bool show_sampling_points_, fill_high_areas_;
+	bool show_hover_measurement_;
 	float high_level_offset_, low_level_offset_;  // y offsets relative to trace
 
 	QSpinBox *signal_height_sb_;

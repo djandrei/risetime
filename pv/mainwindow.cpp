@@ -47,6 +47,8 @@
 #include "toolbars/mainbar.hpp"
 #include "util.hpp"
 #include "views/trace/view.hpp"
+#include "subwindows/measure/subwindow.hpp"
+#include "subwindows/search/subwindow.hpp"
 #include "views/trace/standardbar.hpp"
 
 #ifdef ENABLE_DECODE
@@ -217,6 +219,8 @@ shared_ptr<views::ViewBase> MainWindow::add_view(views::ViewType type,
 				this, SLOT(on_new_view(Session*, int)));
 			connect(main_bar.get(), SIGNAL(show_decoder_selector(Session*)),
 				this, SLOT(on_show_decoder_selector(Session*)));
+			connect(main_bar.get(), SIGNAL(show_subwindow(Session*, int)),
+				this, SLOT(on_show_subwindow(Session*, int)));
 
 			main_bar->action_view_show_cursors()->setChecked(tv->cursors_shown());
 
@@ -289,13 +293,21 @@ shared_ptr<subwindows::SubWindowBase> MainWindow::add_subwindow(
 			title = tr("Decoder Selector");
 			break;
 #endif
+		case subwindows::SubWindowTypeMeasure:
+			title = tr("Measure");
+			break;
+		case subwindows::SubWindowTypeSearch:
+			title = tr("Search");
+			break;
 		default:
 			break;
 	}
 
 	QDockWidget* dock = new QDockWidget(title, main_window);
 	dock->setObjectName(title);
-	main_window->addDockWidget(Qt::TopDockWidgetArea, dock);
+	main_window->addDockWidget(
+		(type == subwindows::SubWindowTypeDecoderSelector) ?
+			Qt::TopDockWidgetArea : Qt::RightDockWidgetArea, dock);
 
 	// Insert a QMainWindow into the dock widget to allow for a tool bar
 	QMainWindow *dock_main = new QMainWindow(dock);
@@ -306,10 +318,17 @@ shared_ptr<subwindows::SubWindowBase> MainWindow::add_subwindow(
 		w = make_shared<subwindows::decoder_selector::SubWindow>(session, dock_main);
 #endif
 
+	if (type == subwindows::SubWindowTypeMeasure)
+		w = make_shared<subwindows::measure::SubWindow>(session, dock_main);
+
+	if (type == subwindows::SubWindowTypeSearch)
+		w = make_shared<subwindows::search::SubWindow>(session, dock_main);
+
 	if (!w)
 		return nullptr;
 
 	sub_windows_[dock] = w;
+	sub_window_types_[dock] = type;
 	dock_main->setCentralWidget(w.get());
 	dock->setWidget(dock_main);
 
@@ -923,6 +942,25 @@ void MainWindow::on_show_decoder_selector(Session *session)
 #endif
 }
 
+void MainWindow::on_show_subwindow(Session *session, int type)
+{
+	for (auto& entry : sub_windows_) {
+		QDockWidget* dock = entry.first;
+
+		if ((sub_window_types_[dock] == type) &&
+			(&entry.second->session() == session)) {
+			sub_windows_.erase(dock);
+			sub_window_types_.erase(dock);
+			dock->close();
+			return;
+		}
+	}
+
+	for (shared_ptr<Session>& s : sessions_)
+		if (s.get() == session)
+			add_subwindow((subwindows::SubWindowType)type, *s);
+}
+
 void MainWindow::on_sub_window_close_clicked()
 {
 	// Find the dock widget that contains the close button that was clicked
@@ -937,6 +975,7 @@ void MainWindow::on_sub_window_close_clicked()
 	}
 
 	sub_windows_.erase(dock);
+	sub_window_types_.erase(dock);
 	dock->close();
 
 	// Restore focus to the last used main view

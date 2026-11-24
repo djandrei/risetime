@@ -1,0 +1,103 @@
+/*
+ * This file is part of the Risetime project.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+#ifndef RISETIME_PV_DATA_LOGICANALYSIS_HPP
+#define RISETIME_PV_DATA_LOGICANALYSIS_HPP
+
+#include <cstdint>
+#include <map>
+
+namespace pv {
+namespace data {
+
+class LogicSegment;
+
+namespace logicanalysis {
+
+enum class EdgeType {
+	Rising,
+	Falling,
+	Either
+};
+
+struct PulseMeasurement
+{
+	bool valid;
+	bool has_period;
+	uint64_t pulse_start;
+	uint64_t pulse_end;
+	uint64_t period_end;
+
+	uint64_t width_samples() const;
+	uint64_t period_samples() const;
+	double width(double samplerate) const;
+	double period(double samplerate) const;
+	double frequency(double samplerate) const;
+	double duty_cycle() const;
+};
+
+struct EdgeCount
+{
+	uint64_t rising;
+	uint64_t falling;
+};
+
+struct EdgeDistance
+{
+	bool valid;
+	uint64_t first_edge;
+	uint64_t second_edge;
+};
+
+enum class PatternCondition {
+	DontCare,
+	Low,
+	High,
+	Rising,
+	Falling,
+	Either
+};
+
+typedef std::map<unsigned int, PatternCondition> Pattern;
+
+bool next_edge(LogicSegment &segment, int channel, uint64_t from,
+	uint64_t &edge);
+
+bool previous_edge(LogicSegment &segment, int channel, uint64_t from,
+	uint64_t &edge);
+
+bool next_edge_of_type(LogicSegment &segment, int channel, EdgeType type,
+	uint64_t from, uint64_t &edge);
+
+PulseMeasurement measure_pulse(LogicSegment &segment, int channel,
+	uint64_t sample);
+
+EdgeCount count_edges(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end);
+
+EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
+	EdgeType first_type, int second_channel, EdgeType second_type,
+	uint64_t from);
+
+bool search_pattern(const LogicSegment &segment, const Pattern &pattern,
+	uint64_t from, bool forward, uint64_t &match);
+
+} // namespace logicanalysis
+} // namespace data
+} // namespace pv
+
+#endif // RISETIME_PV_DATA_LOGICANALYSIS_HPP
