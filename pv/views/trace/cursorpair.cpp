@@ -27,6 +27,7 @@
 #include "cursorpair.hpp"
 
 #include "pv/globalsettings.hpp"
+#include "pv/session.hpp"
 #include "pv/util.hpp"
 #include "ruler.hpp"
 #include "view.hpp"
@@ -124,6 +125,14 @@ pv::widgets::Popup* CursorPair::create_popup(QWidget *parent)
 QMenu *CursorPair::create_header_context_menu(QWidget *parent)
 {
 	QMenu *menu = new QMenu(parent);
+
+	QAction *const delete_outside =
+		new QAction(tr("Delete data outside the cursors"), this);
+	connect(delete_outside, &QAction::triggered, this, [this]() {
+		view_.delete_data(Session::DeleteOutside, first_->time(), second_->time());
+	});
+	menu->addAction(delete_outside);
+	menu->addSeparator();
 
 	QAction *displayIntervalAction = new QAction(tr("Display interval"), this);
 	displayIntervalAction->setCheckable(true);

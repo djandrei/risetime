@@ -120,6 +120,12 @@ public:
 		Running
 	};
 
+	enum DeleteMode {
+		DeleteBefore,
+		DeleteAfter,
+		DeleteOutside
+	};
+
 	enum CollectMode {
 		CollectSingle,
 		CollectRepetitive,
@@ -200,6 +206,9 @@ public:
 	int memory_limit() const;
 	void set_memory_limit(int megabytes);
 
+	bool delete_samples(DeleteMode mode, const util::Timestamp &first,
+		const util::Timestamp &second);
+
 	int trim_after_stop() const;
 	void set_trim_after_stop(int milliseconds);
 	void stop_capture();
@@ -277,6 +286,7 @@ private:
 
 Q_SIGNALS:
 	void capture_state_changed(int state);
+	void samples_deleted(pv::util::Timestamp removed_before);
 	void analysis_setup_restored();
 	void device_changed();
 

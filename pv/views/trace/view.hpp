@@ -317,6 +317,9 @@ public:
 	 */
 	void remove_flag(shared_ptr<Flag> flag);
 
+	bool delete_data(int mode, const pv::util::Timestamp &first,
+		const pv::util::Timestamp &second, bool confirm = true);
+
 	/**
 	 * Gets the list of flags.
 	 */
@@ -437,6 +440,8 @@ public:
 	void extents_changed(bool horz, bool vert);
 
 private Q_SLOTS:
+	void on_samples_deleted(pv::util::Timestamp removed_before);
+
 	void on_signal_name_changed();
 	void on_splitter_moved();
 

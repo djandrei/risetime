@@ -377,6 +377,8 @@ void Session::save_setup(QSettings &settings) const
 					settings.setValue("assoc_view", view_id);
 					GlobalSettings::store_timestamp(settings, "time", flag->time());
 					settings.setValue("text", flag->get_text());
+					settings.setValue("color", flag->color().name());
+					settings.setValue("note", flag->note());
 					settings.endGroup();
 				}
 			}
@@ -566,6 +568,9 @@ void Session::restore_setup(QSettings &settings)
 			Timestamp ts = GlobalSettings::restore_timestamp(settings, "time");
 			shared_ptr<views::trace::Flag> flag = tv->add_flag(ts);
 			flag->set_text(settings.value("text").toString());
+			if (settings.contains("color"))
+				flag->set_color(QColor(settings.value("color").toString()));
+			flag->set_note(settings.value("note").toString());
 		}
 
 		if ((type == "selection") && tv) {
@@ -1721,6 +1726,57 @@ uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample)
 	data_received();
 
 	return kept_start;
+}
+
+bool Session::delete_samples(DeleteMode mode, const util::Timestamp &first,
+	const util::Timestamp &second)
+{
+	if ((get_capture_state() != Stopped) || (highest_segment_id_ != 0))
+		return false;
+
+	uint64_t sample_count = 0;
+	for (const shared_ptr<data::SignalData> &d : all_signal_data_)
+		sample_count = max(sample_count, d->max_sample_count());
+	if (sample_count == 0)
+		return false;
+
+	const double samplerate = get_samplerate();
+	const auto to_sample = [&](const util::Timestamp &time) {
+		const double sample = (time * samplerate).convert_to<double>();
+		return (uint64_t)std::llround(
+			std::min(std::max(sample, 0.0), (double)sample_count));
+	};
+
+	uint64_t start = 0, end = sample_count;
+	if (mode == DeleteBefore)
+		start = to_sample(first);
+	else if (mode == DeleteAfter)
+		end = to_sample(first);
+	else {
+		start = std::min(to_sample(first), to_sample(second));
+		end = max(to_sample(first), to_sample(second));
+	}
+
+	if ((start >= end) || ((start == 0) && (end == sample_count)))
+		return false;
+
+	const uint64_t kept_start = keep_sample_range(start, end);
+	const util::Timestamp removed = util::Timestamp(kept_start) / samplerate;
+	const util::Timestamp kept_duration =
+		util::Timestamp(end - kept_start) / samplerate;
+
+	vector< pair<uint32_t, util::Timestamp> > triggers;
+	for (const pair<uint32_t, util::Timestamp> &entry : trigger_list_) {
+		const util::Timestamp shifted = entry.second - removed;
+		if ((shifted >= 0) && (shifted < kept_duration))
+			triggers.emplace_back(entry.first, shifted);
+	}
+	trigger_list_ = triggers;
+
+	data_saved_ = false;
+	samples_deleted(removed);
+
+	return true;
 }
 
 void Session::on_decoder_fell_behind()

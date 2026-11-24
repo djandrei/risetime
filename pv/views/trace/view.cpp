@@ -35,6 +35,7 @@
 #include <QEvent>
 #include <QFontMetrics>
 #include <QMenu>
+#include <QMessageBox>
 #include <QMouseEvent>
 #include <QScrollBar>
 #include <QVBoxLayout>
@@ -183,6 +184,9 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 	snap_distance_ = settings.value(GlobalSettings::Key_View_SnapDistance).toInt();
 
 	GlobalSettings::add_change_handler(this);
+
+	connect(&session_, SIGNAL(samples_deleted(pv::util::Timestamp)),
+		this, SLOT(on_samples_deleted(pv::util::Timestamp)));
 
 	// Set up metadata objects and event handlers
 	if (is_main_view) {
@@ -1025,6 +1029,37 @@ shared_ptr<Flag> View::add_flag(const Timestamp& time)
 
 	time_item_appearance_changed(true, true);
 	return flag;
+}
+
+bool View::delete_data(int mode, const pv::util::Timestamp &first,
+	const pv::util::Timestamp &second, bool confirm)
+{
+	if (confirm && (QMessageBox::question(this, tr("Delete data"),
+		tr("The samples outside the kept range are removed from all "
+			"channels. This cannot be undone. Continue?")) != QMessageBox::Yes))
+		return false;
+
+	return session_.delete_samples((Session::DeleteMode)mode, first, second);
+}
+
+void View::on_samples_deleted(pv::util::Timestamp removed_before)
+{
+	for (const shared_ptr<Flag> &flag : flags_)
+		flag->set_time(flag->time() - removed_before);
+
+	cursors_->first()->set_time(cursors_->first()->time() - removed_before);
+	cursors_->second()->set_time(cursors_->second()->time() - removed_before);
+
+	trigger_markers_.clear();
+	for (const util::Timestamp &trigger : session_.get_triggers(current_segment_))
+		trigger_markers_.push_back(make_shared<TriggerMarker>(*this, trigger));
+
+	if (custom_zero_offset_set_)
+		set_zero_position(-zero_offset_ - removed_before);
+	else
+		reset_zero_position();
+
+	time_item_appearance_changed(true, true);
 }
 
 void View::remove_flag(shared_ptr<Flag> flag)

@@ -29,7 +29,11 @@
 
 #include <glibmm.h>
 
+#include <pv/session.hpp>
+#include <pv/widgets/colorbutton.hpp>
 #include <pv/widgets/popup.hpp>
+
+#include "tracepalette.hpp"
 
 using std::enable_shared_from_this;
 using std::shared_ptr;
@@ -41,15 +45,40 @@ namespace trace {
 const QColor Flag::FillColor(0x73, 0xD2, 0x16);
 
 Flag::Flag(View &view, const pv::util::Timestamp& time, const QString &text) :
-	TimeMarker(view, FillColor, time),
-	text_(text)
+	TimeMarker(view, flag_color_, time),
+	text_(text),
+	flag_color_(FillColor)
 {
 }
 
 Flag::Flag(const Flag &flag) :
-	TimeMarker(flag.view_, FillColor, flag.time_),
-	enable_shared_from_this<Flag>(flag)
+	TimeMarker(flag.view_, flag_color_, flag.time_),
+	enable_shared_from_this<Flag>(flag),
+	text_(flag.text_),
+	flag_color_(flag.flag_color_),
+	note_(flag.note_)
 {
+}
+
+QColor Flag::color() const
+{
+	return flag_color_;
+}
+
+void Flag::set_color(const QColor &color)
+{
+	flag_color_ = color;
+	view_.time_item_appearance_changed(true, true);
+}
+
+QString Flag::note() const
+{
+	return note_;
+}
+
+void Flag::set_note(const QString &note)
+{
+	note_ = note;
 }
 
 bool Flag::enabled() const
@@ -143,6 +172,20 @@ pv::widgets::Popup* Flag::create_popup(QWidget *parent)
 
 	form->insertRow(0, tr("Text"), text_edit);
 
+	pv::widgets::ColorButton *const color_button = new pv::widgets::ColorButton(
+		TracePalette::Rows, TracePalette::Cols, popup);
+	color_button->set_palette(TracePalette::Colors);
+	color_button->set_color(flag_color_);
+	connect(color_button, SIGNAL(selected(const QColor&)),
+		this, SLOT(on_color_changed(const QColor&)));
+	form->addRow(tr("Color"), color_button);
+
+	QLineEdit *const note_edit = new QLineEdit(popup);
+	note_edit->setText(note_);
+	connect(note_edit, SIGNAL(textChanged(const QString&)),
+		this, SLOT(on_note_changed(const QString&)));
+	form->addRow(tr("Note"), note_edit);
+
 	return popup;
 }
 
@@ -161,6 +204,20 @@ QMenu* Flag::create_header_context_menu(QWidget *parent)
 	connect(snap_disable, &QAction::toggled, this, [=](bool checked){snapping_disabled_ = checked;});
 	menu->addAction(snap_disable);
 
+	menu->addSeparator();
+
+	QAction *const delete_before =
+		new QAction(tr("Delete data before this marker"), this);
+	connect(delete_before, SIGNAL(triggered()),
+		this, SLOT(on_delete_data_before()));
+	menu->addAction(delete_before);
+
+	QAction *const delete_after =
+		new QAction(tr("Delete data after this marker"), this);
+	connect(delete_after, SIGNAL(triggered()),
+		this, SLOT(on_delete_data_after()));
+	menu->addAction(delete_after);
+
 	return menu;
 }
 
@@ -177,6 +234,26 @@ void Flag::on_delete()
 void Flag::on_text_changed(const QString &text)
 {
 	set_text(text);
+}
+
+void Flag::on_color_changed(const QColor &color)
+{
+	set_color(color);
+}
+
+void Flag::on_note_changed(const QString &note)
+{
+	set_note(note);
+}
+
+void Flag::on_delete_data_before()
+{
+	view_.delete_data(Session::DeleteBefore, time_, time_);
+}
+
+void Flag::on_delete_data_after()
+{
+	view_.delete_data(Session::DeleteAfter, time_, time_);
 }
 
 } // namespace trace

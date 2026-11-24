@@ -78,6 +78,12 @@ public:
 	 */
 	virtual void set_text(const QString &text) override;
 
+	QColor color() const;
+	void set_color(const QColor &color);
+
+	QString note() const;
+	void set_note(const QString &note);
+
 	virtual pv::widgets::Popup* create_popup(QWidget *parent) override;
 
 	virtual QMenu* create_header_context_menu(QWidget *parent) override;
@@ -90,9 +96,15 @@ private Q_SLOTS:
 	void on_delete();
 
 	void on_text_changed(const QString &text);
+	void on_color_changed(const QColor &color);
+	void on_note_changed(const QString &note);
+	void on_delete_data_before();
+	void on_delete_data_after();
 
 private:
 	QString text_;
+	QColor flag_color_;
+	QString note_;
 };
 
 } // namespace trace

@@ -39,6 +39,9 @@
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/subwindows/trigger/subwindow.hpp>
+#include <pv/views/trace/flag.hpp>
+#include <pv/views/trace/cursorpair.hpp>
+#include <pv/views/trace/cursor.hpp>
 #include <pv/views/trace/view.hpp>
 
 #ifdef ENABLE_DSL
@@ -560,6 +563,110 @@ BOOST_AUTO_TEST_CASE(TriggerPanelSoftwarePages)
 	BOOST_CHECK_EQUAL(stored.software_after_ms, 34);
 
 	BOOST_CHECK_NO_THROW(session->apply_trigger_setup());
+}
+
+BOOST_AUTO_TEST_CASE(DeleteData)
+{
+	const uint64_t total = 10000;
+	vector<uint8_t> data(total);
+	for (uint64_t i = 0; i < total; i++)
+		data[i] = (uint8_t)(i * 11);
+
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_logic(data.data(), 3000, 1);
+		sink.feed_trigger();
+		sink.feed_logic(data.data() + 3000, total - 3000, 1);
+		sink.feed_end();
+	};
+
+	const shared_ptr<pv::views::trace::View> view =
+		make_shared<pv::views::trace::View>(*session, true);
+	session->register_view(view);
+
+	const auto capture = [&]() {
+		session->start_capture([](QString) {});
+		session->stop_capture();
+	};
+	const auto stored = [&]() {
+		const auto segment = segments().front();
+		vector<uint8_t> samples(segment->get_sample_count());
+		segment->get_samples(0, samples.size(), samples.data());
+		return samples;
+	};
+	const auto slice = [&](uint64_t start, uint64_t end) {
+		return vector<uint8_t>(data.begin() + start, data.begin() + end);
+	};
+	const auto ms = [](double value) { return pv::util::Timestamp(value) / 1000; };
+	const auto in_ms = [](const pv::util::Timestamp &time) {
+		return (time * 1000).convert_to<double>();
+	};
+
+	capture();
+	BOOST_REQUIRE_EQUAL(session->get_triggers(0).size(), 1u);
+
+	const auto flag_a = view->add_flag(ms(2));
+	const auto flag_b = view->add_flag(ms(6));
+	pv::util::Timestamp cursor_a = ms(4), cursor_b = ms(8);
+	view->set_cursors(cursor_a, cursor_b);
+	view->set_zero_position(ms(5));
+
+	BOOST_CHECK(!view->delete_data(pv::Session::DeleteOutside, ms(0), ms(10), false));
+	BOOST_CHECK(!view->delete_data(pv::Session::DeleteBefore, ms(10), ms(10), false));
+	BOOST_CHECK(stored() == data);
+
+	BOOST_REQUIRE(view->delete_data(pv::Session::DeleteBefore, ms(1), ms(1), false));
+	BOOST_CHECK(stored() == slice(1000, 10000));
+	BOOST_CHECK_CLOSE(in_ms(flag_a->time()), 1.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(flag_b->time()), 5.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(view->cursors()->first()->time()), 3.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(view->cursors()->second()->time()), 7.0, 1e-6);
+	BOOST_REQUIRE_EQUAL(session->get_triggers(0).size(), 1u);
+	BOOST_CHECK_CLOSE(in_ms(session->get_triggers(0).front()), 2.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(-view->zero_offset()), 4.0, 1e-6);
+	BOOST_CHECK(!session->data_saved());
+
+	BOOST_REQUIRE(view->delete_data(pv::Session::DeleteAfter, ms(8), ms(8), false));
+	BOOST_CHECK(stored() == slice(1000, 9000));
+	BOOST_CHECK_CLOSE(in_ms(flag_b->time()), 5.0, 1e-6);
+	BOOST_CHECK_EQUAL(session->get_triggers(0).size(), 1u);
+
+	BOOST_REQUIRE(view->delete_data(pv::Session::DeleteOutside, ms(7), ms(3), false));
+	BOOST_CHECK(stored() == slice(4000, 8000));
+	BOOST_CHECK_CLOSE(in_ms(flag_a->time()), -2.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(flag_b->time()), 2.0, 1e-6);
+	BOOST_CHECK_SMALL(in_ms(view->cursors()->first()->time()), 1e-9);
+	BOOST_CHECK(session->get_triggers(0).empty());
+	BOOST_CHECK_CLOSE(in_ms(-view->zero_offset()), 1.0, 1e-6);
+
+	flag_a->set_color(QColor("#123456"));
+	flag_a->set_note("first edge");
+	BOOST_CHECK(flag_a->color() == QColor("#123456"));
+
+	const QString path = QDir::tempPath() + "/risetime-test-flags-" +
+		QString::number(QCoreApplication::applicationPid()) + ".ini";
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		session->save_setup(settings);
+	}
+	pv::Session other(*manager, "Other");
+	const shared_ptr<pv::views::trace::View> other_view =
+		make_shared<pv::views::trace::View>(other, true);
+	other.register_view(other_view);
+	other.set_device(device);
+	{
+		QSettings settings(path, QSettings::IniFormat);
+		other.restore_setup(settings);
+	}
+	QFile::remove(path);
+
+	bool found = false;
+	for (const auto &flag : other_view->flags())
+		if (flag->note() == "first edge") {
+			found = true;
+			BOOST_CHECK(flag->color() == QColor("#123456"));
+		}
+	BOOST_CHECK(found);
 }
 
 BOOST_AUTO_TEST_CASE(InstantCaptureIgnoresTrigger)
