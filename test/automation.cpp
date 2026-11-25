@@ -31,6 +31,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
+#include <QMap>
 #include <QNetworkAccessManager>
 #include <QNetworkInterface>
 #include <QNetworkReply>
@@ -720,14 +721,17 @@ BOOST_AUTO_TEST_CASE(McpTools)
 		{"protocolVersion", "2025-06-18"}, {"capabilities", QJsonObject()},
 		{"clientInfo", QJsonObject({{"name", "test"}, {"version", "1"}})}}));
 	QJsonObject result = reply.value("result").toObject();
-	BOOST_CHECK(result.value("protocolVersion").toString() == McpProtocolVersion);
+	BOOST_CHECK(result.value("protocolVersion").toString() == "2025-06-18");
 	BOOST_CHECK(result.value("capabilities").toObject().contains("tools"));
 	BOOST_CHECK(result.value("serverInfo").toObject().value("name").toString() ==
 		"Risetime");
 
 	reply = call(message(1, "initialize", {{"protocolVersion", "2099-01-01"}}));
 	BOOST_CHECK(reply.value("result").toObject().value("protocolVersion")
-		.toString() == McpProtocolVersion);
+		.toString() == McpLegacyProtocolVersion);
+	reply = call(message(1, "initialize", {{"protocolVersion", "2025-11-25"}}));
+	BOOST_CHECK(reply.value("result").toObject().value("protocolVersion")
+		.toString() == "2025-11-25");
 	reply = call(message(1, "initialize", {{"protocolVersion", "2025-03-26"}}));
 	BOOST_CHECK(reply.value("result").toObject().value("protocolVersion")
 		.toString() == "2025-03-26");
@@ -789,6 +793,145 @@ BOOST_AUTO_TEST_CASE(McpTools)
 
 	reply = call(message(7, "resources/list"));
 	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32601);
+}
+
+BOOST_AUTO_TEST_CASE(McpStateless)
+{
+	RequestHandler handler(*commands, 4711);
+
+	const QString version = McpProtocolVersion;
+	BOOST_CHECK(version == "2026-07-28");
+
+	const auto send = [&](const QString &method, QJsonObject params,
+		const QMap<QByteArray, QByteArray> &headers, int &status,
+		const QString &body_version = McpProtocolVersion, bool with_id = true) {
+		if (!body_version.isEmpty())
+			params["_meta"] = QJsonObject({
+				{"io.modelcontextprotocol/protocolVersion", body_version},
+				{"io.modelcontextprotocol/clientCapabilities", QJsonObject()}});
+
+		QJsonObject message({{"jsonrpc", "2.0"}, {"method", method},
+			{"params", params}});
+		if (with_id)
+			message["id"] = 9;
+
+		HttpRequest r;
+		r.method = "POST";
+		r.path = "/mcp";
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["content-type"] = "application/json";
+		r.headers["accept"] = "application/json, text/event-stream";
+		for (auto it = headers.begin(); it != headers.end(); ++it)
+			r.headers[it.key()] = it.value();
+		r.body = QJsonDocument(message).toJson();
+
+		const HttpResponse response = handler.handle(r);
+		status = response.status;
+		return QJsonDocument::fromJson(response.body).object();
+	};
+	const auto headers = [&](const QByteArray &method, const QByteArray &name = "") {
+		QMap<QByteArray, QByteArray> result;
+		result["mcp-protocol-version"] = McpProtocolVersion;
+		result["mcp-method"] = method;
+		if (!name.isEmpty())
+			result["mcp-name"] = name;
+		return result;
+	};
+
+	int status = 0;
+	QJsonObject reply = send("server/discover", {}, headers("server/discover"), status);
+	BOOST_CHECK_EQUAL(status, 200);
+	QJsonObject result = reply.value("result").toObject();
+	BOOST_CHECK(result.value("resultType").toString() == "complete");
+	BOOST_CHECK(result.value("supportedVersions").toArray().contains(version));
+	BOOST_CHECK(result.value("supportedVersions").toArray().contains("2025-06-18"));
+	BOOST_CHECK(result.value("capabilities").toObject().contains("tools"));
+	BOOST_CHECK(result.value("_meta").toObject()
+		.value("io.modelcontextprotocol/serverInfo").toObject()
+		.value("name").toString() == "Risetime");
+	BOOST_CHECK(result.value("ttlMs").isDouble());
+	BOOST_CHECK(result.value("cacheScope").toString() == "public");
+
+	reply = send("tools/list", {}, headers("tools/list"), status);
+	BOOST_CHECK_EQUAL(status, 200);
+	result = reply.value("result").toObject();
+	BOOST_CHECK(result.value("resultType").toString() == "complete");
+	BOOST_CHECK(result.value("ttlMs").isDouble());
+	BOOST_CHECK(result.value("cacheScope").toString() == "public");
+	BOOST_CHECK_EQUAL(result.value("tools").toArray().size(),
+		(int)Commands::commands().size());
+
+	reply = send("tools/call", {{"name", "app_info"}, {"arguments", QJsonObject()}},
+		headers("tools/call", "app_info"), status);
+	BOOST_CHECK_EQUAL(status, 200);
+	result = reply.value("result").toObject();
+	BOOST_CHECK(result.value("resultType").toString() == "complete");
+	BOOST_CHECK(!result.value("isError").toBool());
+	BOOST_CHECK(result.value("structuredContent").toObject()
+		.value("interface_version").toString() == InterfaceVersion);
+
+	reply = send("tools/call", {{"name", "close_capture"},
+		{"arguments", QJsonObject({{"capture_id", 77}})}},
+		headers("tools/call", "close_capture"), status);
+	BOOST_CHECK_EQUAL(status, 200);
+	BOOST_CHECK(reply.value("result").toObject().value("isError").toBool());
+
+	reply = send("tools/call", {{"name", "app_info"}},
+		headers("tools/call", "list_devices"), status);
+	BOOST_CHECK_EQUAL(status, 400);
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32020);
+	BOOST_CHECK(reply.value("error").toObject().value("message").toString()
+		.contains("Mcp-Name"));
+
+	reply = send("tools/call", {{"name", "app_info"}}, headers("tools/call"), status);
+	BOOST_CHECK_EQUAL(status, 400);
+
+	reply = send("tools/list", {}, headers("tools/call"), status);
+	BOOST_CHECK_EQUAL(status, 400);
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32020);
+
+	QMap<QByteArray, QByteArray> no_version = headers("tools/list");
+	no_version.remove("mcp-protocol-version");
+	reply = send("tools/list", {}, no_version, status);
+	BOOST_CHECK_EQUAL(status, 400);
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32020);
+
+	reply = send("tools/list", {}, headers("tools/list"), status, "2025-11-25");
+	BOOST_CHECK_EQUAL(status, 400);
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32020);
+
+	QMap<QByteArray, QByteArray> future = headers("tools/list");
+	future["mcp-protocol-version"] = "2031-01-01";
+	reply = send("tools/list", {}, future, status, "2031-01-01");
+	BOOST_CHECK_EQUAL(status, 400);
+	const QJsonObject version_error = reply.value("error").toObject();
+	BOOST_CHECK_EQUAL(version_error.value("code").toInt(), -32022);
+	BOOST_CHECK(version_error.value("data").toObject().value("requested")
+		.toString() == "2031-01-01");
+	BOOST_CHECK(version_error.value("data").toObject().value("supported")
+		.toArray().contains(version));
+
+	reply = send("ping", {}, headers("ping"), status);
+	BOOST_CHECK_EQUAL(status, 404);
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32601);
+
+	send("notifications/cancelled", {}, headers("notifications/cancelled"), status,
+		McpProtocolVersion, false);
+	BOOST_CHECK_EQUAL(status, 202);
+
+	QMap<QByteArray, QByteArray> legacy;
+	legacy["mcp-protocol-version"] = "2025-06-18";
+	reply = send("tools/list", {}, legacy, status, "");
+	BOOST_CHECK_EQUAL(status, 200);
+	BOOST_CHECK(!reply.value("result").toObject().contains("resultType"));
+	BOOST_CHECK_EQUAL(reply.value("result").toObject().value("tools").toArray().size(),
+		(int)Commands::commands().size());
+
+	reply = send("tools/list", {}, {}, status, "");
+	BOOST_CHECK_EQUAL(status, 200);
+	reply = send("ping", {}, {}, status, "");
+	BOOST_CHECK_EQUAL(status, 200);
+	BOOST_CHECK(reply.contains("result"));
 }
 
 BOOST_AUTO_TEST_CASE(HttpServerOnLoopback)

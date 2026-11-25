@@ -79,6 +79,40 @@ class McpClient:
         return json.loads(result['content'][0]['text'])
 
 
+class McpStatelessClient:
+    VERSION = '2026-07-28'
+
+    def __init__(self, port):
+        self.port = port
+        self.next_id = 1
+        info = self.request('server/discover', {})
+        assert self.VERSION in info['supportedVersions'], info
+        assert info['resultType'] == 'complete', info
+
+    def request(self, method, params, name=None):
+        params = dict(params, _meta={
+            'io.modelcontextprotocol/protocolVersion': self.VERSION,
+            'io.modelcontextprotocol/clientCapabilities': {}})
+        headers = {'MCP-Protocol-Version': self.VERSION, 'Mcp-Method': method,
+                   'Accept': 'application/json, text/event-stream'}
+        if name:
+            headers['Mcp-Name'] = name
+        status, reply = post(self.port, '/mcp', {
+            'jsonrpc': '2.0', 'id': self.next_id, 'method': method,
+            'params': params}, headers)
+        self.next_id += 1
+        assert status == 200 and 'error' not in reply, (status, reply)
+        return reply['result']
+
+    def tools(self):
+        return [tool['name'] for tool in self.request('tools/list', {})['tools']]
+
+    def call(self, name, **params):
+        result = self.request('tools/call', {'name': name, 'arguments': params}, name)
+        assert result['resultType'] == 'complete' and not result['isError'], result
+        return result['structuredContent']
+
+
 def scenario(client, directory, label):
     info = client.call('app_info')
     assert info['interface_version'] == '1.0.0', info
@@ -176,6 +210,13 @@ def main():
             with open(rpc_raw, 'rb') as first, open(mcp_raw, 'rb') as second:
                 assert first.read() == second.read(), 'the two forms differ'
             assert rpc_table == mcp_table, 'the two tables differ'
+
+            stateless = McpStatelessClient(port)
+            assert stateless.tools() == mcp.tools(), 'tool lists differ'
+            new_raw, new_table = scenario(stateless, directory, 'mcp2026')
+            with open(rpc_raw, 'rb') as first, open(new_raw, 'rb') as second:
+                assert first.read() == second.read(), 'stateless form differs'
+            assert rpc_table == new_table, 'stateless table differs'
 
         assert process.poll() is None, 'the application exited'
     finally:

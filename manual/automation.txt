@@ -5,7 +5,9 @@ two forms on one port:
 
 * a JSON-RPC 2.0 interface over HTTP, at the path `/rpc`, for scripts in any language;
 * a Model Context Protocol (MCP) server over the Streamable HTTP transport, at the path `/mcp`,
-  for AI tools. It is written against MCP specification version 2025-06-18.
+  for AI tools. It follows MCP specification version 2026-07-28, in which every request carries
+  its protocol version and there is no handshake, and it also accepts clients that start with
+  the `initialize` handshake of versions 2025-11-25, 2025-06-18 and 2025-03-26.
 
 The server is only part of builds made with `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later
 with the Qt HttpServer module.

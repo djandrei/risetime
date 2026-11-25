@@ -27,7 +27,18 @@
 namespace pv {
 namespace automation {
 
-const char *const McpProtocolVersion = "2025-06-18";
+const char *const McpProtocolVersion = "2026-07-28";
+const char *const McpLegacyProtocolVersion = "2025-11-25";
+
+static const QStringList LegacyVersions = {"2025-11-25", "2025-06-18", "2025-03-26"};
+
+static const char *const MetaProtocolVersion =
+	"io.modelcontextprotocol/protocolVersion";
+static const char *const MetaServerInfo = "io.modelcontextprotocol/serverInfo";
+
+static const int HeaderMismatch = -32020;
+static const int UnsupportedProtocolVersion = -32022;
+static const int ToolListLifetime = 3600000;
 const quint16 DefaultPort = 47810;
 
 const qint64 RequestHandler::MaxBodySize = 1024 * 1024;
@@ -129,6 +140,7 @@ HttpResponse RequestHandler::handle(const HttpRequest &request)
 
 	QJsonObject reply;
 	bool respond = true;
+	int status = 200;
 
 	QJsonParseError parse_error;
 	const QJsonDocument document =
@@ -145,12 +157,12 @@ HttpResponse RequestHandler::handle(const HttpRequest &request)
 	else if (request.path == "/rpc")
 		reply = handle_rpc(document.object(), respond);
 	else
-		reply = handle_mcp(document.object(), respond);
+		reply = handle_mcp(request, document.object(), respond, status);
 
 	if (!respond)
 		return {202, "text/plain", ""};
 
-	return {200, "application/json",
+	return {status, "application/json",
 		QJsonDocument(reply).toJson(QJsonDocument::Compact)};
 }
 
@@ -186,13 +198,179 @@ QJsonObject RequestHandler::handle_rpc(const QJsonObject &message,
 	return rpc_result(id, result);
 }
 
-QJsonObject RequestHandler::handle_mcp(const QJsonObject &message,
-	bool &respond)
+static QJsonObject server_info()
+{
+	QJsonObject info;
+	info["name"] = PV_TITLE;
+	info["version"] = PV_VERSION_STRING;
+	return info;
+}
+
+QJsonObject RequestHandler::list_tools(bool modern) const
+{
+	QJsonArray tools;
+	for (const Command &command : Commands::commands()) {
+		QJsonObject tool;
+		tool["name"] = command.name;
+		tool["description"] = command.description;
+		tool["inputSchema"] = Commands::input_schema(command);
+		tools.append(tool);
+	}
+
+	QJsonObject result;
+	result["tools"] = tools;
+	if (modern) {
+		result["resultType"] = "complete";
+		result["ttlMs"] = ToolListLifetime;
+		result["cacheScope"] = "public";
+	}
+	return result;
+}
+
+QJsonObject RequestHandler::call_tool(const QJsonValue &id,
+	const QJsonObject &params, bool modern)
+{
+	const QString name = params.value("name").toString();
+	if (!Commands::find_command(name))
+		return rpc_error(id, InvalidParams,
+			QString("Unknown tool %1.").arg(name), ErrorInvalidRequest);
+
+	if (params.contains("arguments") && !params.value("arguments").isObject())
+		return rpc_error(id, InvalidParams,
+			"arguments must be an object.", ErrorInvalidRequest);
+
+	CommandError error;
+	const QJsonValue value =
+		commands_.execute(name, params.value("arguments").toObject(), error);
+
+	QJsonObject text;
+	text["type"] = "text";
+
+	QJsonObject result;
+	if (error.failed()) {
+		text["text"] = error.error_class + ": " + error.message;
+		result["isError"] = true;
+	} else {
+		const QJsonObject object = value.toObject();
+		text["text"] = QString::fromUtf8(
+			QJsonDocument(object).toJson(QJsonDocument::Compact));
+		result["structuredContent"] = object;
+		result["isError"] = false;
+	}
+	result["content"] = QJsonArray({text});
+	if (modern)
+		result["resultType"] = "complete";
+
+	return rpc_result(id, result);
+}
+
+QJsonObject RequestHandler::handle_modern_mcp(const HttpRequest &request,
+	const QJsonObject &message, bool &respond, int &status)
 {
 	const QJsonValue id = message.value("id");
 	const QString method = message.value("method").toString();
 	const QJsonObject params = message.value("params").toObject();
 	respond = message.contains("id");
+
+	const QString header_version =
+		QString::fromLatin1(request.headers.value("mcp-protocol-version"));
+	const QJsonObject meta = params.value("_meta").toObject();
+	const QString meta_version = meta.value(MetaProtocolVersion).toString();
+
+	const auto mismatch = [&](const QString &text) {
+		status = 400;
+		respond = true;
+		return rpc_error(id, HeaderMismatch, "Header mismatch: " + text);
+	};
+
+	if (header_version.isEmpty())
+		return mismatch("the MCP-Protocol-Version header is missing");
+	if (meta_version.isEmpty())
+		return mismatch(QString("params._meta has no %1").arg(MetaProtocolVersion));
+	if (header_version != meta_version)
+		return mismatch(QString("MCP-Protocol-Version header value '%1' does "
+			"not match body value '%2'").arg(header_version, meta_version));
+
+	if (header_version != McpProtocolVersion) {
+		QJsonObject data;
+		data["supported"] = QJsonArray::fromStringList(
+			QStringList({McpProtocolVersion}) + LegacyVersions);
+		data["requested"] = header_version;
+		QJsonObject error;
+		error["code"] = UnsupportedProtocolVersion;
+		error["message"] = "Unsupported protocol version";
+		error["data"] = data;
+		QJsonObject reply;
+		reply["jsonrpc"] = "2.0";
+		reply["id"] = id;
+		reply["error"] = error;
+		status = 400;
+		respond = true;
+		return reply;
+	}
+
+	if (method.startsWith("notifications/")) {
+		respond = false;
+		return QJsonObject();
+	}
+
+	const QString header_method =
+		QString::fromUtf8(request.headers.value("mcp-method"));
+	if (header_method != method)
+		return mismatch(QString("Mcp-Method header value '%1' does not match "
+			"body value '%2'").arg(header_method, method));
+
+	if (method == "tools/call") {
+		const QString header_name =
+			QString::fromUtf8(request.headers.value("mcp-name"));
+		const QString name = params.value("name").toString();
+		if (header_name != name)
+			return mismatch(QString("Mcp-Name header value '%1' does not match "
+				"body value '%2'").arg(header_name, name));
+
+		return call_tool(id, params, true);
+	}
+
+	if (method == "server/discover") {
+		QJsonObject capabilities;
+		capabilities["tools"] = QJsonObject();
+		QJsonObject result_meta;
+		result_meta[MetaServerInfo] = server_info();
+
+		QJsonObject result;
+		result["resultType"] = "complete";
+		result["supportedVersions"] = QJsonArray::fromStringList(
+			QStringList({McpProtocolVersion}) + LegacyVersions);
+		result["capabilities"] = capabilities;
+		result["_meta"] = result_meta;
+		result["ttlMs"] = ToolListLifetime;
+		result["cacheScope"] = "public";
+		return rpc_result(id, result);
+	}
+
+	if (method == "tools/list")
+		return rpc_result(id, list_tools(true));
+
+	status = 404;
+	return rpc_error(id, MethodNotFound, QString("Unknown method %1.").arg(method));
+}
+
+QJsonObject RequestHandler::handle_mcp(const HttpRequest &request,
+	const QJsonObject &message, bool &respond, int &status)
+{
+	const QJsonValue id = message.value("id");
+	const QString method = message.value("method").toString();
+	const QJsonObject params = message.value("params").toObject();
+	respond = message.contains("id");
+
+	const QString header_version =
+		QString::fromLatin1(request.headers.value("mcp-protocol-version"));
+	const bool modern_body = params.value("_meta").toObject()
+		.contains(MetaProtocolVersion);
+
+	if ((method != "initialize") && (modern_body ||
+		(!header_version.isEmpty() && !LegacyVersions.contains(header_version))))
+		return handle_modern_mcp(request, message, respond, status);
 
 	if (method == "initialize") {
 		const QString requested = params.value("protocolVersion").toString();
@@ -201,15 +379,12 @@ QJsonObject RequestHandler::handle_mcp(const QJsonObject &message,
 		tools["listChanged"] = false;
 		QJsonObject capabilities;
 		capabilities["tools"] = tools;
-		QJsonObject server_info;
-		server_info["name"] = PV_TITLE;
-		server_info["version"] = PV_VERSION_STRING;
 
 		QJsonObject result;
-		result["protocolVersion"] = (requested == "2025-03-26") ?
-			requested : QString(McpProtocolVersion);
+		result["protocolVersion"] = LegacyVersions.contains(requested) ?
+			requested : QString(McpLegacyProtocolVersion);
 		result["capabilities"] = capabilities;
-		result["serverInfo"] = server_info;
+		result["serverInfo"] = server_info();
 		return rpc_result(id, result);
 	}
 
@@ -221,52 +396,11 @@ QJsonObject RequestHandler::handle_mcp(const QJsonObject &message,
 		return QJsonObject();
 	}
 
-	if (method == "tools/list") {
-		QJsonArray tools;
-		for (const Command &command : Commands::commands()) {
-			QJsonObject tool;
-			tool["name"] = command.name;
-			tool["description"] = command.description;
-			tool["inputSchema"] = Commands::input_schema(command);
-			tools.append(tool);
-		}
+	if (method == "tools/list")
+		return rpc_result(id, list_tools(false));
 
-		QJsonObject result;
-		result["tools"] = tools;
-		return rpc_result(id, result);
-	}
-
-	if (method == "tools/call") {
-		const QString name = params.value("name").toString();
-		if (!Commands::find_command(name))
-			return rpc_error(id, InvalidParams,
-				QString("Unknown tool %1.").arg(name), ErrorInvalidRequest);
-
-		if (params.contains("arguments") && !params.value("arguments").isObject())
-			return rpc_error(id, InvalidParams,
-				"arguments must be an object.", ErrorInvalidRequest);
-
-		CommandError error;
-		const QJsonValue value =
-			commands_.execute(name, params.value("arguments").toObject(), error);
-
-		QJsonObject text;
-		text["type"] = "text";
-
-		QJsonObject result;
-		if (error.failed()) {
-			text["text"] = error.error_class + ": " + error.message;
-			result["isError"] = true;
-		} else {
-			const QJsonObject object = value.toObject();
-			text["text"] = QString::fromUtf8(
-				QJsonDocument(object).toJson(QJsonDocument::Compact));
-			result["structuredContent"] = object;
-			result["isError"] = false;
-		}
-		result["content"] = QJsonArray({text});
-		return rpc_result(id, result);
-	}
+	if (method == "tools/call")
+		return call_tool(id, params, false);
 
 	return rpc_error(id, MethodNotFound,
 		QString("Unknown method %1.").arg(method));

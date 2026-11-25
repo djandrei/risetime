@@ -29,6 +29,7 @@ namespace automation {
 class Commands;
 
 extern const char *const McpProtocolVersion;
+extern const char *const McpLegacyProtocolVersion;
 extern const quint16 DefaultPort;
 
 struct HttpRequest
@@ -60,7 +61,13 @@ public:
 private:
 	bool rejected(const HttpRequest &request, HttpResponse &response) const;
 	QJsonObject handle_rpc(const QJsonObject &message, bool &respond);
-	QJsonObject handle_mcp(const QJsonObject &message, bool &respond);
+	QJsonObject handle_mcp(const HttpRequest &request,
+		const QJsonObject &message, bool &respond, int &status);
+	QJsonObject handle_modern_mcp(const HttpRequest &request,
+		const QJsonObject &message, bool &respond, int &status);
+	QJsonObject call_tool(const QJsonValue &id, const QJsonObject &params,
+		bool modern);
+	QJsonObject list_tools(bool modern) const;
 
 private:
 	Commands &commands_;
