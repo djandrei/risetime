@@ -14,105 +14,105 @@
     <message>
         <location filename="../pv/extensions/extension.cpp" line="+55"/>
         <source>The file %1 is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 がありません。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The file %1 is not valid: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 は無効です：%2</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>The description has no name.</source>
-        <translation type="unfinished"></translation>
+        <translation>記述に名前がありません。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The type must be &quot;measurement&quot; or &quot;decoder&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>type は &quot;measurement&quot; または &quot;decoder&quot; である必要があります。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The input must be &quot;digital&quot; or &quot;analog&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>input は &quot;digital&quot; または &quot;analog&quot; である必要があります。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The entry file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>エントリファイルがありません。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>A decoder extension needs __init__.py and pd.py.</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダー拡張機能には __init__.py と pd.py が必要です。</translation>
     </message>
     <message>
         <location line="+51"/>
         <location line="+105"/>
         <source>The directory %1 could not be created.</source>
-        <translation type="unfinished"></translation>
+        <translation>ディレクトリ %1 を作成できませんでした。</translation>
     </message>
     <message>
         <location line="-91"/>
         <source>The file %1 could not be copied.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 をコピーできませんでした。</translation>
     </message>
     <message>
         <location line="+18"/>
         <location line="+113"/>
         <source>&quot;%1&quot; is not a usable extension directory name.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; は拡張機能のディレクトリ名として使用できません。</translation>
     </message>
     <message>
         <location line="-105"/>
         <source>An extension named %1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 という名前の拡張機能は既にインストールされています。</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>The archive could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブを開けませんでした。</translation>
     </message>
     <message>
         <location line="+21"/>
         <source>The archive could not be read.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブを読み込めませんでした。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The archive contains the unsafe path &quot;%1&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブに安全でないパス &quot;%1&quot; が含まれています。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive must contain exactly one directory.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブにはディレクトリを1つだけ含める必要があります。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive entry &quot;%1&quot; is too large.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブのエントリ &quot;%1&quot; は大きすぎます。</translation>
     </message>
     <message>
         <location line="+13"/>
         <location line="+11"/>
         <source>The archive entry &quot;%1&quot; could not be unpacked.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブのエントリ &quot;%1&quot; を展開できませんでした。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>アーカイブが空です。</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>The extension %1 could not be removed.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能 %1 を削除できませんでした。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The extension %1 is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能 %1 はインストールされていません。</translation>
     </message>
 </context>
 <context>
@@ -125,10 +125,10 @@
     <message>
         <location line="+27"/>
         <source>sigrok Sessions</source>
-        <translation type="unfinished"></translation>
+        <translation>sigrok セッション</translation>
     </message>
     <message>
-        <location filename="../pv/backend/device.cpp" line="+35"/>
+        <location filename="../pv/backend/device.cpp" line="+45"/>
         <source>Querying config key %1 is not allowed</source>
         <translation></translation>
     </message>
@@ -140,22 +140,22 @@
     <message>
         <location filename="../pv/backend/dsl/backend.cpp" line="+172"/>
         <source>The DreamSourceLab device is a USB 3.0 device connected to a USB 2.0 port. Its sample rate is limited.</source>
-        <translation type="unfinished"></translation>
+        <translation>DreamSourceLab デバイスは USB 3.0 デバイスですが、USB 2.0 ポートに接続されています。サンプルレートが制限されます。</translation>
     </message>
     <message>
         <location line="+119"/>
         <source>DSView Sessions</source>
-        <translation type="unfinished"></translation>
+        <translation>DSView セッション</translation>
     </message>
     <message>
-        <location filename="../pv/backend/dsl/device.cpp" line="+983"/>
+        <location filename="../pv/backend/dsl/device.cpp" line="+1205"/>
         <source>The DreamSourceLab device reported a data overflow</source>
-        <translation type="unfinished"></translation>
+        <translation>DreamSourceLab デバイスがデータオーバーフローを報告しました</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="+484"/>
         <source>Automation on 127.0.0.1:%1</source>
-        <translation type="unfinished"></translation>
+        <translation>オートメーション 127.0.0.1:%1</translation>
     </message>
 </context>
 <context>
@@ -201,7 +201,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location filename="../pv/mainwindow.cpp" line="+75"/>
         <source>Risetime</source>
-        <translation type="unfinished"></translation>
+        <translation>Risetime</translation>
     </message>
     <message>
         <location line="+231"/>
@@ -211,12 +211,12 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source>Measure</source>
-        <translation type="unfinished"></translation>
+        <translation>測定</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>検索</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -281,9 +281,9 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::Session</name>
     <message>
-        <location filename="../pv/session.cpp" line="+253"/>
+        <location filename="../pv/session.cpp" line="+256"/>
         <source>No device</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスなし</translation>
     </message>
     <message>
         <location line="+265"/>
@@ -304,7 +304,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+22"/>
         <source>Failed to change the device mode</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスモードの変更に失敗しました</translation>
     </message>
     <message>
         <location line="+71"/>
@@ -327,24 +327,24 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>アクティブなデバイスが設定されていないため、取得を開始できません。</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+24"/>
         <source>No channels enabled.</source>
         <translation>チャネルが有効になっていません。</translation>
     </message>
     <message>
         <location line="+552"/>
         <source>The memory buffer is too small for the trigger&apos;s before and after durations.</source>
-        <translation type="unfinished"></translation>
+        <translation>メモリバッファが小さすぎて、トリガー前後の時間を保持できません。</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>The protocol trigger needs a decoder and a text to look for.</source>
-        <translation type="unfinished"></translation>
+        <translation>プロトコルトリガーには、デコーダーと検索するテキストが必要です。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>The device cannot capture continuously, which loop mode and software triggers need.</source>
-        <translation type="unfinished"></translation>
+        <translation>このデバイスは連続キャプチャができません。ループモードとソフトウェアトリガーには連続キャプチャが必要です。</translation>
     </message>
     <message>
         <location line="+94"/>
@@ -354,15 +354,25 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+2"/>
         <source>The memory buffer limit was reached, acquisition stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>メモリバッファの上限に達したため、取得が停止しました。</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>A decoder could not keep up with the capture, acquisition stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーがキャプチャに追いつけなかったため、取得が停止しました。</translation>
     </message>
     <message>
-        <location line="+420"/>
+        <location line="+163"/>
+        <source>The device has no oscilloscope settings to adjust.</source>
+        <translation>このデバイスには調整できるオシロスコープ設定がありません。</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>No enabled channel has a vertical scale to adjust.</source>
+        <translation>垂直スケールを調整できる有効なチャネルがありません。</translation>
+    </message>
+    <message>
+        <location line="+412"/>
         <source>Can&apos;t handle more than 64 logic channels.</source>
         <translation>64を超えるロジックチャネルを処理することはできません。</translation>
     </message>
@@ -402,293 +412,293 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location filename="../pv/automation/commands.cpp" line="+277"/>
         <source>%1: unknown parameter; the command takes none.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: 不明なパラメータです。このコマンドにパラメータはありません。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>%1: unknown parameter; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: 不明なパラメータです。使用できるのは %2 です。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1: the parameter is required.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: このパラメータは必須です。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1: the value must be of type %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: 値は %2 型である必要があります。</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>%1: &quot;%2&quot; is not allowed; allowed are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: &quot;%2&quot; は使用できません。使用できるのは %3 です。</translation>
     </message>
     <message>
         <location line="+38"/>
         <source>Unknown command %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>不明なコマンド %1 です。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Out of memory.</source>
-        <translation type="unfinished"></translation>
+        <translation>メモリが不足しています。</translation>
     </message>
     <message>
         <location line="+48"/>
         <source>capture_id: there is no capture %1; no capture is open.</source>
-        <translation type="unfinished"></translation>
+        <translation>capture_id: キャプチャ %1 はありません。開いているキャプチャはありません。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>capture_id: there is no capture %1; open captures are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>capture_id: キャプチャ %1 はありません。開いているキャプチャは %2 です。</translation>
     </message>
     <message>
         <location line="+112"/>
         <source>%1: there is no channel &quot;%2&quot;; the channels are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: チャネル &quot;%2&quot; はありません。チャネルは %3 です。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>samplerate: the value must be greater than 0.</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate: 値は 0 より大きい必要があります。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>samplerate: the device does not accept %1 Hz; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate: デバイスは %1 Hz を受け付けません。使用できるのは %2 です。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>samplerate: the device does not accept %1 Hz (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate: デバイスは %1 Hz を受け付けません (%2)。</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>channels: at least one channel is needed; the channels are %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels: 少なくとも1つのチャネルが必要です。チャネルは %1 です。</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>glitch_filters: the width for %1 must be a number of seconds, 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>glitch_filters: %1 の幅は 0 以上の秒数である必要があります。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>buffer_mb: the value must be between 1 and 65536.</source>
-        <translation type="unfinished"></translation>
+        <translation>buffer_mb: 値は 1 から 65536 の範囲である必要があります。</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>sample_count: the value must be 1 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>sample_count: 値は 1 以上である必要があります。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>duration_ms: the value must be greater than 0 and the device must have a sample rate.</source>
-        <translation type="unfinished"></translation>
+        <translation>duration_ms: 値は 0 より大きく、デバイスにサンプルレートがある必要があります。</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>trigger: the type must be given; allowed are simple, pulse.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger: type を指定する必要があります。使用できるのは simple, pulse です。</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>trigger: only allowed with mode triggered.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger: mode が triggered の場合のみ使用できます。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The device cannot capture without a sample limit; use mode timed.</source>
-        <translation type="unfinished"></translation>
+        <translation>このデバイスはサンプル数の制限なしではキャプチャできません。mode timed を使用してください。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The device cannot capture continuously, which a pulse trigger needs.</source>
-        <translation type="unfinished"></translation>
+        <translation>このデバイスは連続キャプチャができません。パルストリガーには連続キャプチャが必要です。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>trigger: unknown entry %1; allowed are type, channel, polarity, min_us, max_us, before_ms, after_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger: 不明な項目 %1 です。使用できるのは type, channel, polarity, min_us, max_us, before_ms, after_ms です。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>trigger.polarity: &quot;%1&quot; is not allowed; allowed are high, low.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.polarity: &quot;%1&quot; は使用できません。使用できるのは high, low です。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>trigger.%1: the value must be a number, 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.%1: 値は 0 以上の数値である必要があります。</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>sample_count: this mode needs sample_count or duration_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>sample_count: このモードには sample_count または duration_ms が必要です。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The device does not accept a sample count of %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスはサンプル数 %1 を受け付けません (%2)。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>trigger.conditions: at least one channel condition is needed; allowed conditions are %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.conditions: 少なくとも1つのチャネル条件が必要です。使用できる条件は %1 です。</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>trigger.conditions: &quot;%1&quot; is not allowed for %2; allowed are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.conditions: &quot;%1&quot; は %2 には使用できません。使用できるのは %3 です。</translation>
     </message>
     <message>
         <location line="+35"/>
         <source>device_id: there is no device &quot;%1&quot;; no device is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>device_id: デバイス &quot;%1&quot; はありません。接続されているデバイスはありません。</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>device_id: there is no device &quot;%1&quot;; device ids are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>device_id: デバイス &quot;%1&quot; はありません。デバイス ID は %2 です。</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>The device could not be opened: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスを開くことができませんでした：%1</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>The device could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスを開くことができませんでした。</translation>
     </message>
     <message>
         <location line="+53"/>
         <source>timeout_ms: the value must be 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>timeout_ms: 値は 0 以上である必要があります。</translation>
     </message>
     <message>
         <location line="+26"/>
         <source>path: the file %1 does not exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>path: ファイル %1 は存在しません。</translation>
     </message>
     <message>
         <location line="+22"/>
         <location line="+15"/>
         <source>The file %1 could not be opened: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 を開けませんでした：%2</translation>
     </message>
     <message>
         <location line="-9"/>
         <location line="+16"/>
         <source>The file %1 could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 を開けませんでした。</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>The file %1 holds no samples.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 にはサンプルがありません。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The file %1 could not be read: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 を読み込めませんでした：%2</translation>
     </message>
     <message>
         <location line="+29"/>
         <source>format: &quot;%1&quot; is not an output module; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>format: &quot;%1&quot; は出力モジュールではありません。使用できるのは %2 です。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The capture is still running.</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプチャはまだ実行中です。</translation>
     </message>
     <message>
         <location line="+66"/>
         <source>end_ms: the range must have start_ms of 0 or more and end_ms greater than start_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>end_ms: 範囲は start_ms が 0 以上で、end_ms が start_ms より大きい必要があります。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>downsample_ratio: the value must be 1 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>downsample_ratio: 値は 1 以上である必要があります。</translation>
     </message>
     <message>
         <location line="+47"/>
         <source>decoder: &quot;%1&quot; is not an installed decoder.</source>
-        <translation type="unfinished"></translation>
+        <translation>decoder: &quot;%1&quot; はインストールされているデコーダーではありません。</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>options: the decoder has no option %1; it has none.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: このデコーダーにオプション %1 はありません。オプションはありません。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>options: the decoder has no option %1; its options are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: このデコーダーにオプション %1 はありません。オプションは %2 です。</translation>
     </message>
     <message>
         <location line="+26"/>
         <source>options: the value for %1 has the wrong type.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: %1 の値の型が正しくありません。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>options: the value for %1 is not allowed; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: %1 の値は使用できません。使用できるのは %2 です。</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>channels: the decoder has no channel %1; its channels are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels: このデコーダーにチャネル %1 はありません。チャネルは %2 です。</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>channels: there is no logic signal &quot;%1&quot;; the signals are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels: ロジック信号 &quot;%1&quot; はありません。信号は %2 です。</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>stack_on: there is no decoder %1 in this capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>stack_on: このキャプチャにデコーダー %1 はありません。</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>The decoder could not be added.</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーを追加できませんでした。</translation>
     </message>
     <message>
         <location line="+28"/>
         <location line="+28"/>
         <location line="+117"/>
         <source>This build has no protocol decoder support.</source>
-        <translation type="unfinished"></translation>
+        <translation>このビルドはプロトコルデコーダーに対応していません。</translation>
     </message>
     <message>
         <location line="-128"/>
         <location line="+28"/>
         <source>decoder_id: there is no decoder %1 in this capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>decoder_id: このキャプチャにデコーダー %1 はありません。</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>The decoder reported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーが報告しました：%1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The decoder did not finish in time.</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーが時間内に完了しませんでした。</translation>
     </message>
     <message>
         <location line="+27"/>
         <location line="+46"/>
         <source>path: the file %1 could not be written.</source>
-        <translation type="unfinished"></translation>
+        <translation>path: ファイル %1 に書き込めませんでした。</translation>
     </message>
 </context>
 <context>
@@ -727,10 +737,10 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>入力データなし</translation>
     </message>
     <message>
-        <location line="+965"/>
+        <location line="+984"/>
         <location line="+178"/>
         <source>The decoder fell behind the rolling capture buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーがローリングキャプチャバッファに追いつけませんでした</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -827,6 +837,44 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
 </context>
 <context>
+    <name>pv::dialogs::Calibration</name>
+    <message>
+        <location filename="../pv/dialogs/calibration.cpp" line="+42"/>
+        <source>Calibration</source>
+        <translation>校正</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Disconnect all probes before an automatic calibration. After starting it, run a capture; the device calibrates while the capture runs. Save the result in the device when it is done.</source>
+        <translation>自動校正の前にすべてのプローブを外してください。開始後にキャプチャを実行すると、キャプチャ中にデバイスが校正されます。完了したら結果をデバイスに保存してください。</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Gain</source>
+        <translation>ゲイン</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Offset</source>
+        <translation>オフセット</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Failed: %1</source>
+        <translation>失敗しました: %1</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Automatic calibration is armed. Run a capture now.</source>
+        <translation>自動校正の準備ができました。キャプチャを実行してください。</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done.</source>
+        <translation>完了しました。</translation>
+    </message>
+</context>
+<context>
     <name>pv::dialogs::Connect</name>
     <message>
         <location filename="../pv/dialogs/connect.cpp" line="+57"/>
@@ -894,13 +942,13 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
     <message>
         <location line="+10"/>
-        <location line="+505"/>
+        <location line="+509"/>
         <source>Decoders</source>
         <translation>デコーダー</translation>
     </message>
     <message>
-        <location line="-495"/>
-        <location line="+367"/>
+        <location line="-499"/>
+        <location line="+371"/>
         <location line="+14"/>
         <location line="+32"/>
         <location line="+4"/>
@@ -908,12 +956,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <location line="+6"/>
         <location line="+6"/>
         <source>Extensions</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能</translation>
     </message>
     <message>
-        <location line="-431"/>
+        <location line="-435"/>
         <source>Automation</source>
-        <translation type="unfinished"></translation>
+        <translation>オートメーション</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -942,7 +990,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+2"/>
         <source>(You may need to restart Risetime for all UI elements to update)</source>
-        <translation type="unfinished"></translation>
+        <translation>（すべてのUI要素を更新するには、Risetimeを再起動する必要がある場合があります）</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -972,17 +1020,17 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source> pt</source>
-        <translation type="unfinished"></translation>
+        <translation> pt</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>System default</source>
-        <translation type="unfinished"></translation>
+        <translation>システムのデフォルト</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>User interface font size</source>
-        <translation type="unfinished"></translation>
+        <translation>表示のフォントサイズ</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -1017,12 +1065,17 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source>Keep newest samples at the right edge in &amp;Loop mode</source>
-        <translation type="unfinished"></translation>
+        <translation>ループモードでは最新のサンプルを右端に保持(&amp;L)</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>&amp;Drag the view area to scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>ビューエリアをドラッグしてスクロールする(&amp;D)</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Put the trigger in the &amp;middle of oscilloscope captures</source>
+        <translation>オシロスコープのキャプチャでトリガーを中央に置く</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -1057,12 +1110,12 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source>Show pulse width, period, frequency and duty cycle under the mouse cursor</source>
-        <translation type="unfinished"></translation>
+        <translation>マウスカーソル位置のパルス幅、周期、周波数、デューティ比を表示する</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Keep active item on ruler selected when editing popup is closed</source>
-        <translation type="unfinished"></translation>
+        <translation>編集ポップアップを閉じても、ルーラー上のアクティブな項目を選択したままにする</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -1114,22 +1167,22 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+10"/>
         <source>Extensions add measurements and protocol decoders. The check box switches a measurement extension on or off. Decoder extensions are loaded when Risetime starts.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能は測定とプロトコルデコーダーを追加します。チェックボックスで測定拡張機能のオン/オフを切り替えます。デコーダー拡張機能は Risetime の起動時に読み込まれます。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Install from directory...</source>
-        <translation type="unfinished"></translation>
+        <translation>ディレクトリからインストール...</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Install from zip file...</source>
-        <translation type="unfinished"></translation>
+        <translation>zip ファイルからインストール...</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>New from template...</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートから新規作成...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1139,88 +1192,88 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+31"/>
         <source>%1 (%2, version %3, %4)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2, バージョン %3, %4)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>unknown</source>
-        <translation type="unfinished"></translation>
+        <translation>不明</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>installed by you</source>
-        <translation type="unfinished"></translation>
+        <translation>ユーザーがインストール</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>bundled</source>
-        <translation type="unfinished"></translation>
+        <translation>同梱</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>Extension directory</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能ディレクトリ</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>Extension archive</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能アーカイブ</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Zip files (*.zip)</source>
-        <translation type="unfinished"></translation>
+        <translation>Zip ファイル (*.zip)</translation>
     </message>
     <message>
         <location line="+14"/>
         <location line="+6"/>
         <source>New extension</source>
-        <translation type="unfinished"></translation>
+        <translation>新しい拡張機能</translation>
     </message>
     <message>
         <location line="-5"/>
         <source>Kind</source>
-        <translation type="unfinished"></translation>
+        <translation>種類</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Directory name (letters, digits, _ and -)</source>
-        <translation type="unfinished"></translation>
+        <translation>ディレクトリ名（英字、数字、_ および -）</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The template was not found.</source>
-        <translation type="unfinished"></translation>
+        <translation>テンプレートが見つかりませんでした。</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>The extension was created in %1</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能は %1 に作成されました</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>Bundled extensions cannot be removed; switch them off instead.</source>
-        <translation type="unfinished"></translation>
+        <translation>同梱の拡張機能は削除できません。代わりにオフにしてください。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Remove the extension %1 and its files?</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能 %1 とそのファイルを削除しますか？</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
-        <translation type="unfinished"></translation>
+        <translation>オートメーションサーバーを使用すると、このコンピューター上の他のプログラムから Risetime を制御できます（キャプチャの開始、ファイルの読み込み、保存、エクスポート）。ループバックアドレスでのみ待ち受け、パスワードはありません。このコンピューターのどのユーザーが実行するどのプログラムからもアクセスできます。変更は Risetime を次回起動したときに適用されます。</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Start the automation server with Risetime</source>
-        <translation type="unfinished"></translation>
+        <translation>Risetime と一緒にオートメーションサーバーを起動する</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>Port</source>
-        <translation type="unfinished"></translation>
+        <translation>ポート</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -1250,7 +1303,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+20"/>
         <source>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</translation>
     </message>
     <message>
         <location line="+209"/>
@@ -1258,7 +1311,10 @@ A human-readable form has been saved to disk and was written to the log. You may
 Should I set the user-adjustable colors to better suit your choice?
 
 Please keep in mind that Risetime may need a restart to display correctly.</source>
-        <translation type="unfinished"></translation>
+        <translation>ダークテーマを選択しました。
+選択に合わせてユーザー調整可能な色を設定しますか？
+
+正しく表示するには、Risetimeを再起動する必要がある場合があることに注意してください。</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -1266,7 +1322,10 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
 Should I set the user-adjustable colors to better suit your choice?
 
 Please keep in mind that Risetime may need a restart to display correctly.</source>
-        <translation type="unfinished"></translation>
+        <translation>明るいテーマを選択しました。
+選択に合わせてユーザー調整可能な色を設定しますか？
+
+正しく表示するには、Risetimeを再起動する必要がある場合があることに注意してください。</translation>
     </message>
     <message>
         <location line="-214"/>
@@ -1276,7 +1335,7 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
     <message>
         <location line="+1"/>
         <source>Based on sigrok PulseView,</source>
-        <translation type="unfinished"></translation>
+        <translation>sigrok PulseView をベースにしています。</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -1369,7 +1428,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 正しく表示するには、PulseViewを再起動する必要がある場合があることに注意してください。</translation>
     </message>
     <message>
-        <location line="+273"/>
+        <location line="+280"/>
         <source>Save Log</source>
         <translation>ログ保存</translation>
     </message>
@@ -1427,42 +1486,42 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/extensions/measurementhost.cpp" line="+66"/>
         <source>Unknown Python error</source>
-        <translation type="unfinished"></translation>
+        <translation>不明な Python エラー</translation>
     </message>
     <message>
         <location line="+86"/>
         <source>The Python interpreter is not available.</source>
-        <translation type="unfinished"></translation>
+        <translation>Python インタープリターを利用できません。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The entry file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>エントリファイルがありません。</translation>
     </message>
     <message>
         <location line="+29"/>
         <source>The extension has no function named measure.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能に measure という名前の関数がありません。</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>The extension did not return a dictionary.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能が辞書を返しませんでした。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The extension returned a name that is not text.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能がテキストではない名前を返しました。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The extension returned rules in the wrong form.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能が誤った形式のルールを返しました。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>The extension returned a value for &quot;%1&quot; that is not a number.</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能が &quot;%1&quot; に対して数値ではない値を返しました。</translation>
     </message>
 </context>
 <context>
@@ -1530,7 +1589,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location filename="../pv/prop/bool.cpp" line="+53"/>
         <location line="+31"/>
         <source>Querying config key %1 resulted in %2</source>
-        <translation type="unfinished"></translation>
+        <translation>構成キー %1 の問い合わせ結果は %2 でした</translation>
     </message>
 </context>
 <context>
@@ -1539,7 +1598,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location filename="../pv/prop/double.cpp" line="+67"/>
         <location line="+31"/>
         <source>Querying config key %1 resulted in %2</source>
-        <translation type="unfinished"></translation>
+        <translation>構成キー %1 の問い合わせ結果は %2 でした</translation>
     </message>
 </context>
 <context>
@@ -1548,7 +1607,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location filename="../pv/prop/enum.cpp" line="+115"/>
         <location line="+63"/>
         <source>Querying config key %1 resulted in %2</source>
-        <translation type="unfinished"></translation>
+        <translation>構成キー %1 の問い合わせ結果は %2 でした</translation>
     </message>
 </context>
 <context>
@@ -1557,7 +1616,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location filename="../pv/prop/int.cpp" line="+65"/>
         <location line="+64"/>
         <source>Querying config key %1 resulted in %2</source>
-        <translation type="unfinished"></translation>
+        <translation>構成キー %1 の問い合わせ結果は %2 でした</translation>
     </message>
 </context>
 <context>
@@ -1566,7 +1625,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location filename="../pv/prop/string.cpp" line="+61"/>
         <location line="+25"/>
         <source>Querying config key %1 resulted in %2</source>
-        <translation type="unfinished"></translation>
+        <translation>構成キー %1 の問い合わせ結果は %2 でした</translation>
     </message>
 </context>
 <context>
@@ -1625,37 +1684,37 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/subwindows/measure/subwindow.cpp" line="+86"/>
         <source>Rising</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち上がり</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Falling</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち下がり</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Either</source>
-        <translation type="unfinished"></translation>
+        <translation>両方</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>rising</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち上がり</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>falling</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち下がり</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>any</source>
-        <translation type="unfinished"></translation>
+        <translation>任意</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Marker distances</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカー間距離</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -1664,7 +1723,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location line="+20"/>
         <location line="+25"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>追加</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -1678,106 +1737,106 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="-86"/>
         <source>From</source>
-        <translation type="unfinished"></translation>
+        <translation>開始</translation>
     </message>
     <message>
         <location line="+2"/>
         <location line="+20"/>
         <location line="+22"/>
         <source>to</source>
-        <translation type="unfinished"></translation>
+        <translation>終了</translation>
     </message>
     <message>
         <location line="-37"/>
         <source>Markers</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカー</translation>
     </message>
     <message>
         <location line="+0"/>
         <location line="+45"/>
         <source>Distance</source>
-        <translation type="unfinished"></translation>
+        <translation>距離</translation>
     </message>
     <message>
         <location line="-41"/>
         <source>Edge statistics</source>
-        <translation type="unfinished"></translation>
+        <translation>エッジ統計</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>from</source>
-        <translation type="unfinished"></translation>
+        <translation>開始</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Channel and range</source>
-        <translation type="unfinished"></translation>
+        <translation>チャネルと範囲</translation>
     </message>
     <message>
         <location line="+0"/>
         <location line="+25"/>
         <source>Edges</source>
-        <translation type="unfinished"></translation>
+        <translation>エッジ</translation>
     </message>
     <message>
         <location line="-20"/>
         <source>Edge distance</source>
-        <translation type="unfinished"></translation>
+        <translation>エッジ間距離</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>after</source>
-        <translation type="unfinished"></translation>
+        <translation>基準</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Analog measurements</source>
-        <translation type="unfinished"></translation>
+        <translation>アナログ測定</translation>
     </message>
     <message>
         <location line="+10"/>
         <location line="+8"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>チャネル</translation>
     </message>
     <message>
         <location line="-8"/>
         <location line="+8"/>
         <location line="+18"/>
         <source>Values</source>
-        <translation type="unfinished"></translation>
+        <translation>値</translation>
     </message>
     <message>
         <location line="-20"/>
         <source>Range between the cursors (Shift-drag)</source>
-        <translation type="unfinished"></translation>
+        <translation>カーソル間の範囲（Shift+ドラッグ）</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>Extension measurements</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能による測定</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Measurement</source>
-        <translation type="unfinished"></translation>
+        <translation>測定</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>Capture notes</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプチャメモ</translation>
     </message>
     <message>
         <location line="+92"/>
         <location line="+16"/>
         <location line="+26"/>
         <source>Marker missing</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカーがありません</translation>
     </message>
     <message>
         <location line="-37"/>
         <source>%1 (%2 samples)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2 サンプル)</translation>
     </message>
     <message>
         <location line="+17"/>
@@ -1792,148 +1851,148 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location line="+6"/>
         <location line="+7"/>
         <location line="+49"/>
-        <location line="+223"/>
-        <location line="+166"/>
+        <location line="+224"/>
+        <location line="+186"/>
         <source>No data</source>
-        <translation type="unfinished"></translation>
+        <translation>データなし</translation>
     </message>
     <message>
-        <location line="-564"/>
+        <location line="-585"/>
         <source>%1 rising, %2 falling, %3 total</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち上がり %1、立ち下がり %2、合計 %3</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>No such edges</source>
-        <translation type="unfinished"></translation>
+        <translation>該当するエッジなし</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>%1 (%2 samples, from sample %3)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2 サンプル、サンプル %3 から)</translation>
     </message>
     <message>
         <location line="+37"/>
         <source>%1 rising, %2 falling</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち上がり %1、立ち下がり %2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Frequency %1</source>
-        <translation type="unfinished"></translation>
+        <translation>周波数 %1</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>High %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>High %1 %</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>High pulses %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>High パルス %1 ～ %2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Low pulses %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Low パルス %1 ～ %2</translation>
     </message>
     <message>
         <location line="+63"/>
         <source>Vmax %1, Vmin %2, Vp-p %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Vmax %1, Vmin %2, Vp-p %3</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Vmean %1, Vrms %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Vmean %1, Vrms %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Vhigh %1, Vlow %2, amplitude %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Vhigh %1, Vlow %2, 振幅 %3</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Overshoot +%1 %, -%2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>オーバーシュート +%1 %, -%2 %</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Frequency %1, period %2</source>
-        <translation type="unfinished"></translation>
+        <translation>周波数 %1、周期 %2</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Width +%1, -%2</source>
-        <translation type="unfinished"></translation>
+        <translation>幅 +%1, -%2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Duty +%1 %, -%2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>デューティ +%1 %, -%2 %</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Pulses %1, burst width %2</source>
-        <translation type="unfinished"></translation>
+        <translation>パルス数 %1、バースト幅 %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Rise time %1, fall time %2</source>
-        <translation type="unfinished"></translation>
+        <translation>立ち上がり時間 %1、立ち下がり時間 %2</translation>
     </message>
     <message>
         <location line="+1"/>
         <location line="+1"/>
         <source>n/a</source>
-        <translation type="unfinished"></translation>
+        <translation>n/a</translation>
     </message>
     <message>
         <location line="+87"/>
         <location line="+80"/>
         <source>start of data</source>
-        <translation type="unfinished"></translation>
+        <translation>データの先頭</translation>
     </message>
     <message>
         <location line="-19"/>
         <source>%1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ～ %2</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1, %2 to %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1, %2 ～ %3</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>%1 %2 to %3 %4 after %5</source>
-        <translation type="unfinished"></translation>
+        <translation>%5 の後 %1 %2 ～ %3 %4</translation>
     </message>
     <message>
         <location line="+60"/>
-        <location line="+176"/>
+        <location line="+197"/>
         <source>The extension is not installed</source>
-        <translation type="unfinished"></translation>
+        <translation>拡張機能がインストールされていません</translation>
     </message>
     <message>
-        <location line="-160"/>
+        <location line="-170"/>
         <source>%1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1, %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Running...</source>
-        <translation type="unfinished"></translation>
+        <translation>実行中...</translation>
     </message>
     <message>
-        <location line="+123"/>
+        <location line="+133"/>
         <source>Error: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>エラー：%1</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>%1 line at %2 %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 ライン %2 %3</translation>
     </message>
 </context>
 <context>
@@ -1941,236 +2000,236 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/subwindows/search/subwindow.cpp" line="+53"/>
         <source>Pattern</source>
-        <translation type="unfinished"></translation>
+        <translation>パターン</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Start from</source>
-        <translation type="unfinished"></translation>
+        <translation>開始位置</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Previous</source>
-        <translation type="unfinished"></translation>
+        <translation>前へ</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>次へ</translation>
     </message>
     <message>
         <location line="+32"/>
         <source>View position</source>
-        <translation type="unfinished"></translation>
+        <translation>ビュー位置</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Marker %1</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカー %1</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>X (don&apos;t care)</source>
-        <translation type="unfinished"></translation>
+        <translation>X (ドントケア)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>0 (low)</source>
-        <translation type="unfinished"></translation>
+        <translation>0 (Low)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>1 (high)</source>
-        <translation type="unfinished"></translation>
+        <translation>1 (High)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>R (rising edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>R (立ち上がりエッジ)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>F (falling edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>F (立ち下がりエッジ)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>C (either edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>C (両エッジ)</translation>
     </message>
     <message>
         <location line="+93"/>
         <source>Set a condition for at least one channel.</source>
-        <translation type="unfinished"></translation>
+        <translation>少なくとも1つのチャネルに条件を設定してください。</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>No match after sample %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>サンプル %1 より後に一致はありません。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>No match before sample %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>サンプル %1 より前に一致はありません。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Match at sample %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>サンプル %1 (%2) で一致しました。</translation>
     </message>
 </context>
 <context>
     <name>pv::subwindows::trigger::SubWindow</name>
     <message>
-        <location filename="../pv/subwindows/trigger/subwindow.cpp" line="+61"/>
+        <location filename="../pv/subwindows/trigger/subwindow.cpp" line="+64"/>
         <source>Simple trigger (set on each channel)</source>
-        <translation type="unfinished"></translation>
+        <translation>シンプルトリガー（各チャネルで設定）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Stage trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>ステージトリガー</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Serial trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>シリアルトリガー</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulse trigger (software)</source>
-        <translation type="unfinished"></translation>
+        <translation>パルストリガー（ソフトウェア）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Protocol trigger (software)</source>
-        <translation type="unfinished"></translation>
+        <translation>プロトコルトリガー（ソフトウェア）</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Conditions give one character per channel, highest channel first: X don&apos;t care, 0 low, 1 high, R rising, F falling, C either edge. Empty means all X.</source>
-        <translation type="unfinished"></translation>
+        <translation>条件はチャネルごとに1文字を、最上位チャネルから順に指定します：X ドントケア、0 Low、1 High、R 立ち上がり、F 立ち下がり、C 両エッジ。空の場合はすべて X になります。</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>Stages</source>
-        <translation type="unfinished"></translation>
+        <translation>ステージ数</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Conditions A</source>
-        <translation type="unfinished"></translation>
+        <translation>条件 A</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>A</source>
-        <translation type="unfinished"></translation>
+        <translation>A</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Combine</source>
-        <translation type="unfinished"></translation>
+        <translation>組み合わせ</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Conditions B</source>
-        <translation type="unfinished"></translation>
+        <translation>条件 B</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>B</source>
-        <translation type="unfinished"></translation>
+        <translation>B</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Count</source>
-        <translation type="unfinished"></translation>
+        <translation>回数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>連続</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>Start flag</source>
-        <translation type="unfinished"></translation>
+        <translation>スタートフラグ</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Stop flag</source>
-        <translation type="unfinished"></translation>
+        <translation>ストップフラグ</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Clock flag</source>
-        <translation type="unfinished"></translation>
+        <translation>クロックフラグ</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data channel</source>
-        <translation type="unfinished"></translation>
+        <translation>データチャネル</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data bits</source>
-        <translation type="unfinished"></translation>
+        <translation>データビット数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data value (X, 0, 1)</source>
-        <translation type="unfinished"></translation>
+        <translation>データ値 (X, 0, 1)</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>High pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>High パルス</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Low pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>Low パルス</translation>
     </message>
     <message>
         <location line="+6"/>
         <source> µs</source>
-        <translation type="unfinished"></translation>
+        <translation> µs</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>No limit</source>
-        <translation type="unfinished"></translation>
+        <translation>制限なし</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>チャネル</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>パルス</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Minimum width</source>
-        <translation type="unfinished"></translation>
+        <translation>最小幅</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Maximum width</source>
-        <translation type="unfinished"></translation>
+        <translation>最大幅</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Other channels (X, 0, 1)</source>
-        <translation type="unfinished"></translation>
+        <translation>その他のチャネル (X, 0, 1)</translation>
     </message>
     <message>
         <location line="+10"/>
         <location line="+14"/>
         <source> ms</source>
-        <translation type="unfinished"></translation>
+        <translation> ms</translation>
     </message>
     <message>
         <location line="-13"/>
@@ -2180,53 +2239,88 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+1"/>
         <source>Annotation contains</source>
-        <translation type="unfinished"></translation>
+        <translation>注釈に含まれるテキスト</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Ignore matches in the first</source>
-        <translation type="unfinished"></translation>
+        <translation>先頭の一致を無視する時間</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>Keep before the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>トリガー前に保持</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Record after the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>トリガー後に記録</translation>
     </message>
     <message>
         <location line="+3"/>
+        <source>Oscilloscope trigger (kept in the device)</source>
+        <translation>オシロスコープのトリガー (デバイスに保持)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>適用</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>Or</source>
-        <translation type="unfinished"></translation>
+        <translation>Or</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>And</source>
-        <translation type="unfinished"></translation>
+        <translation>And</translation>
     </message>
     <message>
-        <location line="+129"/>
+        <location line="+132"/>
+        <source>Source</source>
+        <translation>ソース</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Slope</source>
+        <translation>スロープ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Position (%)</source>
+        <translation>位置 (%)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hold-off</source>
+        <translation>ホールドオフ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Noise margin</source>
+        <translation>ノイズマージン</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Level of %1 (V)</source>
+        <translation>%1 のレベル (V)</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>Trigger set.</source>
-        <translation type="unfinished"></translation>
+        <translation>トリガーを設定しました。</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>The trigger was not set: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>トリガーは設定されませんでした：%1</translation>
     </message>
 </context>
 <context>
     <name>pv::toolbars::MainBar</name>
     <message>
-        <location filename="../pv/toolbars/mainbar.cpp" line="+134"/>
+        <location filename="../pv/toolbars/mainbar.cpp" line="+137"/>
         <source>New &amp;View</source>
         <translation>新しいビュー(&amp;V)</translation>
     </message>
@@ -2278,7 +2372,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+28"/>
         <source>Open &amp;example</source>
-        <translation type="unfinished"></translation>
+        <translation>サンプルを開く(&amp;e)</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -2293,88 +2387,109 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+7"/>
         <source>Measure panel</source>
-        <translation type="unfinished"></translation>
+        <translation>測定パネル</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Trigger panel</source>
-        <translation type="unfinished"></translation>
+        <translation>トリガーパネル</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Instant</source>
-        <translation type="unfinished"></translation>
+        <translation>即時</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Capture now, ignoring the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>トリガーを無視して今すぐキャプチャ</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+885"/>
+        <source>Auto</source>
+        <translation>自動</translation>
+    </message>
+    <message>
+        <location line="-884"/>
+        <source>Choose the vertical scales and the time base from the signal</source>
+        <translation>信号から垂直スケールとタイムベースを選択</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Calibrate</source>
+        <translation>校正</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Calibration of the oscilloscope inputs</source>
+        <translation>オシロスコープ入力の校正</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Capture duration; click to enter a duration</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプチャ時間。クリックして時間を入力</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Device mode</source>
-        <translation type="unfinished"></translation>
+        <translation>デバイスモード</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Collect mode</source>
-        <translation type="unfinished"></translation>
+        <translation>収集モード</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Interval between repeated captures</source>
-        <translation type="unfinished"></translation>
+        <translation>繰り返しキャプチャの間隔</translation>
     </message>
     <message>
         <location line="+4"/>
         <location line="+17"/>
         <source> s</source>
-        <translation type="unfinished"></translation>
+        <translation> s</translation>
     </message>
     <message>
         <location line="-13"/>
         <source>Memory buffer size for a capture</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプチャ用メモリバッファのサイズ</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Buffer </source>
-        <translation type="unfinished"></translation>
+        <translation>バッファ </translation>
     </message>
     <message>
         <location line="+1"/>
         <source> MB</source>
-        <translation type="unfinished"></translation>
+        <translation> MB</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Buffer: no limit</source>
-        <translation type="unfinished"></translation>
+        <translation>バッファ：制限なし</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Duration kept when a capture ends</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプチャ終了時に保持する時間</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Keep last </source>
-        <translation type="unfinished"></translation>
+        <translation>保持：最後の </translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Keep all</source>
-        <translation type="unfinished"></translation>
+        <translation>すべて保持</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Search panel</source>
-        <translation type="unfinished"></translation>
+        <translation>検索パネル</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -2456,12 +2571,12 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+23"/>
         <source>Export</source>
-        <translation type="unfinished"></translation>
+        <translation>エクスポート</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Downsample ratio (1 keeps every sample)</source>
-        <translation type="unfinished"></translation>
+        <translation>ダウンサンプル比（1 はすべてのサンプルを保持）</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -2486,12 +2601,12 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+1"/>
         <source>This session has unsaved data. Change the device anyway?</source>
-        <translation type="unfinished"></translation>
+        <translation>このセッションには、保存されていないデータがあります。 デバイスを変更しますか？</translation>
     </message>
     <message>
         <location line="+71"/>
         <source>All Files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>すべてのファイル (*)</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -2503,38 +2618,38 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location line="-17"/>
         <location line="+17"/>
         <source>Risetime Session Setups (*.pvs);;All Files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Risetime セッション設定 (*.pvs);;すべてのファイル (*)</translation>
     </message>
     <message>
-        <location line="+106"/>
+        <location line="+112"/>
         <source>Single</source>
-        <translation type="unfinished"></translation>
+        <translation>単発</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Repetitive</source>
-        <translation type="unfinished"></translation>
+        <translation>繰り返し</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Loop</source>
-        <translation type="unfinished"></translation>
+        <translation>ループ</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+87"/>
         <location line="+8"/>
         <source>Capture duration</source>
-        <translation type="unfinished"></translation>
+        <translation>キャプチャ時間</translation>
     </message>
     <message>
         <location line="-7"/>
         <source>Duration (for example 2 s, 250 ms, 10 us):</source>
-        <translation type="unfinished"></translation>
+        <translation>時間（例：2 s、250 ms、10 us）：</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>&quot;%1&quot; is not a duration.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; は時間として正しくありません。</translation>
     </message>
     <message>
         <location line="+33"/>
@@ -2598,67 +2713,67 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/views/spectrum/view.cpp" line="+67"/>
         <source>Rectangle</source>
-        <translation type="unfinished"></translation>
+        <translation>矩形</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Hann</source>
-        <translation type="unfinished"></translation>
+        <translation>ハン</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Hamming</source>
-        <translation type="unfinished"></translation>
+        <translation>ハミング</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Blackman</source>
-        <translation type="unfinished"></translation>
+        <translation>ブラックマン</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Flat-top</source>
-        <translation type="unfinished"></translation>
+        <translation>フラットトップ</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Ignore DC</source>
-        <translation type="unfinished"></translation>
+        <translation>DC を無視</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>dBV</source>
-        <translation type="unfinished"></translation>
+        <translation>dBV</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Linear RMS</source>
-        <translation type="unfinished"></translation>
+        <translation>リニア RMS</translation>
     </message>
     <message>
         <location line="+6"/>
         <source> dB</source>
-        <translation type="unfinished"></translation>
+        <translation> dB</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Signal:</source>
-        <translation type="unfinished"></translation>
+        <translation>信号:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Length:</source>
-        <translation type="unfinished"></translation>
+        <translation>長さ:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Window:</source>
-        <translation type="unfinished"></translation>
+        <translation>窓関数:</translation>
     </message>
     <message>
         <location line="+111"/>
         <source>No analog data</source>
-        <translation type="unfinished"></translation>
+        <translation>アナログデータなし</translation>
     </message>
 </context>
 <context>
@@ -2714,32 +2829,32 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+11"/>
         <source>Filter</source>
-        <translation type="unfinished"></translation>
+        <translation>フィルター</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>ISO 8601 times in export</source>
-        <translation type="unfinished"></translation>
+        <translation>エクスポート時に ISO 8601 形式の時刻を使用</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Search; use ; between rows</source>
-        <translation type="unfinished"></translation>
+        <translation>検索（行の区切りは ;）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Text to find. Several texts separated by a semicolon must be found in consecutive rows.</source>
-        <translation type="unfinished"></translation>
+        <translation>検索するテキスト。セミコロンで区切った複数のテキストは、連続する行で見つかる必要があります。</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Previous</source>
-        <translation type="unfinished"></translation>
+        <translation>前へ</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>次へ</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -2774,7 +2889,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+227"/>
         <source>Not found</source>
-        <translation type="unfinished"></translation>
+        <translation>見つかりません</translation>
     </message>
 </context>
 <context>
@@ -2782,18 +2897,18 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/views/terminal/view.cpp" line="+84"/>
         <source>Source:</source>
-        <translation type="unfinished"></translation>
+        <translation>ソース:</translation>
     </message>
     <message>
         <location line="+41"/>
         <source>First output of every decoder</source>
-        <translation type="unfinished"></translation>
+        <translation>各デコーダーの最初の出力</translation>
     </message>
 </context>
 <context>
     <name>pv::views::trace::AnalogSignal</name>
     <message>
-        <location filename="../pv/views/trace/analogsignal.cpp" line="+891"/>
+        <location filename="../pv/views/trace/analogsignal.cpp" line="+1018"/>
         <source>Number of pos vertical divs</source>
         <translation>正の垂直divの数</translation>
     </message>
@@ -2875,47 +2990,47 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+12"/>
         <source>Show values in a custom unit</source>
-        <translation type="unfinished"></translation>
+        <translation>値をカスタム単位で表示</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Input minimum (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>入力の最小値 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Input maximum (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>入力の最大値 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Shown as minimum</source>
-        <translation type="unfinished"></translation>
+        <translation>最小値の表示値</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Shown as maximum</source>
-        <translation type="unfinished"></translation>
+        <translation>最大値の表示値</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Unit</source>
-        <translation type="unfinished"></translation>
+        <translation>単位</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Show Y cursors</source>
-        <translation type="unfinished"></translation>
+        <translation>Y カーソルを表示</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Y cursor 1 (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Y カーソル 1 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Y cursor 2 (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Y カーソル 2 (V)</translation>
     </message>
 </context>
 <context>
@@ -2931,7 +3046,12 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/views/trace/cursorpair.cpp" line="+130"/>
         <source>Delete data outside the cursors</source>
-        <translation type="unfinished"></translation>
+        <translation>カーソルの外側のデータを削除</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Delete data between the cursors</source>
+        <translation>カーソル間のデータを削除</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -2954,27 +3074,62 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location filename="../pv/views/trace/decodetrace.cpp" line="+499"/>
         <source>Decode only between markers</source>
-        <translation type="unfinished"></translation>
+        <translation>マーカー間のみデコード</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>From marker</source>
-        <translation type="unfinished"></translation>
+        <translation>開始マーカー</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>To marker</source>
-        <translation type="unfinished"></translation>
+        <translation>終了マーカー</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>As decoded</source>
+        <translation>デコード結果のまま</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Hexadecimal</source>
+        <translation>16進数</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Decimal</source>
+        <translation>10進数</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Octal</source>
+        <translation>8進数</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Binary</source>
+        <translation>2進数</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>ASCII</source>
+        <translation>ASCII</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Value format</source>
+        <translation>値の表示形式</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>&lt;p&gt;&lt;i&gt;No decoders in the stack&lt;/i&gt;&lt;/p&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;p&gt;&lt;i&gt;スタックにデコーダーがありません&lt;/i&gt;&lt;/p&gt;</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>&lt;i&gt;* Required channels&lt;/i&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>&lt;i&gt;* 必須チャネル&lt;/i&gt;</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -3009,7 +3164,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+7"/>
         <source>Show annotation in the decoder table</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーテーブルで注釈を表示</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -3042,7 +3197,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <translation>カーソル範囲内のこの行の注釈をエクスポート</translation>
     </message>
     <message>
-        <location line="+488"/>
+        <location line="+508"/>
         <source>%1:
 %2</source>
         <translation></translation>
@@ -3090,12 +3245,12 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+392"/>
         <source>Decoder table</source>
-        <translation type="unfinished"></translation>
+        <translation>デコーダーテーブル</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Open a Tabular Decoder Output View for this decoder first; the annotation must not be filtered out there.</source>
-        <translation type="unfinished"></translation>
+        <translation>先にこのデコーダーの表形式デコーダー出力ビューを開いてください。そのビューで注釈がフィルターで除外されていてはいけません。</translation>
     </message>
 </context>
 <context>
@@ -3113,7 +3268,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+6"/>
         <source>Note</source>
-        <translation type="unfinished"></translation>
+        <translation>メモ</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -3128,12 +3283,12 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+9"/>
         <source>Delete data before this marker</source>
-        <translation type="unfinished"></translation>
+        <translation>このマーカーより前のデータを削除</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Delete data after this marker</source>
-        <translation type="unfinished"></translation>
+        <translation>このマーカーより後のデータを削除</translation>
     </message>
 </context>
 <context>
@@ -3147,24 +3302,24 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 <context>
     <name>pv::views::trace::LogicSignal</name>
     <message>
-        <location filename="../pv/views/trace/logicsignal.cpp" line="+401"/>
+        <location filename="../pv/views/trace/logicsignal.cpp" line="+403"/>
         <source>Width: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>幅: %1</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Period: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>周期: %1</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Frequency: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>周波数: %1</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Duty cycle: %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>デューティ比: %1%</translation>
     </message>
     <message>
         <location line="+93"/>
@@ -3209,22 +3364,22 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+5"/>
         <source> µs</source>
-        <translation type="unfinished"></translation>
+        <translation> µs</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Off</source>
-        <translation type="unfinished"></translation>
+        <translation>オフ</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulses shorter than this are removed while capturing. Applies to the next capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>これより短いパルスはキャプチャ中に除去されます。次回のキャプチャから適用されます。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Glitch filter</source>
-        <translation type="unfinished"></translation>
+        <translation>グリッチフィルター</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -3267,168 +3422,169 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+1"/>
         <source>abs(x)		Absolute value of x</source>
-        <translation type="unfinished"></translation>
+        <translation>abs(x)		x の絶対値</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>avg(x, y, ...)	Average of all input values</source>
-        <translation type="unfinished"></translation>
+        <translation>avg(x, y, ...)	すべての入力値の平均</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>ceil(x)		Smallest integer that is greater than or equal to x</source>
-        <translation type="unfinished"></translation>
+        <translation>ceil(x)		x 以上の最小の整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>clamp(lb, x, ub)	Clamp x in range between lb and ub, where lb &lt; ub</source>
-        <translation type="unfinished"></translation>
+        <translation>clamp(lb, x, ub)	x を lb から ub の範囲に制限する（lb &lt; ub）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>equal(x, y)	Equality test between x and y using normalised epsilon</source>
-        <translation type="unfinished"></translation>
+        <translation>equal(x, y)	正規化されたイプシロンを用いた x と y の等値判定</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>erf(x)		Error function of x</source>
-        <translation type="unfinished"></translation>
+        <translation>erf(x)		x の誤差関数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>erfc(x)		Complimentary error function of x</source>
-        <translation type="unfinished"></translation>
+        <translation>erfc(x)		x の相補誤差関数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>exp(x)		e to the power of x</source>
-        <translation type="unfinished"></translation>
+        <translation>exp(x)		e の x 乗</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>expm1(x)	e to the power of x minus 1, where x is very small.</source>
-        <translation type="unfinished"></translation>
+        <translation>expm1(x)	e の x 乗から 1 を引いた値（x が非常に小さい場合）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>floor(x)		Largest integer that is less than or equal to x</source>
-        <translation type="unfinished"></translation>
+        <translation>floor(x)		x 以下の最大の整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>frac(x)		Fractional portion of x</source>
-        <translation type="unfinished"></translation>
+        <translation>frac(x)		x の小数部</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>hypot(x)		Hypotenuse of x and y (i.e. sqrt(x*x + y*y))</source>
-        <translation type="unfinished"></translation>
+        <translation>hypot(x)		x と y の斜辺（すなわち sqrt(x*x + y*y)）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>iclamp(lb, x, ub)	Inverse-clamp x outside of the range lb and ub, where lb &lt; ub.
 		If x is within the range it will snap to the closest bound</source>
-        <translation type="unfinished"></translation>
+        <translation>iclamp(lb, x, ub)	x を lb から ub の範囲の外側に制限する（lb &lt; ub）。
+		x が範囲内にある場合は最も近い境界にスナップする</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>inrange(lb, x, ub)	In-range returns true when x is within the range lb and ub, where lb &lt; ub.</source>
-        <translation type="unfinished"></translation>
+        <translation>inrange(lb, x, ub)	x が lb から ub の範囲内にある場合に真を返す（lb &lt; ub）。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>log(x)		Natural logarithm of x</source>
-        <translation type="unfinished"></translation>
+        <translation>log(x)		x の自然対数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>log10(x)		Base 10 logarithm of x</source>
-        <translation type="unfinished"></translation>
+        <translation>log10(x)		x の常用対数（底 10）</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>log1p(x)		Natural logarithm of 1 + x, where x is very small</source>
-        <translation type="unfinished"></translation>
+        <translation>log1p(x)		1 + x の自然対数（x が非常に小さい場合）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>log2(x)		Base 2 logarithm of x</source>
-        <translation type="unfinished"></translation>
+        <translation>log2(x)		x の底 2 の対数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>logn(x)		Base N logarithm of x, where n is a positive integer</source>
-        <translation type="unfinished"></translation>
+        <translation>logn(x)		x の底 N の対数（n は正の整数）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>max(x, y, ...)	Largest value of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>max(x, y, ...)	すべての入力の最大値</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>min(x, y, ...)	Smallest value of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>min(x, y, ...)	すべての入力の最小値</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>mul(x, y, ...)	Product of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>mul(x, y, ...)	すべての入力の積</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>ncdf(x)		Normal cumulative distribution function</source>
-        <translation type="unfinished"></translation>
+        <translation>ncdf(x)		正規累積分布関数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>nequal(x, y)	Not-equal test between x and y using normalised epsilon</source>
-        <translation type="unfinished"></translation>
+        <translation>nequal(x, y)	正規化されたイプシロンを用いた x と y の不等判定</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>pow(x, y)	x to the power of y</source>
-        <translation type="unfinished"></translation>
+        <translation>pow(x, y)	x の y 乗</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>root(x, n)	Nth-Root of x, where n is a positive integer</source>
-        <translation type="unfinished"></translation>
+        <translation>root(x, n)	x の n 乗根（n は正の整数）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>round(x)		Round x to the nearest integer</source>
-        <translation type="unfinished"></translation>
+        <translation>round(x)		x を最も近い整数に丸める</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>roundn(x, n)	Round x to n decimal places, where n &gt; 0 and is an integer</source>
-        <translation type="unfinished"></translation>
+        <translation>roundn(x, n)	x を小数点以下 n 桁に丸める（n &gt; 0 の整数）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sgn(x)		Sign of x; -1 if x &lt; 0, +1 if x &gt; 0, else zero</source>
-        <translation type="unfinished"></translation>
+        <translation>sgn(x)		x の符号。x &lt; 0 なら -1、x &gt; 0 なら +1、それ以外は 0</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sqrt(x)		Square root of x, where x &gt;= 0</source>
-        <translation type="unfinished"></translation>
+        <translation>sqrt(x)		x の平方根（x &gt;= 0）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sum(x, y, ..,)	Sum of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>sum(x, y, ..,)	すべての入力の和</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>swap(x, y)	Swap the values of the variables x and y and return the current value of y</source>
-        <translation type="unfinished"></translation>
+        <translation>swap(x, y)	変数 x と y の値を入れ替え、y の現在の値を返す</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>trunc(x)		Integer portion of x</source>
-        <translation type="unfinished"></translation>
+        <translation>trunc(x)		x の整数部</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -3438,107 +3594,107 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+1"/>
         <source>acos(x)		Arc cosine of x expressed in radians. Interval [-1,+1]</source>
-        <translation type="unfinished"></translation>
+        <translation>acos(x)		x の逆余弦（ラジアン）。区間 [-1,+1]</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>acosh(x)		Inverse hyperbolic cosine of x expressed in radians</source>
-        <translation type="unfinished"></translation>
+        <translation>acosh(x)		x の逆双曲線余弦（ラジアン）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>asin(x)		Arc sine of x expressed in radians. Interval [-1,+1]</source>
-        <translation type="unfinished"></translation>
+        <translation>asin(x)		x の逆正弦（ラジアン）。区間 [-1,+1]</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>asinh(x)		Inverse hyperbolic sine of x expressed in radians</source>
-        <translation type="unfinished"></translation>
+        <translation>asinh(x)		x の逆双曲線正弦（ラジアン）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>atan(x)		Arc tangent of x expressed in radians. Interval [-1,+1]</source>
-        <translation type="unfinished"></translation>
+        <translation>atan(x)		x の逆正接（ラジアン）。区間 [-1,+1]</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>atan2(x, y)	Arc tangent of (x / y) expressed in radians. [-pi,+pi]  </source>
-        <translation type="unfinished"></translation>
+        <translation>atan2(x, y)	(x / y) の逆正接（ラジアン）。[-pi,+pi]  </translation>
     </message>
     <message>
         <location line="+1"/>
         <source>atanh(x)		Inverse hyperbolic tangent of x expressed in radians</source>
-        <translation type="unfinished"></translation>
+        <translation>atanh(x)		x の逆双曲線正接（ラジアン）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>cos(x)		Cosine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>cos(x)		x の余弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>cosh(x)		Hyperbolic cosine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>cosh(x)		x の双曲線余弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>cot(x)		Cotangent of x</source>
-        <translation type="unfinished"></translation>
+        <translation>cot(x)		x の余接</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>csc(x)		Cosectant of x</source>
-        <translation type="unfinished"></translation>
+        <translation>csc(x)		x の余割</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sec(x)		Secant of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sec(x)		x の正割</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sin(x)		Sine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sin(x)		x の正弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sinc(x)		Sine cardinal of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sinc(x)		x の sinc 関数（カーディナルサイン）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sinh(x)		Hyperbolic sine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sinh(x)		x の双曲線正弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>tan(x)		Tangent of x</source>
-        <translation type="unfinished"></translation>
+        <translation>tan(x)		x の正接</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>tanh(x)		Hyperbolic tangent of x</source>
-        <translation type="unfinished"></translation>
+        <translation>tanh(x)		x の双曲線正接</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>deg2rad(x)	Convert x from degrees to radians</source>
-        <translation type="unfinished"></translation>
+        <translation>deg2rad(x)	x を度からラジアンに変換</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>deg2grad(x)	Convert x from degrees to gradians</source>
-        <translation type="unfinished"></translation>
+        <translation>deg2grad(x)	x を度からグラードに変換</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>rad2deg(x)	Convert x from radians to degrees</source>
-        <translation type="unfinished"></translation>
+        <translation>rad2deg(x)	x をラジアンから度に変換</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>grad2deg(x)	Convert x from gradians to degrees</source>
-        <translation type="unfinished"></translation>
+        <translation>grad2deg(x)	x をグラードから度に変換</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -3553,32 +3709,32 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+1"/>
         <source>x = y or x == y	True only if x is strictly equal to y</source>
-        <translation type="unfinished"></translation>
+        <translation>x = y or x == y	x が y と厳密に等しい場合のみ真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &lt;&gt; y or x != y	True only if x does not equal y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &lt;&gt; y or x != y	x が y と等しくない場合のみ真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &lt; y		True only if x is less than y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &lt; y		x が y より小さい場合のみ真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &lt;= y		True only if x is less than or equal to y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &lt;= y		x が y 以下の場合のみ真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &gt; y		True only if x is greater than y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &gt; y		x が y より大きい場合のみ真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &gt;= y		True only if x is greater than or equal to y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &gt;= y		x が y 以上の場合のみ真</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3588,7 +3744,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+1"/>
         <source>{ ... }		Beginning and end of instruction block</source>
-        <translation type="unfinished"></translation>
+        <translation>{ ... }		命令ブロックの開始と終了</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3597,12 +3753,16 @@ if (x) y;			variant without implied else
 if (x) { y };		variant with an instruction block
 if (x) y; else z;		variant with explicit else
 if (x) { y } else { z };	variant with instruction blocks</source>
-        <translation type="unfinished"></translation>
+        <translation>if (x, y, z)	x が真なら y を、そうでなければ z を返す
+if (x) y;			暗黙の else を持たない形式
+if (x) { y };		命令ブロックを使う形式
+if (x) y; else z;		明示的な else を持つ形式
+if (x) { y } else { z };	命令ブロックを使う形式</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x ? y : z	Ternary operator, equivalent to &apos;if (x, y, z)&apos;</source>
-        <translation type="unfinished"></translation>
+        <translation>x ? y : z	三項演算子。&apos;if (x, y, z)&apos; と等価</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3611,14 +3771,20 @@ if (x) { y } else { z };	variant with instruction blocks</source>
  case x &lt; 1: b;	conditions hold true, the default action is used
  default:     c;	to determine the return value
 }</source>
-        <translation type="unfinished"></translation>
+        <translation>switch {		最初に真となった case 条件が switch の
+ case x &gt; 1: a;	結果を決定する。どの case 条件も
+ case x &lt; 1: b;	真でない場合は、default の動作で
+ default:     c;	戻り値を決定する
+}</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>while (conditon) {	Evaluates expression repeatedly as long as condition is true,
  expression;	returning the last value of expression
 }</source>
-        <translation type="unfinished"></translation>
+        <translation>while (conditon) {	condition が真である間 expression を繰り返し評価し、
+ expression;	expression の最後の値を返す
+}</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3626,40 +3792,46 @@ if (x) { y } else { z };	variant with instruction blocks</source>
  expression;	returning the last value of expression
 until (condition)
 </source>
-        <translation type="unfinished"></translation>
+        <translation>repeat		condition が偽である間 expression を繰り返し評価し、
+ expression;	expression の最後の値を返す
+until (condition)
+</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>for (var x := 0; condition; x += 1) {	Repeatedly evaluates expression while the condition is true,
  expression			while evaluating the &apos;increment&apos; expression on each loop
 }</source>
-        <translation type="unfinished"></translation>
+        <translation>for (var x := 0; condition; x += 1) {	condition が真である間 expression を繰り返し評価し、
+ expression			ループごとに &apos;increment&apos; 式を評価する
+}</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>break		Terminates the execution of the nearest enclosed loop, returning NaN</source>
-        <translation type="unfinished"></translation>
+        <translation>break		最も内側のループの実行を終了し、NaN を返す</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>break[x]		Terminates the execution of the nearest enclosed loop, returning x</source>
-        <translation type="unfinished"></translation>
+        <translation>break[x]		最も内側のループの実行を終了し、x を返す</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>continue		Interrupts loop execution and resumes with the next loop iteration</source>
-        <translation type="unfinished"></translation>
+        <translation>continue		ループの実行を中断し、次の反復から再開する</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>return[x]		Returns immediately from within the current expression, returning x</source>
-        <translation type="unfinished"></translation>
+        <translation>return[x]		現在の式から直ちに戻り、x を返す</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>~(expr; expr; ...)	Evaluates each sub-expression and returns the value of the last one
 ~{expr; expr; ...}</source>
-        <translation type="unfinished"></translation>
+        <translation>~(expr; expr; ...)	各部分式を評価し、最後の部分式の値を返す
+~{expr; expr; ...}</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -3709,27 +3881,27 @@ until (condition)
     <message>
         <location line="+17"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>追加</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Subtract</source>
-        <translation type="unfinished"></translation>
+        <translation>減算</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Multiply</source>
-        <translation type="unfinished"></translation>
+        <translation>乗算</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Divide</source>
-        <translation type="unfinished"></translation>
+        <translation>除算</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Two Signals</source>
-        <translation type="unfinished"></translation>
+        <translation>2つの信号</translation>
     </message>
 </context>
 <context>
@@ -3794,7 +3966,7 @@ until (condition)
     <message>
         <location line="+5"/>
         <source>Show time of day</source>
-        <translation type="unfinished"></translation>
+        <translation>時刻を表示</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -3810,7 +3982,7 @@ until (condition)
 <context>
     <name>pv::views::trace::Signal</name>
     <message>
-        <location filename="../pv/views/trace/signal.cpp" line="+153"/>
+        <location filename="../pv/views/trace/signal.cpp" line="+156"/>
         <source>Name</source>
         <translation>名前</translation>
     </message>
@@ -3865,33 +4037,33 @@ until (condition)
     <message>
         <location line="+54"/>
         <source>Time per division, for example 2 ms</source>
-        <translation type="unfinished"></translation>
+        <translation>1 div あたりの時間（例：2 ms）</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Save a screenshot of the view...</source>
-        <translation type="unfinished"></translation>
+        <translation>ビューのスクリーンショットを保存...</translation>
     </message>
     <message>
         <location line="+2"/>
         <location line="+57"/>
         <source>Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>スクリーンショット</translation>
     </message>
     <message>
         <location line="-6"/>
         <source>Save Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>スクリーンショットを保存</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>PNG Files (*.png)</source>
-        <translation type="unfinished"></translation>
+        <translation>PNG ファイル (*.png)</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The file %1 could not be written.</source>
-        <translation type="unfinished"></translation>
+        <translation>ファイル %1 に書き込めませんでした。</translation>
     </message>
 </context>
 <context>
@@ -3931,19 +4103,19 @@ until (condition)
 <context>
     <name>pv::views::trace::View</name>
     <message>
-        <location filename="../pv/views/trace/view.cpp" line="+1069"/>
+        <location filename="../pv/views/trace/view.cpp" line="+1072"/>
         <source>Delete data</source>
-        <translation type="unfinished"></translation>
+        <translation>データを削除</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The samples outside the kept range are removed from all channels. This cannot be undone. Continue?</source>
-        <translation type="unfinished"></translation>
+        <translation>保持する範囲の外側のサンプルは、すべてのチャネルから削除されます。この操作は元に戻せません。続行しますか？</translation>
     </message>
     <message>
-        <location line="+612"/>
+        <location line="+641"/>
         <source>Create marker here</source>
-        <translation type="unfinished"></translation>
+        <translation>ここにマーカーを作成</translation>
     </message>
 </context>
 <context>
@@ -3951,18 +4123,18 @@ until (condition)
     <message>
         <location filename="../pv/views/xy/view.cpp" line="+61"/>
         <source>X:</source>
-        <translation type="unfinished"></translation>
+        <translation>X:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Y:</source>
-        <translation type="unfinished"></translation>
+        <translation>Y:</translation>
     </message>
     <message>
         <location line="+114"/>
         <location line="+17"/>
         <source>Two analog signals are needed</source>
-        <translation type="unfinished"></translation>
+        <translation>2つのアナログ信号が必要です</translation>
     </message>
 </context>
 <context>

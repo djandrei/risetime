@@ -14,105 +14,105 @@
     <message>
         <location filename="../pv/extensions/extension.cpp" line="+55"/>
         <source>The file %1 is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Falta el archivo %1.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The file %1 is not valid: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>El archivo %1 no es válido: %2</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>The description has no name.</source>
-        <translation type="unfinished"></translation>
+        <translation>La descripción no tiene nombre.</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The type must be &quot;measurement&quot; or &quot;decoder&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>El tipo debe ser &quot;measurement&quot; o &quot;decoder&quot;.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The input must be &quot;digital&quot; or &quot;analog&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>La entrada debe ser &quot;digital&quot; o &quot;analog&quot;.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The entry file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Falta el archivo de entrada principal.</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>A decoder extension needs __init__.py and pd.py.</source>
-        <translation type="unfinished"></translation>
+        <translation>Una extensión de decodificador necesita __init__.py y pd.py.</translation>
     </message>
     <message>
         <location line="+51"/>
         <location line="+105"/>
         <source>The directory %1 could not be created.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo crear el directorio %1.</translation>
     </message>
     <message>
         <location line="-91"/>
         <source>The file %1 could not be copied.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo copiar el archivo %1.</translation>
     </message>
     <message>
         <location line="+18"/>
         <location line="+113"/>
         <source>&quot;%1&quot; is not a usable extension directory name.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; no es un nombre de directorio de extensión utilizable.</translation>
     </message>
     <message>
         <location line="-105"/>
         <source>An extension named %1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>Ya está instalada una extensión llamada %1.</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>The archive could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo abrir el archivo comprimido.</translation>
     </message>
     <message>
         <location line="+21"/>
         <source>The archive could not be read.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo leer el archivo comprimido.</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The archive contains the unsafe path &quot;%1&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>El archivo comprimido contiene la ruta insegura &quot;%1&quot;.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive must contain exactly one directory.</source>
-        <translation type="unfinished"></translation>
+        <translation>El archivo comprimido debe contener exactamente un directorio.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive entry &quot;%1&quot; is too large.</source>
-        <translation type="unfinished"></translation>
+        <translation>La entrada &quot;%1&quot; del archivo comprimido es demasiado grande.</translation>
     </message>
     <message>
         <location line="+13"/>
         <location line="+11"/>
         <source>The archive entry &quot;%1&quot; could not be unpacked.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo descomprimir la entrada &quot;%1&quot; del archivo comprimido.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>El archivo comprimido está vacío.</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>The extension %1 could not be removed.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo eliminar la extensión %1.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The extension %1 is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión %1 no está instalada.</translation>
     </message>
 </context>
 <context>
@@ -125,10 +125,10 @@
     <message>
         <location line="+27"/>
         <source>sigrok Sessions</source>
-        <translation type="unfinished"></translation>
+        <translation>Sesiones de sigrok</translation>
     </message>
     <message>
-        <location filename="../pv/backend/device.cpp" line="+35"/>
+        <location filename="../pv/backend/device.cpp" line="+45"/>
         <source>Querying config key %1 is not allowed</source>
         <translation>No se permite consultar la clave de configuración %1</translation>
     </message>
@@ -144,22 +144,22 @@
     <message>
         <location filename="../pv/backend/dsl/backend.cpp" line="+172"/>
         <source>The DreamSourceLab device is a USB 3.0 device connected to a USB 2.0 port. Its sample rate is limited.</source>
-        <translation type="unfinished"></translation>
+        <translation>El dispositivo DreamSourceLab es un dispositivo USB 3.0 conectado a un puerto USB 2.0. Su frecuencia de muestreo está limitada.</translation>
     </message>
     <message>
         <location line="+119"/>
         <source>DSView Sessions</source>
-        <translation type="unfinished"></translation>
+        <translation>Sesiones de DSView</translation>
     </message>
     <message>
-        <location filename="../pv/backend/dsl/device.cpp" line="+983"/>
+        <location filename="../pv/backend/dsl/device.cpp" line="+1205"/>
         <source>The DreamSourceLab device reported a data overflow</source>
-        <translation type="unfinished"></translation>
+        <translation>El dispositivo DreamSourceLab reportó un desbordamiento de datos</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="+484"/>
         <source>Automation on 127.0.0.1:%1</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatización en 127.0.0.1:%1</translation>
     </message>
 </context>
 <context>
@@ -209,7 +209,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location filename="../pv/mainwindow.cpp" line="+75"/>
         <source>Risetime</source>
-        <translation type="unfinished"></translation>
+        <translation>Risetime</translation>
     </message>
     <message>
         <location line="+231"/>
@@ -219,12 +219,12 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+4"/>
         <source>Measure</source>
-        <translation type="unfinished"></translation>
+        <translation>Medir</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>Buscar</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -289,7 +289,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
 <context>
     <name>pv::Session</name>
     <message>
-        <location filename="../pv/session.cpp" line="+683"/>
+        <location filename="../pv/session.cpp" line="+686"/>
         <source>Failed to select device</source>
         <translatorcomment>Si en el panel &quot;Sources and forms&quot; la cadena de texto está dentro de &quot;show_session_error(tr(&quot;Failed to ...&quot;),e)&quot; traducir &quot;Failed &quot; como &quot;Error&quot;</translatorcomment>
         <translation>Error al seleccionar dispositivo</translation>
@@ -312,7 +312,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="-585"/>
         <source>No device</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin dispositivo</translation>
     </message>
     <message>
         <location line="+265"/>
@@ -322,7 +322,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+249"/>
         <source>Failed to change the device mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Error al cambiar el modo del dispositivo</translation>
     </message>
     <message>
         <location line="+72"/>
@@ -340,24 +340,24 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
         <translation>No hay un dispositivo activo configurado, no se puede iniciar la adquisición.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+24"/>
         <source>No channels enabled.</source>
         <translation>No hay canales habilitados.</translation>
     </message>
     <message>
         <location line="+552"/>
         <source>The memory buffer is too small for the trigger&apos;s before and after durations.</source>
-        <translation type="unfinished"></translation>
+        <translation>El búfer de memoria es demasiado pequeño para las duraciones anterior y posterior del trigger.</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>The protocol trigger needs a decoder and a text to look for.</source>
-        <translation type="unfinished"></translation>
+        <translation>El trigger de protocolo necesita un decodificador y un texto que buscar.</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>The device cannot capture continuously, which loop mode and software triggers need.</source>
-        <translation type="unfinished"></translation>
+        <translation>El dispositivo no puede capturar de forma continua, lo cual es necesario para el modo de bucle y los triggers por software.</translation>
     </message>
     <message>
         <location line="+94"/>
@@ -367,15 +367,25 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+2"/>
         <source>The memory buffer limit was reached, acquisition stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Se alcanzó el límite del búfer de memoria, la adquisición se detuvo.</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>A decoder could not keep up with the capture, acquisition stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>Un decodificador no pudo seguir el ritmo de la captura, la adquisición se detuvo.</translation>
     </message>
     <message>
-        <location line="+420"/>
+        <location line="+163"/>
+        <source>The device has no oscilloscope settings to adjust.</source>
+        <translation>El dispositivo no tiene ajustes de osciloscopio que modificar.</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>No enabled channel has a vertical scale to adjust.</source>
+        <translation>Ningún canal habilitado tiene una escala vertical que ajustar.</translation>
+    </message>
+    <message>
+        <location line="+412"/>
         <source>Can&apos;t handle more than 64 logic channels.</source>
         <translation>No puede manejar más de 64 canales lógicos.</translation>
     </message>
@@ -415,293 +425,293 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location filename="../pv/automation/commands.cpp" line="+277"/>
         <source>%1: unknown parameter; the command takes none.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: parámetro desconocido; el comando no acepta ninguno.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>%1: unknown parameter; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: parámetro desconocido; se permiten %2.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1: the parameter is required.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: el parámetro es obligatorio.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1: the value must be of type %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: el valor debe ser de tipo %2.</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>%1: &quot;%2&quot; is not allowed; allowed are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: &quot;%2&quot; no está permitido; se permiten %3.</translation>
     </message>
     <message>
         <location line="+38"/>
         <source>Unknown command %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Comando desconocido %1.</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Out of memory.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin memoria.</translation>
     </message>
     <message>
         <location line="+48"/>
         <source>capture_id: there is no capture %1; no capture is open.</source>
-        <translation type="unfinished"></translation>
+        <translation>capture_id: no existe la captura %1; no hay ninguna captura abierta.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>capture_id: there is no capture %1; open captures are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>capture_id: no existe la captura %1; las capturas abiertas son %2.</translation>
     </message>
     <message>
         <location line="+112"/>
         <source>%1: there is no channel &quot;%2&quot;; the channels are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1: no existe el canal &quot;%2&quot;; los canales son %3.</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>samplerate: the value must be greater than 0.</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate: el valor debe ser mayor que 0.</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>samplerate: the device does not accept %1 Hz; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate: el dispositivo no acepta %1 Hz; se permiten %2.</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>samplerate: the device does not accept %1 Hz (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate: el dispositivo no acepta %1 Hz (%2).</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>channels: at least one channel is needed; the channels are %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels: se necesita al menos un canal; los canales son %1.</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>glitch_filters: the width for %1 must be a number of seconds, 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>glitch_filters: el ancho para %1 debe ser un número de segundos, 0 o más.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>buffer_mb: the value must be between 1 and 65536.</source>
-        <translation type="unfinished"></translation>
+        <translation>buffer_mb: el valor debe estar entre 1 y 65536.</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>sample_count: the value must be 1 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>sample_count: el valor debe ser 1 o más.</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>duration_ms: the value must be greater than 0 and the device must have a sample rate.</source>
-        <translation type="unfinished"></translation>
+        <translation>duration_ms: el valor debe ser mayor que 0 y el dispositivo debe tener una frecuencia de muestreo.</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>trigger: the type must be given; allowed are simple, pulse.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger: se debe indicar el tipo; se permiten simple, pulse.</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>trigger: only allowed with mode triggered.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger: solo se permite con el modo triggered.</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The device cannot capture without a sample limit; use mode timed.</source>
-        <translation type="unfinished"></translation>
+        <translation>El dispositivo no puede capturar sin un límite de muestras; usa el modo timed.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The device cannot capture continuously, which a pulse trigger needs.</source>
-        <translation type="unfinished"></translation>
+        <translation>El dispositivo no puede capturar de forma continua, lo cual es necesario para un trigger de pulso.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>trigger: unknown entry %1; allowed are type, channel, polarity, min_us, max_us, before_ms, after_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger: entrada desconocida %1; se permiten type, channel, polarity, min_us, max_us, before_ms, after_ms.</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>trigger.polarity: &quot;%1&quot; is not allowed; allowed are high, low.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.polarity: &quot;%1&quot; no está permitido; se permiten high, low.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>trigger.%1: the value must be a number, 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.%1: el valor debe ser un número, 0 o más.</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>sample_count: this mode needs sample_count or duration_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>sample_count: este modo necesita sample_count o duration_ms.</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The device does not accept a sample count of %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>El dispositivo no acepta una cuenta de muestras de %1 (%2).</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>trigger.conditions: at least one channel condition is needed; allowed conditions are %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.conditions: se necesita al menos una condición de canal; las condiciones permitidas son %1.</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>trigger.conditions: &quot;%1&quot; is not allowed for %2; allowed are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.conditions: &quot;%1&quot; no está permitido para %2; se permiten %3.</translation>
     </message>
     <message>
         <location line="+35"/>
         <source>device_id: there is no device &quot;%1&quot;; no device is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>device_id: no existe el dispositivo &quot;%1&quot;; no hay ningún dispositivo conectado.</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>device_id: there is no device &quot;%1&quot;; device ids are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>device_id: no existe el dispositivo &quot;%1&quot;; los identificadores de dispositivo son %2.</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>The device could not be opened: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo abrir el dispositivo: %1</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>The device could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo abrir el dispositivo.</translation>
     </message>
     <message>
         <location line="+53"/>
         <source>timeout_ms: the value must be 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>timeout_ms: el valor debe ser 0 o más.</translation>
     </message>
     <message>
         <location line="+26"/>
         <source>path: the file %1 does not exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>path: el archivo %1 no existe.</translation>
     </message>
     <message>
         <location line="+22"/>
         <location line="+15"/>
         <source>The file %1 could not be opened: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo abrir el archivo %1: %2</translation>
     </message>
     <message>
         <location line="-9"/>
         <location line="+16"/>
         <source>The file %1 could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo abrir el archivo %1.</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>The file %1 holds no samples.</source>
-        <translation type="unfinished"></translation>
+        <translation>El archivo %1 no contiene muestras.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The file %1 could not be read: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo leer el archivo %1: %2</translation>
     </message>
     <message>
         <location line="+29"/>
         <source>format: &quot;%1&quot; is not an output module; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>format: &quot;%1&quot; no es un módulo de salida; se permiten %2.</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The capture is still running.</source>
-        <translation type="unfinished"></translation>
+        <translation>La captura sigue en ejecución.</translation>
     </message>
     <message>
         <location line="+66"/>
         <source>end_ms: the range must have start_ms of 0 or more and end_ms greater than start_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>end_ms: el rango debe tener start_ms de 0 o más y end_ms mayor que start_ms.</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>downsample_ratio: the value must be 1 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>downsample_ratio: el valor debe ser 1 o más.</translation>
     </message>
     <message>
         <location line="+47"/>
         <source>decoder: &quot;%1&quot; is not an installed decoder.</source>
-        <translation type="unfinished"></translation>
+        <translation>decoder: &quot;%1&quot; no es un decodificador instalado.</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>options: the decoder has no option %1; it has none.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: el decodificador no tiene la opción %1; no tiene ninguna.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>options: the decoder has no option %1; its options are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: el decodificador no tiene la opción %1; sus opciones son %2.</translation>
     </message>
     <message>
         <location line="+26"/>
         <source>options: the value for %1 has the wrong type.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: el valor de %1 es del tipo incorrecto.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>options: the value for %1 is not allowed; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>options: el valor de %1 no está permitido; se permiten %2.</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>channels: the decoder has no channel %1; its channels are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels: el decodificador no tiene el canal %1; sus canales son %2.</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>channels: there is no logic signal &quot;%1&quot;; the signals are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels: no existe la señal lógica &quot;%1&quot;; las señales son %2.</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>stack_on: there is no decoder %1 in this capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>stack_on: no existe el decodificador %1 en esta captura.</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>The decoder could not be added.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo agregar el decodificador.</translation>
     </message>
     <message>
         <location line="+28"/>
         <location line="+28"/>
         <location line="+117"/>
         <source>This build has no protocol decoder support.</source>
-        <translation type="unfinished"></translation>
+        <translation>Esta compilación no tiene soporte para decodificadores de protocolo.</translation>
     </message>
     <message>
         <location line="-128"/>
         <location line="+28"/>
         <source>decoder_id: there is no decoder %1 in this capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>decoder_id: no existe el decodificador %1 en esta captura.</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>The decoder reported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>El decodificador reportó: %1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The decoder did not finish in time.</source>
-        <translation type="unfinished"></translation>
+        <translation>El decodificador no terminó a tiempo.</translation>
     </message>
     <message>
         <location line="+27"/>
         <location line="+46"/>
         <source>path: the file %1 could not be written.</source>
-        <translation type="unfinished"></translation>
+        <translation>path: no se pudo escribir el archivo %1.</translation>
     </message>
 </context>
 <context>
@@ -740,10 +750,10 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
         <translation>Sin datos de entrada</translation>
     </message>
     <message>
-        <location line="+965"/>
+        <location line="+984"/>
         <location line="+178"/>
         <source>The decoder fell behind the rolling capture buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>El decodificador se quedó atrás del búfer de captura continuo</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -840,6 +850,44 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     </message>
 </context>
 <context>
+    <name>pv::dialogs::Calibration</name>
+    <message>
+        <location filename="../pv/dialogs/calibration.cpp" line="+42"/>
+        <source>Calibration</source>
+        <translation>Calibración</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Disconnect all probes before an automatic calibration. After starting it, run a capture; the device calibrates while the capture runs. Save the result in the device when it is done.</source>
+        <translation>Desconecta todas las puntas antes de una calibración automática. Después de iniciarla, ejecuta una captura; el dispositivo se calibra mientras la captura está en curso. Al terminar, guarda el resultado en el dispositivo.</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Gain</source>
+        <translation>Ganancia</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Offset</source>
+        <translation>Desplazamiento</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Failed: %1</source>
+        <translation>Falló: %1</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Automatic calibration is armed. Run a capture now.</source>
+        <translation>La calibración automática está lista. Inicia una captura ahora.</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done.</source>
+        <translation>Listo.</translation>
+    </message>
+</context>
+<context>
     <name>pv::dialogs::Connect</name>
     <message>
         <location filename="../pv/dialogs/connect.cpp" line="+57"/>
@@ -907,13 +955,13 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     </message>
     <message>
         <location line="+10"/>
-        <location line="+505"/>
+        <location line="+509"/>
         <source>Decoders</source>
         <translation>Decodificadores</translation>
     </message>
     <message>
-        <location line="-495"/>
-        <location line="+367"/>
+        <location line="-499"/>
+        <location line="+371"/>
         <location line="+14"/>
         <location line="+32"/>
         <location line="+4"/>
@@ -921,12 +969,12 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
         <location line="+6"/>
         <location line="+6"/>
         <source>Extensions</source>
-        <translation type="unfinished"></translation>
+        <translation>Extensiones</translation>
     </message>
     <message>
-        <location line="-431"/>
+        <location line="-435"/>
         <source>Automation</source>
-        <translation type="unfinished"></translation>
+        <translation>Automatización</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -1007,7 +1055,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
         <translation>Mantener siempre las muestras más &amp;recientes en el borde derecho durante la captura</translation>
     </message>
     <message>
-        <location line="+16"/>
+        <location line="+20"/>
         <source>Show data &amp;sampling points</source>
         <translation>Mostrar puntos de datos mue&amp;streados</translation>
     </message>
@@ -1016,24 +1064,24 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
         <translation type="vanished">Rellenar áreas altas de señales lógicas</translation>
     </message>
     <message>
-        <location line="-96"/>
+        <location line="-100"/>
         <source>(You may need to restart Risetime for all UI elements to update)</source>
-        <translation type="unfinished"></translation>
+        <translation>(Es posible que debas reiniciar Risetime para que se actualicen todos los elementos de la interfaz)</translation>
     </message>
     <message>
         <location line="+36"/>
         <source> pt</source>
-        <translation type="unfinished"></translation>
+        <translation> pt</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>System default</source>
-        <translation type="unfinished"></translation>
+        <translation>Por defecto del sistema</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>User interface font size</source>
-        <translation type="unfinished"></translation>
+        <translation>Tamaño de fuente de la interfaz de usuario</translation>
     </message>
     <message>
         <location line="+35"/>
@@ -1043,12 +1091,17 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+8"/>
         <source>Keep newest samples at the right edge in &amp;Loop mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Mantener las muestras más recientes en el borde derecho en modo de &amp;bucle</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>&amp;Drag the view area to scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>&amp;Arrastrar el área de vista para desplazarse</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Put the trigger in the &amp;middle of oscilloscope captures</source>
+        <translation>Colocar el trigger en el centro de las capturas del osciloscopio</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -1078,7 +1131,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+4"/>
         <source>Show pulse width, period, frequency and duty cycle under the mouse cursor</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar ancho de pulso, periodo, frecuencia y ciclo de trabajo bajo el cursor del mouse</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -1135,22 +1188,22 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+10"/>
         <source>Extensions add measurements and protocol decoders. The check box switches a measurement extension on or off. Decoder extensions are loaded when Risetime starts.</source>
-        <translation type="unfinished"></translation>
+        <translation>Las extensiones agregan mediciones y decodificadores de protocolo. La casilla de verificación activa o desactiva una extensión de medición. Las extensiones de decodificador se cargan cuando Risetime inicia.</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Install from directory...</source>
-        <translation type="unfinished"></translation>
+        <translation>Instalar desde directorio...</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Install from zip file...</source>
-        <translation type="unfinished"></translation>
+        <translation>Instalar desde archivo zip...</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>New from template...</source>
-        <translation type="unfinished"></translation>
+        <translation>Nueva desde plantilla...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1160,88 +1213,88 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+31"/>
         <source>%1 (%2, version %3, %4)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2, versión %3, %4)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>unknown</source>
-        <translation type="unfinished"></translation>
+        <translation>desconocido</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>installed by you</source>
-        <translation type="unfinished"></translation>
+        <translation>instalada por ti</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>bundled</source>
-        <translation type="unfinished"></translation>
+        <translation>incluida</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>Extension directory</source>
-        <translation type="unfinished"></translation>
+        <translation>Directorio de la extensión</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>Extension archive</source>
-        <translation type="unfinished"></translation>
+        <translation>Archivo comprimido de la extensión</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Zip files (*.zip)</source>
-        <translation type="unfinished"></translation>
+        <translation>Archivos zip (*.zip)</translation>
     </message>
     <message>
         <location line="+14"/>
         <location line="+6"/>
         <source>New extension</source>
-        <translation type="unfinished"></translation>
+        <translation>Nueva extensión</translation>
     </message>
     <message>
         <location line="-5"/>
         <source>Kind</source>
-        <translation type="unfinished"></translation>
+        <translation>Tipo</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Directory name (letters, digits, _ and -)</source>
-        <translation type="unfinished"></translation>
+        <translation>Nombre del directorio (letras, dígitos, _ y -)</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The template was not found.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se encontró la plantilla.</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>The extension was created in %1</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión se creó en %1</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>Bundled extensions cannot be removed; switch them off instead.</source>
-        <translation type="unfinished"></translation>
+        <translation>Las extensiones incluidas no se pueden eliminar; desactívalas en su lugar.</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Remove the extension %1 and its files?</source>
-        <translation type="unfinished"></translation>
+        <translation>¿Eliminar la extensión %1 y sus archivos?</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
-        <translation type="unfinished"></translation>
+        <translation>El servidor de automatización permite que otros programas de esta computadora controlen Risetime: iniciar capturas, cargar, guardar y exportar archivos. Solo escucha en la dirección de loopback y no tiene contraseña; cualquier programa ejecutado por cualquier usuario de esta computadora puede acceder a él. Los cambios se aplican cuando Risetime se inicia de nuevo.</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Start the automation server with Risetime</source>
-        <translation type="unfinished"></translation>
+        <translation>Iniciar el servidor de automatización junto con Risetime</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>Port</source>
-        <translation type="unfinished"></translation>
+        <translation>Puerto</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -1271,7 +1324,7 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
     <message>
         <location line="+20"/>
         <source>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</translation>
     </message>
     <message>
         <location line="+209"/>
@@ -1279,7 +1332,10 @@ Se guardó un formulario legible para humanosen el disco y fue escrito en el log
 Should I set the user-adjustable colors to better suit your choice?
 
 Please keep in mind that Risetime may need a restart to display correctly.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleccionaste un tema oscuro.
+¿Debo configurar los colores ajustables por el usuario para que se adapten mejor a tu elección?
+
+Ten en cuenta que Risetime puede necesitar un reinicio para mostrarse correctamente.</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -1287,7 +1343,10 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
 Should I set the user-adjustable colors to better suit your choice?
 
 Please keep in mind that Risetime may need a restart to display correctly.</source>
-        <translation type="unfinished"></translation>
+        <translation>Seleccionaste un tema claro.
+¿Debo configurar los colores ajustables por el usuario para que se adapten mejor a tu elección?
+
+Ten en cuenta que Risetime puede necesitar un reinicio para mostrarse correctamente.</translation>
     </message>
     <message>
         <source>%1&lt;br /&gt;&lt;a href=&quot;http://%2&quot;&gt;%2&lt;/a&gt;</source>
@@ -1301,7 +1360,7 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
     <message>
         <location line="+1"/>
         <source>Based on sigrok PulseView,</source>
-        <translation type="unfinished"></translation>
+        <translation>Basado en sigrok PulseView,</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -1394,7 +1453,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostrarse correctamente.</translation>
     </message>
     <message>
-        <location line="+273"/>
+        <location line="+280"/>
         <source>Save Log</source>
         <translation>Guardar registro</translation>
     </message>
@@ -1452,42 +1511,42 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/extensions/measurementhost.cpp" line="+66"/>
         <source>Unknown Python error</source>
-        <translation type="unfinished"></translation>
+        <translation>Error de Python desconocido</translation>
     </message>
     <message>
         <location line="+86"/>
         <source>The Python interpreter is not available.</source>
-        <translation type="unfinished"></translation>
+        <translation>El intérprete de Python no está disponible.</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The entry file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>Falta el archivo de entrada principal.</translation>
     </message>
     <message>
         <location line="+29"/>
         <source>The extension has no function named measure.</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión no tiene una función llamada measure.</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>The extension did not return a dictionary.</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión no devolvió un diccionario.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The extension returned a name that is not text.</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión devolvió un nombre que no es texto.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The extension returned rules in the wrong form.</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión devolvió reglas con un formato incorrecto.</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>The extension returned a value for &quot;%1&quot; that is not a number.</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión devolvió un valor para &quot;%1&quot; que no es un número.</translation>
     </message>
 </context>
 <context>
@@ -1650,37 +1709,37 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/subwindows/measure/subwindow.cpp" line="+86"/>
         <source>Rising</source>
-        <translation type="unfinished"></translation>
+        <translation>Subida</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Falling</source>
-        <translation type="unfinished"></translation>
+        <translation>Bajada</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Either</source>
-        <translation type="unfinished"></translation>
+        <translation>Cualquiera</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>rising</source>
-        <translation type="unfinished"></translation>
+        <translation>subida</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>falling</source>
-        <translation type="unfinished"></translation>
+        <translation>bajada</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>any</source>
-        <translation type="unfinished"></translation>
+        <translation>cualquiera</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Marker distances</source>
-        <translation type="unfinished"></translation>
+        <translation>Distancias entre marcadores</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -1689,7 +1748,7 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
         <location line="+20"/>
         <location line="+25"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>Agregar</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -1703,106 +1762,106 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="-86"/>
         <source>From</source>
-        <translation type="unfinished"></translation>
+        <translation>De</translation>
     </message>
     <message>
         <location line="+2"/>
         <location line="+20"/>
         <location line="+22"/>
         <source>to</source>
-        <translation type="unfinished"></translation>
+        <translation>a</translation>
     </message>
     <message>
         <location line="-37"/>
         <source>Markers</source>
-        <translation type="unfinished"></translation>
+        <translation>Marcadores</translation>
     </message>
     <message>
         <location line="+0"/>
         <location line="+45"/>
         <source>Distance</source>
-        <translation type="unfinished"></translation>
+        <translation>Distancia</translation>
     </message>
     <message>
         <location line="-41"/>
         <source>Edge statistics</source>
-        <translation type="unfinished"></translation>
+        <translation>Estadísticas de flancos</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>from</source>
-        <translation type="unfinished"></translation>
+        <translation>de</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Channel and range</source>
-        <translation type="unfinished"></translation>
+        <translation>Canal y rango</translation>
     </message>
     <message>
         <location line="+0"/>
         <location line="+25"/>
         <source>Edges</source>
-        <translation type="unfinished"></translation>
+        <translation>Flancos</translation>
     </message>
     <message>
         <location line="-20"/>
         <source>Edge distance</source>
-        <translation type="unfinished"></translation>
+        <translation>Distancia entre flancos</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>after</source>
-        <translation type="unfinished"></translation>
+        <translation>después de</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Analog measurements</source>
-        <translation type="unfinished"></translation>
+        <translation>Mediciones analógicas</translation>
     </message>
     <message>
         <location line="+10"/>
         <location line="+8"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>Canal</translation>
     </message>
     <message>
         <location line="-8"/>
         <location line="+8"/>
         <location line="+18"/>
         <source>Values</source>
-        <translation type="unfinished"></translation>
+        <translation>Valores</translation>
     </message>
     <message>
         <location line="-20"/>
         <source>Range between the cursors (Shift-drag)</source>
-        <translation type="unfinished"></translation>
+        <translation>Rango entre los cursores (Shift + arrastrar)</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>Extension measurements</source>
-        <translation type="unfinished"></translation>
+        <translation>Mediciones de extensiones</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Measurement</source>
-        <translation type="unfinished"></translation>
+        <translation>Medición</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>Capture notes</source>
-        <translation type="unfinished"></translation>
+        <translation>Notas de la captura</translation>
     </message>
     <message>
         <location line="+92"/>
         <location line="+16"/>
         <location line="+26"/>
         <source>Marker missing</source>
-        <translation type="unfinished"></translation>
+        <translation>Falta el marcador</translation>
     </message>
     <message>
         <location line="-37"/>
         <source>%1 (%2 samples)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2 muestras)</translation>
     </message>
     <message>
         <location line="+17"/>
@@ -1817,148 +1876,148 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
         <location line="+6"/>
         <location line="+7"/>
         <location line="+49"/>
-        <location line="+223"/>
-        <location line="+166"/>
+        <location line="+224"/>
+        <location line="+186"/>
         <source>No data</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin datos</translation>
     </message>
     <message>
-        <location line="-564"/>
+        <location line="-585"/>
         <source>%1 rising, %2 falling, %3 total</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 de subida, %2 de bajada, %3 en total</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>No such edges</source>
-        <translation type="unfinished"></translation>
+        <translation>No hay flancos de ese tipo</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>%1 (%2 samples, from sample %3)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2 muestras, desde la muestra %3)</translation>
     </message>
     <message>
         <location line="+37"/>
         <source>%1 rising, %2 falling</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 de subida, %2 de bajada</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Frequency %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Frecuencia %1</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>High %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>En alto %1 %</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>High pulses %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulsos altos de %1 a %2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Low pulses %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulsos bajos de %1 a %2</translation>
     </message>
     <message>
         <location line="+63"/>
         <source>Vmax %1, Vmin %2, Vp-p %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Vmáx %1, Vmín %2, Vp-p %3</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Vmean %1, Vrms %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Vmedio %1, Vrms %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Vhigh %1, Vlow %2, amplitude %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Valto %1, Vbajo %2, amplitud %3</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Overshoot +%1 %, -%2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Sobreimpulso +%1 %, -%2 %</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Frequency %1, period %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Frecuencia %1, periodo %2</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Width +%1, -%2</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancho +%1, -%2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Duty +%1 %, -%2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>Ciclo de trabajo +%1 %, -%2 %</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Pulses %1, burst width %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulsos %1, ancho de ráfaga %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Rise time %1, fall time %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiempo de subida %1, tiempo de bajada %2</translation>
     </message>
     <message>
         <location line="+1"/>
         <location line="+1"/>
         <source>n/a</source>
-        <translation type="unfinished"></translation>
+        <translation>n/d</translation>
     </message>
     <message>
         <location line="+87"/>
         <location line="+80"/>
         <source>start of data</source>
-        <translation type="unfinished"></translation>
+        <translation>inicio de los datos</translation>
     </message>
     <message>
         <location line="-19"/>
         <source>%1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 a %2</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1, %2 to %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1, %2 a %3</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>%1 %2 to %3 %4 after %5</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2 a %3 %4 después de %5</translation>
     </message>
     <message>
         <location line="+60"/>
-        <location line="+176"/>
+        <location line="+197"/>
         <source>The extension is not installed</source>
-        <translation type="unfinished"></translation>
+        <translation>La extensión no está instalada</translation>
     </message>
     <message>
-        <location line="-160"/>
+        <location line="-170"/>
         <source>%1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1, %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Running...</source>
-        <translation type="unfinished"></translation>
+        <translation>Ejecutando...</translation>
     </message>
     <message>
-        <location line="+123"/>
+        <location line="+133"/>
         <source>Error: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Error: %1</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>%1 line at %2 %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Línea %1 en %2 %3</translation>
     </message>
 </context>
 <context>
@@ -1966,236 +2025,236 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/subwindows/search/subwindow.cpp" line="+53"/>
         <source>Pattern</source>
-        <translation type="unfinished"></translation>
+        <translation>Patrón</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Start from</source>
-        <translation type="unfinished"></translation>
+        <translation>Iniciar desde</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Previous</source>
-        <translation type="unfinished"></translation>
+        <translation>Anterior</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>Siguiente</translation>
     </message>
     <message>
         <location line="+32"/>
         <source>View position</source>
-        <translation type="unfinished"></translation>
+        <translation>Posición de la vista</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Marker %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Marcador %1</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>X (don&apos;t care)</source>
-        <translation type="unfinished"></translation>
+        <translation>X (indiferente)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>0 (low)</source>
-        <translation type="unfinished"></translation>
+        <translation>0 (bajo)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>1 (high)</source>
-        <translation type="unfinished"></translation>
+        <translation>1 (alto)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>R (rising edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>R (flanco de subida)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>F (falling edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>F (flanco de bajada)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>C (either edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>C (cualquier flanco)</translation>
     </message>
     <message>
         <location line="+93"/>
         <source>Set a condition for at least one channel.</source>
-        <translation type="unfinished"></translation>
+        <translation>Establece una condición para al menos un canal.</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>No match after sample %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin coincidencias después de la muestra %1.</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>No match before sample %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin coincidencias antes de la muestra %1.</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Match at sample %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>Coincidencia en la muestra %1 (%2).</translation>
     </message>
 </context>
 <context>
     <name>pv::subwindows::trigger::SubWindow</name>
     <message>
-        <location filename="../pv/subwindows/trigger/subwindow.cpp" line="+61"/>
+        <location filename="../pv/subwindows/trigger/subwindow.cpp" line="+64"/>
         <source>Simple trigger (set on each channel)</source>
-        <translation type="unfinished"></translation>
+        <translation>Trigger simple (se configura en cada canal)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Stage trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>Trigger por etapas</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Serial trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>Trigger serial</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulse trigger (software)</source>
-        <translation type="unfinished"></translation>
+        <translation>Trigger de pulso (software)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Protocol trigger (software)</source>
-        <translation type="unfinished"></translation>
+        <translation>Trigger de protocolo (software)</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Conditions give one character per channel, highest channel first: X don&apos;t care, 0 low, 1 high, R rising, F falling, C either edge. Empty means all X.</source>
-        <translation type="unfinished"></translation>
+        <translation>Las condiciones indican un carácter por canal, con el canal más alto primero: X indiferente, 0 bajo, 1 alto, R subida, F bajada, C cualquier flanco. Vacío significa todo X.</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>Stages</source>
-        <translation type="unfinished"></translation>
+        <translation>Etapas</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Conditions A</source>
-        <translation type="unfinished"></translation>
+        <translation>Condiciones A</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>A</source>
-        <translation type="unfinished"></translation>
+        <translation>A</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Combine</source>
-        <translation type="unfinished"></translation>
+        <translation>Combinar</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Conditions B</source>
-        <translation type="unfinished"></translation>
+        <translation>Condiciones B</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>B</source>
-        <translation type="unfinished"></translation>
+        <translation>B</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Count</source>
-        <translation type="unfinished"></translation>
+        <translation>Cuenta</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>Contiguo</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>Start flag</source>
-        <translation type="unfinished"></translation>
+        <translation>Bandera de inicio</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Stop flag</source>
-        <translation type="unfinished"></translation>
+        <translation>Bandera de paro</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Clock flag</source>
-        <translation type="unfinished"></translation>
+        <translation>Bandera de reloj</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data channel</source>
-        <translation type="unfinished"></translation>
+        <translation>Canal de datos</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data bits</source>
-        <translation type="unfinished"></translation>
+        <translation>Bits de datos</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data value (X, 0, 1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Valor de datos (X, 0, 1)</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>High pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulso alto</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Low pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulso bajo</translation>
     </message>
     <message>
         <location line="+6"/>
         <source> µs</source>
-        <translation type="unfinished"></translation>
+        <translation> µs</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>No limit</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin límite</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>Canal</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>Pulso</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Minimum width</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancho mínimo</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Maximum width</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancho máximo</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Other channels (X, 0, 1)</source>
-        <translation type="unfinished"></translation>
+        <translation>Otros canales (X, 0, 1)</translation>
     </message>
     <message>
         <location line="+10"/>
         <location line="+14"/>
         <source> ms</source>
-        <translation type="unfinished"></translation>
+        <translation> ms</translation>
     </message>
     <message>
         <location line="-13"/>
@@ -2205,53 +2264,88 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+1"/>
         <source>Annotation contains</source>
-        <translation type="unfinished"></translation>
+        <translation>La anotación contiene</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Ignore matches in the first</source>
-        <translation type="unfinished"></translation>
+        <translation>Ignorar coincidencias en los primeros</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>Keep before the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>Conservar antes del trigger</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Record after the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>Grabar después del trigger</translation>
     </message>
     <message>
         <location line="+3"/>
+        <source>Oscilloscope trigger (kept in the device)</source>
+        <translation>Trigger del osciloscopio (guardado en el dispositivo)</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>Aplicar</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>Or</source>
-        <translation type="unfinished"></translation>
+        <translation>O</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>And</source>
-        <translation type="unfinished"></translation>
+        <translation>Y</translation>
     </message>
     <message>
-        <location line="+129"/>
+        <location line="+132"/>
+        <source>Source</source>
+        <translation>Fuente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Slope</source>
+        <translation>Pendiente</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Position (%)</source>
+        <translation>Posición (%)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hold-off</source>
+        <translation>Tiempo de espera</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Noise margin</source>
+        <translation>Margen de ruido</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Level of %1 (V)</source>
+        <translation>Nivel de %1 (V)</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>Trigger set.</source>
-        <translation type="unfinished"></translation>
+        <translation>Trigger configurado.</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>The trigger was not set: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>No se configuró el trigger: %1</translation>
     </message>
 </context>
 <context>
     <name>pv::toolbars::MainBar</name>
     <message>
-        <location filename="../pv/toolbars/mainbar.cpp" line="+134"/>
+        <location filename="../pv/toolbars/mainbar.cpp" line="+137"/>
         <source>New &amp;View</source>
         <translation>Nueva &amp;Vista</translation>
     </message>
@@ -2307,7 +2401,7 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+28"/>
         <source>Open &amp;example</source>
-        <translation type="unfinished"></translation>
+        <translation>Abrir &amp;ejemplo</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -2322,88 +2416,109 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+7"/>
         <source>Measure panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Panel de medición</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Trigger panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Panel de trigger</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Instant</source>
-        <translation type="unfinished"></translation>
+        <translation>Instantánea</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Capture now, ignoring the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>Capturar ahora, ignorando el trigger</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+885"/>
+        <source>Auto</source>
+        <translation>Auto</translation>
+    </message>
+    <message>
+        <location line="-884"/>
+        <source>Choose the vertical scales and the time base from the signal</source>
+        <translation>Elegir las escalas verticales y la base de tiempo a partir de la señal</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Calibrate</source>
+        <translation>Calibrar</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Calibration of the oscilloscope inputs</source>
+        <translation>Calibración de las entradas del osciloscopio</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Capture duration; click to enter a duration</source>
-        <translation type="unfinished"></translation>
+        <translation>Duración de la captura; da clic para ingresar una duración</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Device mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Modo del dispositivo</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Collect mode</source>
-        <translation type="unfinished"></translation>
+        <translation>Modo de captura</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Interval between repeated captures</source>
-        <translation type="unfinished"></translation>
+        <translation>Intervalo entre capturas repetidas</translation>
     </message>
     <message>
         <location line="+4"/>
         <location line="+17"/>
         <source> s</source>
-        <translation type="unfinished"></translation>
+        <translation> s</translation>
     </message>
     <message>
         <location line="-13"/>
         <source>Memory buffer size for a capture</source>
-        <translation type="unfinished"></translation>
+        <translation>Tamaño del búfer de memoria para una captura</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Buffer </source>
-        <translation type="unfinished"></translation>
+        <translation>Búfer </translation>
     </message>
     <message>
         <location line="+1"/>
         <source> MB</source>
-        <translation type="unfinished"></translation>
+        <translation> MB</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Buffer: no limit</source>
-        <translation type="unfinished"></translation>
+        <translation>Búfer: sin límite</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Duration kept when a capture ends</source>
-        <translation type="unfinished"></translation>
+        <translation>Duración que se conserva cuando termina una captura</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Keep last </source>
-        <translation type="unfinished"></translation>
+        <translation>Conservar últimos </translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Keep all</source>
-        <translation type="unfinished"></translation>
+        <translation>Conservar todo</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Search panel</source>
-        <translation type="unfinished"></translation>
+        <translation>Panel de búsqueda</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -2485,12 +2600,12 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+23"/>
         <source>Export</source>
-        <translation type="unfinished"></translation>
+        <translation>Exportar</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Downsample ratio (1 keeps every sample)</source>
-        <translation type="unfinished"></translation>
+        <translation>Razón de submuestreo (1 conserva todas las muestras)</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -2515,12 +2630,12 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+1"/>
         <source>This session has unsaved data. Change the device anyway?</source>
-        <translation type="unfinished"></translation>
+        <translation>Esta sesión tiene datos sin guardar. ¿Cambiar el dispositivo de todos modos?</translation>
     </message>
     <message>
         <location line="+71"/>
         <source>All Files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Todos los archivos (*)</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -2532,38 +2647,38 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
         <location line="-17"/>
         <location line="+17"/>
         <source>Risetime Session Setups (*.pvs);;All Files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Configuraciones de sesión de Risetime (*.pvs);;Todos los archivos (*)</translation>
     </message>
     <message>
-        <location line="+106"/>
+        <location line="+112"/>
         <source>Single</source>
-        <translation type="unfinished"></translation>
+        <translation>Única</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Repetitive</source>
-        <translation type="unfinished"></translation>
+        <translation>Repetitiva</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Loop</source>
-        <translation type="unfinished"></translation>
+        <translation>Bucle</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+87"/>
         <location line="+8"/>
         <source>Capture duration</source>
-        <translation type="unfinished"></translation>
+        <translation>Duración de la captura</translation>
     </message>
     <message>
         <location line="-7"/>
         <source>Duration (for example 2 s, 250 ms, 10 us):</source>
-        <translation type="unfinished"></translation>
+        <translation>Duración (por ejemplo 2 s, 250 ms, 10 us):</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>&quot;%1&quot; is not a duration.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; no es una duración.</translation>
     </message>
     <message>
         <source>sigrok Sessions (*.sr);;All Files (*)</source>
@@ -2635,67 +2750,67 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/views/spectrum/view.cpp" line="+67"/>
         <source>Rectangle</source>
-        <translation type="unfinished"></translation>
+        <translation>Rectangular</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Hann</source>
-        <translation type="unfinished"></translation>
+        <translation>Hann</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Hamming</source>
-        <translation type="unfinished"></translation>
+        <translation>Hamming</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Blackman</source>
-        <translation type="unfinished"></translation>
+        <translation>Blackman</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Flat-top</source>
-        <translation type="unfinished"></translation>
+        <translation>Flat-top</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Ignore DC</source>
-        <translation type="unfinished"></translation>
+        <translation>Ignorar DC</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>dBV</source>
-        <translation type="unfinished"></translation>
+        <translation>dBV</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Linear RMS</source>
-        <translation type="unfinished"></translation>
+        <translation>RMS lineal</translation>
     </message>
     <message>
         <location line="+6"/>
         <source> dB</source>
-        <translation type="unfinished"></translation>
+        <translation> dB</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Signal:</source>
-        <translation type="unfinished"></translation>
+        <translation>Señal:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Length:</source>
-        <translation type="unfinished"></translation>
+        <translation>Longitud:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Window:</source>
-        <translation type="unfinished"></translation>
+        <translation>Ventana:</translation>
     </message>
     <message>
         <location line="+111"/>
         <source>No analog data</source>
-        <translation type="unfinished"></translation>
+        <translation>Sin datos analógicos</translation>
     </message>
 </context>
 <context>
@@ -2751,32 +2866,32 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+11"/>
         <source>Filter</source>
-        <translation type="unfinished"></translation>
+        <translation>Filtrar</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>ISO 8601 times in export</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiempos en ISO 8601 al exportar</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Search; use ; between rows</source>
-        <translation type="unfinished"></translation>
+        <translation>Buscar; usa ; entre filas</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Text to find. Several texts separated by a semicolon must be found in consecutive rows.</source>
-        <translation type="unfinished"></translation>
+        <translation>Texto a buscar. Varios textos separados por punto y coma deben encontrarse en filas consecutivas.</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Previous</source>
-        <translation type="unfinished"></translation>
+        <translation>Anterior</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>Siguiente</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -2811,7 +2926,7 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+227"/>
         <source>Not found</source>
-        <translation type="unfinished"></translation>
+        <translation>No encontrado</translation>
     </message>
 </context>
 <context>
@@ -2819,18 +2934,18 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/views/terminal/view.cpp" line="+84"/>
         <source>Source:</source>
-        <translation type="unfinished"></translation>
+        <translation>Fuente:</translation>
     </message>
     <message>
         <location line="+41"/>
         <source>First output of every decoder</source>
-        <translation type="unfinished"></translation>
+        <translation>Primera salida de cada decodificador</translation>
     </message>
 </context>
 <context>
     <name>pv::views::trace::AnalogSignal</name>
     <message>
-        <location filename="../pv/views/trace/analogsignal.cpp" line="+891"/>
+        <location filename="../pv/views/trace/analogsignal.cpp" line="+1018"/>
         <source>Number of pos vertical divs</source>
         <translation>Número de divisiones verticales positivas</translation>
     </message>
@@ -2912,47 +3027,47 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+12"/>
         <source>Show values in a custom unit</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar valores en una unidad personalizada</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Input minimum (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Mínimo de entrada (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Input maximum (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Máximo de entrada (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Shown as minimum</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrado como mínimo</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Shown as maximum</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrado como máximo</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Unit</source>
-        <translation type="unfinished"></translation>
+        <translation>Unidad</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Show Y cursors</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar cursores Y</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Y cursor 1 (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursor Y 1 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Y cursor 2 (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Cursor Y 2 (V)</translation>
     </message>
 </context>
 <context>
@@ -2968,7 +3083,12 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/views/trace/cursorpair.cpp" line="+130"/>
         <source>Delete data outside the cursors</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminar datos fuera de los cursores</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Delete data between the cursors</source>
+        <translation>Eliminar los datos entre los cursores</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -2991,17 +3111,52 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location filename="../pv/views/trace/decodetrace.cpp" line="+499"/>
         <source>Decode only between markers</source>
-        <translation type="unfinished"></translation>
+        <translation>Decodificar solo entre marcadores</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>From marker</source>
-        <translation type="unfinished"></translation>
+        <translation>Desde el marcador</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>To marker</source>
-        <translation type="unfinished"></translation>
+        <translation>Hasta el marcador</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>As decoded</source>
+        <translation>Como se decodificó</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Hexadecimal</source>
+        <translation>Hexadecimal</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Decimal</source>
+        <translation>Decimal</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Octal</source>
+        <translation>Octal</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Binary</source>
+        <translation>Binario</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>ASCII</source>
+        <translation>ASCII</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Value format</source>
+        <translation>Formato de valores</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -3046,7 +3201,7 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+7"/>
         <source>Show annotation in the decoder table</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar anotación en la tabla del decodificador</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -3079,7 +3234,7 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
         <translation>Exportar todas las anotaciones para esta fila dentro del rango del cursor</translation>
     </message>
     <message>
-        <location line="+488"/>
+        <location line="+508"/>
         <source>%1:
 %2</source>
         <translation>%1\n%2</translation>
@@ -3127,12 +3282,12 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+392"/>
         <source>Decoder table</source>
-        <translation type="unfinished"></translation>
+        <translation>Tabla del decodificador</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Open a Tabular Decoder Output View for this decoder first; the annotation must not be filtered out there.</source>
-        <translation type="unfinished"></translation>
+        <translation>Primero abre una vista tabular de salida del decodificador para este decodificador; la anotación no debe estar filtrada ahí.</translation>
     </message>
 </context>
 <context>
@@ -3150,7 +3305,7 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+6"/>
         <source>Note</source>
-        <translation type="unfinished"></translation>
+        <translation>Nota</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -3165,12 +3320,12 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+9"/>
         <source>Delete data before this marker</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminar datos antes de este marcador</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Delete data after this marker</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminar datos después de este marcador</translation>
     </message>
 </context>
 <context>
@@ -3184,24 +3339,24 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
 <context>
     <name>pv::views::trace::LogicSignal</name>
     <message>
-        <location filename="../pv/views/trace/logicsignal.cpp" line="+401"/>
+        <location filename="../pv/views/trace/logicsignal.cpp" line="+403"/>
         <source>Width: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Ancho: %1</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Period: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Periodo: %1</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Frequency: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>Frecuencia: %1</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Duty cycle: %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>Ciclo de trabajo: %1%</translation>
     </message>
     <message>
         <location line="+93"/>
@@ -3246,22 +3401,22 @@ Por favor ten en cuenta que Pulseview tal vez se tenga que reiniciar para mostra
     <message>
         <location line="+5"/>
         <source> µs</source>
-        <translation type="unfinished"></translation>
+        <translation> µs</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Off</source>
-        <translation type="unfinished"></translation>
+        <translation>Apagado</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulses shorter than this are removed while capturing. Applies to the next capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>Los pulsos más cortos que esto se eliminan durante la captura. Se aplica a la siguiente captura.</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Glitch filter</source>
-        <translation type="unfinished"></translation>
+        <translation>Filtro de glitches</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -3763,27 +3918,27 @@ hasta que (condición)
     <message>
         <location line="+17"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>Agregar</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Subtract</source>
-        <translation type="unfinished"></translation>
+        <translation>Restar</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Multiply</source>
-        <translation type="unfinished"></translation>
+        <translation>Multiplicar</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Divide</source>
-        <translation type="unfinished"></translation>
+        <translation>Dividir</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Two Signals</source>
-        <translation type="unfinished"></translation>
+        <translation>Dos señales</translation>
     </message>
 </context>
 <context>
@@ -3848,7 +4003,7 @@ hasta que (condición)
     <message>
         <location line="+5"/>
         <source>Show time of day</source>
-        <translation type="unfinished"></translation>
+        <translation>Mostrar hora del día</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -3864,7 +4019,7 @@ hasta que (condición)
 <context>
     <name>pv::views::trace::Signal</name>
     <message>
-        <location filename="../pv/views/trace/signal.cpp" line="+153"/>
+        <location filename="../pv/views/trace/signal.cpp" line="+156"/>
         <source>Name</source>
         <translation>Nombre</translation>
     </message>
@@ -3919,33 +4074,33 @@ hasta que (condición)
     <message>
         <location line="+54"/>
         <source>Time per division, for example 2 ms</source>
-        <translation type="unfinished"></translation>
+        <translation>Tiempo por división, por ejemplo 2 ms</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Save a screenshot of the view...</source>
-        <translation type="unfinished"></translation>
+        <translation>Guardar una captura de pantalla de la vista...</translation>
     </message>
     <message>
         <location line="+2"/>
         <location line="+57"/>
         <source>Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Captura de pantalla</translation>
     </message>
     <message>
         <location line="-6"/>
         <source>Save Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>Guardar captura de pantalla</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>PNG Files (*.png)</source>
-        <translation type="unfinished"></translation>
+        <translation>Archivos PNG (*.png)</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The file %1 could not be written.</source>
-        <translation type="unfinished"></translation>
+        <translation>No se pudo escribir el archivo %1.</translation>
     </message>
 </context>
 <context>
@@ -3985,17 +4140,17 @@ hasta que (condición)
 <context>
     <name>pv::views::trace::View</name>
     <message>
-        <location filename="../pv/views/trace/view.cpp" line="+1069"/>
+        <location filename="../pv/views/trace/view.cpp" line="+1072"/>
         <source>Delete data</source>
-        <translation type="unfinished"></translation>
+        <translation>Eliminar datos</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The samples outside the kept range are removed from all channels. This cannot be undone. Continue?</source>
-        <translation type="unfinished"></translation>
+        <translation>Las muestras fuera del rango conservado se eliminan de todos los canales. Esto no se puede deshacer. ¿Continuar?</translation>
     </message>
     <message>
-        <location line="+612"/>
+        <location line="+641"/>
         <source>Create marker here</source>
         <translation>Crear marcador aquí</translation>
     </message>
@@ -4005,18 +4160,18 @@ hasta que (condición)
     <message>
         <location filename="../pv/views/xy/view.cpp" line="+61"/>
         <source>X:</source>
-        <translation type="unfinished"></translation>
+        <translation>X:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Y:</source>
-        <translation type="unfinished"></translation>
+        <translation>Y:</translation>
     </message>
     <message>
         <location line="+114"/>
         <location line="+17"/>
         <source>Two analog signals are needed</source>
-        <translation type="unfinished"></translation>
+        <translation>Se necesitan dos señales analógicas</translation>
     </message>
 </context>
 <context>

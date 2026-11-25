@@ -14,105 +14,105 @@
     <message>
         <location filename="../pv/extensions/extension.cpp" line="+55"/>
         <source>The file %1 is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>文件 %1 不存在。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The file %1 is not valid: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>文件 %1 无效：%2</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>The description has no name.</source>
-        <translation type="unfinished"></translation>
+        <translation>描述中没有名称。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The type must be &quot;measurement&quot; or &quot;decoder&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>类型必须是 &quot;measurement&quot; 或 &quot;decoder&quot;。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The input must be &quot;digital&quot; or &quot;analog&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>输入必须是 &quot;digital&quot; 或 &quot;analog&quot;。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The entry file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>缺少入口文件。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>A decoder extension needs __init__.py and pd.py.</source>
-        <translation type="unfinished"></translation>
+        <translation>解码器扩展需要 __init__.py 和 pd.py。</translation>
     </message>
     <message>
         <location line="+51"/>
         <location line="+105"/>
         <source>The directory %1 could not be created.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法创建目录 %1。</translation>
     </message>
     <message>
         <location line="-91"/>
         <source>The file %1 could not be copied.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法复制文件 %1。</translation>
     </message>
     <message>
         <location line="+18"/>
         <location line="+113"/>
         <source>&quot;%1&quot; is not a usable extension directory name.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; 不能用作扩展目录名。</translation>
     </message>
     <message>
         <location line="-105"/>
         <source>An extension named %1 is already installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>名为 %1 的扩展已安装。</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>The archive could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法打开压缩包。</translation>
     </message>
     <message>
         <location line="+21"/>
         <source>The archive could not be read.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法读取压缩包。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The archive contains the unsafe path &quot;%1&quot;.</source>
-        <translation type="unfinished"></translation>
+        <translation>压缩包中包含不安全的路径 &quot;%1&quot;。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive must contain exactly one directory.</source>
-        <translation type="unfinished"></translation>
+        <translation>压缩包必须恰好包含一个目录。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive entry &quot;%1&quot; is too large.</source>
-        <translation type="unfinished"></translation>
+        <translation>压缩包条目 &quot;%1&quot; 过大。</translation>
     </message>
     <message>
         <location line="+13"/>
         <location line="+11"/>
         <source>The archive entry &quot;%1&quot; could not be unpacked.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法解压压缩包条目 &quot;%1&quot;。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The archive is empty.</source>
-        <translation type="unfinished"></translation>
+        <translation>压缩包为空。</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>The extension %1 could not be removed.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法删除扩展 %1。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The extension %1 is not installed.</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展 %1 未安装。</translation>
     </message>
 </context>
 <context>
@@ -125,10 +125,10 @@
     <message>
         <location line="+27"/>
         <source>sigrok Sessions</source>
-        <translation type="unfinished"></translation>
+        <translation>sigrok 会话</translation>
     </message>
     <message>
-        <location filename="../pv/backend/device.cpp" line="+35"/>
+        <location filename="../pv/backend/device.cpp" line="+45"/>
         <source>Querying config key %1 is not allowed</source>
         <translation>不允许查询 %1 配置</translation>
     </message>
@@ -144,22 +144,22 @@
     <message>
         <location filename="../pv/backend/dsl/backend.cpp" line="+172"/>
         <source>The DreamSourceLab device is a USB 3.0 device connected to a USB 2.0 port. Its sample rate is limited.</source>
-        <translation type="unfinished"></translation>
+        <translation>DreamSourceLab 设备是 USB 3.0 设备，但连接在 USB 2.0 端口上，其采样率受到限制。</translation>
     </message>
     <message>
         <location line="+119"/>
         <source>DSView Sessions</source>
-        <translation type="unfinished"></translation>
+        <translation>DSView 会话</translation>
     </message>
     <message>
-        <location filename="../pv/backend/dsl/device.cpp" line="+983"/>
+        <location filename="../pv/backend/dsl/device.cpp" line="+1205"/>
         <source>The DreamSourceLab device reported a data overflow</source>
-        <translation type="unfinished"></translation>
+        <translation>DreamSourceLab 设备报告数据溢出</translation>
     </message>
     <message>
         <location filename="../main.cpp" line="+484"/>
         <source>Automation on 127.0.0.1:%1</source>
-        <translation type="unfinished"></translation>
+        <translation>自动化服务位于 127.0.0.1:%1</translation>
     </message>
 </context>
 <context>
@@ -209,7 +209,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location filename="../pv/mainwindow.cpp" line="+75"/>
         <source>Risetime</source>
-        <translation type="unfinished"></translation>
+        <translation>Risetime</translation>
     </message>
     <message>
         <location line="+231"/>
@@ -224,7 +224,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+3"/>
         <source>Search</source>
-        <translation type="unfinished"></translation>
+        <translation>搜索</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -289,9 +289,9 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::Session</name>
     <message>
-        <location filename="../pv/session.cpp" line="+253"/>
+        <location filename="../pv/session.cpp" line="+256"/>
         <source>No device</source>
-        <translation type="unfinished"></translation>
+        <translation>无设备</translation>
     </message>
     <message>
         <location line="+265"/>
@@ -312,7 +312,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+22"/>
         <source>Failed to change the device mode</source>
-        <translation type="unfinished"></translation>
+        <translation>无法切换设备模式</translation>
     </message>
     <message>
         <location line="+71"/>
@@ -335,24 +335,24 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>未设置活动设备，无法采集。</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+24"/>
         <source>No channels enabled.</source>
         <translation>未启用任何通道。</translation>
     </message>
     <message>
         <location line="+552"/>
         <source>The memory buffer is too small for the trigger&apos;s before and after durations.</source>
-        <translation type="unfinished"></translation>
+        <translation>内存缓冲区太小，无法容纳触发前和触发后的时长。</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>The protocol trigger needs a decoder and a text to look for.</source>
-        <translation type="unfinished"></translation>
+        <translation>协议触发需要一个解码器和要查找的文本。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>The device cannot capture continuously, which loop mode and software triggers need.</source>
-        <translation type="unfinished"></translation>
+        <translation>设备无法连续采集，而滚动模式和软件触发需要连续采集。</translation>
     </message>
     <message>
         <location line="+94"/>
@@ -362,15 +362,25 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+2"/>
         <source>The memory buffer limit was reached, acquisition stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>已达到内存缓冲区上限，采集停止。</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>A decoder could not keep up with the capture, acquisition stopped.</source>
-        <translation type="unfinished"></translation>
+        <translation>解码器跟不上采集速度，采集停止。</translation>
     </message>
     <message>
-        <location line="+420"/>
+        <location line="+163"/>
+        <source>The device has no oscilloscope settings to adjust.</source>
+        <translation>该设备没有可调整的示波器设置。</translation>
+    </message>
+    <message>
+        <location line="+43"/>
+        <source>No enabled channel has a vertical scale to adjust.</source>
+        <translation>没有可调整垂直档位的已启用通道。</translation>
+    </message>
+    <message>
+        <location line="+412"/>
         <source>Can&apos;t handle more than 64 logic channels.</source>
         <translation>无法处理超过64个逻辑通道。</translation>
     </message>
@@ -410,293 +420,293 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location filename="../pv/automation/commands.cpp" line="+277"/>
         <source>%1: unknown parameter; the command takes none.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1：未知参数；该命令不接受任何参数。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>%1: unknown parameter; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1：未知参数；允许的参数为 %2。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1: the parameter is required.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1：该参数为必填项。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1: the value must be of type %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1：值的类型必须是 %2。</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>%1: &quot;%2&quot; is not allowed; allowed are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1：不允许使用 &quot;%2&quot;；允许的值为 %3。</translation>
     </message>
     <message>
         <location line="+38"/>
         <source>Unknown command %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>未知命令 %1。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Out of memory.</source>
-        <translation type="unfinished"></translation>
+        <translation>内存不足。</translation>
     </message>
     <message>
         <location line="+48"/>
         <source>capture_id: there is no capture %1; no capture is open.</source>
-        <translation type="unfinished"></translation>
+        <translation>capture_id：采集 %1 不存在；当前没有打开的采集。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>capture_id: there is no capture %1; open captures are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>capture_id：采集 %1 不存在；已打开的采集为 %2。</translation>
     </message>
     <message>
         <location line="+112"/>
         <source>%1: there is no channel &quot;%2&quot;; the channels are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>%1：通道 &quot;%2&quot; 不存在；可用通道为 %3。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>samplerate: the value must be greater than 0.</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate：值必须大于 0。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>samplerate: the device does not accept %1 Hz; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate：设备不支持 %1 Hz；允许的值为 %2。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>samplerate: the device does not accept %1 Hz (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>samplerate：设备不支持 %1 Hz (%2)。</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>channels: at least one channel is needed; the channels are %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels：至少需要一个通道；可用通道为 %1。</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>glitch_filters: the width for %1 must be a number of seconds, 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>glitch_filters：%1 的宽度必须是以秒为单位的数值，且不小于 0。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>buffer_mb: the value must be between 1 and 65536.</source>
-        <translation type="unfinished"></translation>
+        <translation>buffer_mb：值必须在 1 到 65536 之间。</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>sample_count: the value must be 1 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>sample_count：值必须不小于 1。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>duration_ms: the value must be greater than 0 and the device must have a sample rate.</source>
-        <translation type="unfinished"></translation>
+        <translation>duration_ms：值必须大于 0，且设备必须具有采样率。</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>trigger: the type must be given; allowed are simple, pulse.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger：必须指定类型；允许的值为 simple、pulse。</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>trigger: only allowed with mode triggered.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger：仅在 triggered 模式下允许使用。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The device cannot capture without a sample limit; use mode timed.</source>
-        <translation type="unfinished"></translation>
+        <translation>设备无法在没有采样限制的情况下采集；请使用 timed 模式。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The device cannot capture continuously, which a pulse trigger needs.</source>
-        <translation type="unfinished"></translation>
+        <translation>设备无法连续采集，而脉冲触发需要连续采集。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>trigger: unknown entry %1; allowed are type, channel, polarity, min_us, max_us, before_ms, after_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger：未知条目 %1；允许的条目为 type、channel、polarity、min_us、max_us、before_ms、after_ms。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>trigger.polarity: &quot;%1&quot; is not allowed; allowed are high, low.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.polarity：不允许使用 &quot;%1&quot;；允许的值为 high、low。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>trigger.%1: the value must be a number, 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.%1：值必须是不小于 0 的数值。</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>sample_count: this mode needs sample_count or duration_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>sample_count：此模式需要 sample_count 或 duration_ms。</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The device does not accept a sample count of %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>设备不支持采样数 %1 (%2)。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>trigger.conditions: at least one channel condition is needed; allowed conditions are %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.conditions：至少需要一个通道条件；允许的条件为 %1。</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>trigger.conditions: &quot;%1&quot; is not allowed for %2; allowed are %3.</source>
-        <translation type="unfinished"></translation>
+        <translation>trigger.conditions：%2 不允许使用 &quot;%1&quot;；允许的值为 %3。</translation>
     </message>
     <message>
         <location line="+35"/>
         <source>device_id: there is no device &quot;%1&quot;; no device is connected.</source>
-        <translation type="unfinished"></translation>
+        <translation>device_id：设备 &quot;%1&quot; 不存在；没有已连接的设备。</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>device_id: there is no device &quot;%1&quot;; device ids are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>device_id：设备 &quot;%1&quot; 不存在；设备 ID 为 %2。</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>The device could not be opened: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>无法打开设备：%1</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>The device could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法打开设备。</translation>
     </message>
     <message>
         <location line="+53"/>
         <source>timeout_ms: the value must be 0 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>timeout_ms：值必须不小于 0。</translation>
     </message>
     <message>
         <location line="+26"/>
         <source>path: the file %1 does not exist.</source>
-        <translation type="unfinished"></translation>
+        <translation>path：文件 %1 不存在。</translation>
     </message>
     <message>
         <location line="+22"/>
         <location line="+15"/>
         <source>The file %1 could not be opened: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>无法打开文件 %1：%2</translation>
     </message>
     <message>
         <location line="-9"/>
         <location line="+16"/>
         <source>The file %1 could not be opened.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法打开文件 %1。</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>The file %1 holds no samples.</source>
-        <translation type="unfinished"></translation>
+        <translation>文件 %1 中没有采样数据。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The file %1 could not be read: %2</source>
-        <translation type="unfinished"></translation>
+        <translation>无法读取文件 %1：%2</translation>
     </message>
     <message>
         <location line="+29"/>
         <source>format: &quot;%1&quot; is not an output module; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>format：&quot;%1&quot; 不是输出模块；允许的值为 %2。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The capture is still running.</source>
-        <translation type="unfinished"></translation>
+        <translation>采集仍在进行中。</translation>
     </message>
     <message>
         <location line="+66"/>
         <source>end_ms: the range must have start_ms of 0 or more and end_ms greater than start_ms.</source>
-        <translation type="unfinished"></translation>
+        <translation>end_ms：范围的 start_ms 必须不小于 0，且 end_ms 必须大于 start_ms。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>downsample_ratio: the value must be 1 or more.</source>
-        <translation type="unfinished"></translation>
+        <translation>downsample_ratio：值必须不小于 1。</translation>
     </message>
     <message>
         <location line="+47"/>
         <source>decoder: &quot;%1&quot; is not an installed decoder.</source>
-        <translation type="unfinished"></translation>
+        <translation>decoder：&quot;%1&quot; 不是已安装的解码器。</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>options: the decoder has no option %1; it has none.</source>
-        <translation type="unfinished"></translation>
+        <translation>options：该解码器没有选项 %1；它没有任何选项。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>options: the decoder has no option %1; its options are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>options：该解码器没有选项 %1；其选项为 %2。</translation>
     </message>
     <message>
         <location line="+26"/>
         <source>options: the value for %1 has the wrong type.</source>
-        <translation type="unfinished"></translation>
+        <translation>options：%1 的值类型错误。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>options: the value for %1 is not allowed; allowed are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>options：%1 的值不被允许；允许的值为 %2。</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>channels: the decoder has no channel %1; its channels are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels：该解码器没有通道 %1；其通道为 %2。</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>channels: there is no logic signal &quot;%1&quot;; the signals are %2.</source>
-        <translation type="unfinished"></translation>
+        <translation>channels：逻辑信号 &quot;%1&quot; 不存在；可用信号为 %2。</translation>
     </message>
     <message>
         <location line="+18"/>
         <source>stack_on: there is no decoder %1 in this capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>stack_on：此采集中没有解码器 %1。</translation>
     </message>
     <message>
         <location line="+11"/>
         <source>The decoder could not be added.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法添加解码器。</translation>
     </message>
     <message>
         <location line="+28"/>
         <location line="+28"/>
         <location line="+117"/>
         <source>This build has no protocol decoder support.</source>
-        <translation type="unfinished"></translation>
+        <translation>此版本不支持协议解码器。</translation>
     </message>
     <message>
         <location line="-128"/>
         <location line="+28"/>
         <source>decoder_id: there is no decoder %1 in this capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>decoder_id：此采集中没有解码器 %1。</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>The decoder reported: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>解码器报告：%1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The decoder did not finish in time.</source>
-        <translation type="unfinished"></translation>
+        <translation>解码器未能及时完成。</translation>
     </message>
     <message>
         <location line="+27"/>
         <location line="+46"/>
         <source>path: the file %1 could not be written.</source>
-        <translation type="unfinished"></translation>
+        <translation>path：无法写入文件 %1。</translation>
     </message>
 </context>
 <context>
@@ -735,10 +745,10 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>无数据输入</translation>
     </message>
     <message>
-        <location line="+965"/>
+        <location line="+984"/>
         <location line="+178"/>
         <source>The decoder fell behind the rolling capture buffer</source>
-        <translation type="unfinished"></translation>
+        <translation>解码器落后于滚动采集缓冲区</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -835,6 +845,44 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
 </context>
 <context>
+    <name>pv::dialogs::Calibration</name>
+    <message>
+        <location filename="../pv/dialogs/calibration.cpp" line="+42"/>
+        <source>Calibration</source>
+        <translation>校准</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Disconnect all probes before an automatic calibration. After starting it, run a capture; the device calibrates while the capture runs. Save the result in the device when it is done.</source>
+        <translation>自动校准前请断开所有探头。启动后运行一次采集，设备会在采集过程中完成校准。完成后请将结果保存到设备中。</translation>
+    </message>
+    <message>
+        <location line="+32"/>
+        <source>Gain</source>
+        <translation>增益</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Offset</source>
+        <translation>偏移</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>Failed: %1</source>
+        <translation>失败：%1</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Automatic calibration is armed. Run a capture now.</source>
+        <translation>自动校准已就绪。请立即开始采集。</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Done.</source>
+        <translation>完成。</translation>
+    </message>
+</context>
+<context>
     <name>pv::dialogs::Connect</name>
     <message>
         <location filename="../pv/dialogs/connect.cpp" line="+57"/>
@@ -902,13 +950,13 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
     <message>
         <location line="+10"/>
-        <location line="+505"/>
+        <location line="+509"/>
         <source>Decoders</source>
         <translation>解码器</translation>
     </message>
     <message>
-        <location line="-495"/>
-        <location line="+367"/>
+        <location line="-499"/>
+        <location line="+371"/>
         <location line="+14"/>
         <location line="+32"/>
         <location line="+4"/>
@@ -916,12 +964,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <location line="+6"/>
         <location line="+6"/>
         <source>Extensions</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展</translation>
     </message>
     <message>
-        <location line="-431"/>
+        <location line="-435"/>
         <source>Automation</source>
-        <translation type="unfinished"></translation>
+        <translation>自动化</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -950,7 +998,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+2"/>
         <source>(You may need to restart Risetime for all UI elements to update)</source>
-        <translation type="unfinished"></translation>
+        <translation>（可能需要重新启动 Risetime 才能更新所有界面元素）</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -980,17 +1028,17 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source> pt</source>
-        <translation type="unfinished"></translation>
+        <translation> pt</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>System default</source>
-        <translation type="unfinished"></translation>
+        <translation>系统默认</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>User interface font size</source>
-        <translation type="unfinished"></translation>
+        <translation>界面字体大小</translation>
     </message>
     <message>
         <location line="+15"/>
@@ -1025,12 +1073,17 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source>Keep newest samples at the right edge in &amp;Loop mode</source>
-        <translation type="unfinished"></translation>
+        <translation>滚动模式下将最新采样保持在右边缘 ( &amp;L )</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>&amp;Drag the view area to scroll</source>
-        <translation type="unfinished"></translation>
+        <translation>拖动视图区域进行滚动 ( &amp;D )</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Put the trigger in the &amp;middle of oscilloscope captures</source>
+        <translation>将触发点置于示波器采集的中间</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -1065,12 +1118,12 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source>Show pulse width, period, frequency and duty cycle under the mouse cursor</source>
-        <translation type="unfinished"></translation>
+        <translation>在鼠标光标下显示脉宽、周期、频率和占空比</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Keep active item on ruler selected when editing popup is closed</source>
-        <translation type="unfinished"></translation>
+        <translation>关闭编辑弹出窗口后保持标尺上的活动项处于选中状态</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -1122,22 +1175,22 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+10"/>
         <source>Extensions add measurements and protocol decoders. The check box switches a measurement extension on or off. Decoder extensions are loaded when Risetime starts.</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展用于添加测量和协议解码器。复选框用于启用或关闭测量扩展。解码器扩展在 Risetime 启动时加载。</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Install from directory...</source>
-        <translation type="unfinished"></translation>
+        <translation>从目录安装...</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Install from zip file...</source>
-        <translation type="unfinished"></translation>
+        <translation>从 zip 文件安装...</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>New from template...</source>
-        <translation type="unfinished"></translation>
+        <translation>从模板新建...</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1147,88 +1200,88 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+31"/>
         <source>%1 (%2, version %3, %4)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 (%2，版本 %3，%4)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>unknown</source>
-        <translation type="unfinished"></translation>
+        <translation>未知</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>installed by you</source>
-        <translation type="unfinished"></translation>
+        <translation>由您安装</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>bundled</source>
-        <translation type="unfinished"></translation>
+        <translation>内置</translation>
     </message>
     <message>
         <location line="+25"/>
         <source>Extension directory</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展目录</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>Extension archive</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展压缩包</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Zip files (*.zip)</source>
-        <translation type="unfinished"></translation>
+        <translation>Zip 文件 (*.zip)</translation>
     </message>
     <message>
         <location line="+14"/>
         <location line="+6"/>
         <source>New extension</source>
-        <translation type="unfinished"></translation>
+        <translation>新建扩展</translation>
     </message>
     <message>
         <location line="-5"/>
         <source>Kind</source>
-        <translation type="unfinished"></translation>
+        <translation>类型</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Directory name (letters, digits, _ and -)</source>
-        <translation type="unfinished"></translation>
+        <translation>目录名（字母、数字、_ 和 -）</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>The template was not found.</source>
-        <translation type="unfinished"></translation>
+        <translation>未找到模板。</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>The extension was created in %1</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展已创建于 %1</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>Bundled extensions cannot be removed; switch them off instead.</source>
-        <translation type="unfinished"></translation>
+        <translation>内置扩展无法删除；请改为将其关闭。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Remove the extension %1 and its files?</source>
-        <translation type="unfinished"></translation>
+        <translation>删除扩展 %1 及其文件？</translation>
     </message>
     <message>
         <location line="+16"/>
         <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
-        <translation type="unfinished"></translation>
+        <translation>自动化服务器允许本机上的其他程序控制 Risetime：开始采集，加载、保存和导出文件。它仅监听回环地址且没有密码；本机任何用户运行的任何程序都可以访问它。更改将在下次启动 Risetime 时生效。</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Start the automation server with Risetime</source>
-        <translation type="unfinished"></translation>
+        <translation>随 Risetime 启动自动化服务器</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>Port</source>
-        <translation type="unfinished"></translation>
+        <translation>端口</translation>
     </message>
     <message>
         <location line="+26"/>
@@ -1258,7 +1311,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+20"/>
         <source>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</source>
-        <translation type="unfinished"></translation>
+        <translation>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</translation>
     </message>
     <message>
         <location line="+209"/>
@@ -1266,7 +1319,10 @@ A human-readable form has been saved to disk and was written to the log. You may
 Should I set the user-adjustable colors to better suit your choice?
 
 Please keep in mind that Risetime may need a restart to display correctly.</source>
-        <translation type="unfinished"></translation>
+        <translation>您选择了深色主题。
+是否将用户可调整的颜色设置为更适合您的选择？
+
+请注意，Risetime 可能需要重新启动才能正确显示。</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -1274,7 +1330,10 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
 Should I set the user-adjustable colors to better suit your choice?
 
 Please keep in mind that Risetime may need a restart to display correctly.</source>
-        <translation type="unfinished"></translation>
+        <translation>您选择了浅色主题。
+是否将用户可调整的颜色设置为更适合您的选择？
+
+请注意，Risetime 可能需要重新启动才能正确显示。</translation>
     </message>
     <message>
         <location line="-214"/>
@@ -1284,7 +1343,7 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
     <message>
         <location line="+1"/>
         <source>Based on sigrok PulseView,</source>
-        <translation type="unfinished"></translation>
+        <translation>基于 sigrok PulseView，</translation>
     </message>
     <message>
         <location line="+11"/>
@@ -1375,7 +1434,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 PulseView可能需要重新启动才能正确显示。</translation>
     </message>
     <message>
-        <location line="+273"/>
+        <location line="+280"/>
         <source>Save Log</source>
         <translation>保存日志</translation>
     </message>
@@ -1433,42 +1492,42 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/extensions/measurementhost.cpp" line="+66"/>
         <source>Unknown Python error</source>
-        <translation type="unfinished"></translation>
+        <translation>未知的 Python 错误</translation>
     </message>
     <message>
         <location line="+86"/>
         <source>The Python interpreter is not available.</source>
-        <translation type="unfinished"></translation>
+        <translation>Python 解释器不可用。</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>The entry file is missing.</source>
-        <translation type="unfinished"></translation>
+        <translation>缺少入口文件。</translation>
     </message>
     <message>
         <location line="+29"/>
         <source>The extension has no function named measure.</source>
-        <translation type="unfinished"></translation>
+        <translation>该扩展没有名为 measure 的函数。</translation>
     </message>
     <message>
         <location line="+19"/>
         <source>The extension did not return a dictionary.</source>
-        <translation type="unfinished"></translation>
+        <translation>该扩展未返回字典。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The extension returned a name that is not text.</source>
-        <translation type="unfinished"></translation>
+        <translation>该扩展返回的名称不是文本。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>The extension returned rules in the wrong form.</source>
-        <translation type="unfinished"></translation>
+        <translation>该扩展返回的规则格式错误。</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>The extension returned a value for &quot;%1&quot; that is not a number.</source>
-        <translation type="unfinished"></translation>
+        <translation>该扩展为 &quot;%1&quot; 返回的值不是数字。</translation>
     </message>
 </context>
 <context>
@@ -1641,7 +1700,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Either</source>
-        <translation type="unfinished"></translation>
+        <translation>任意边沿</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -1656,12 +1715,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>any</source>
-        <translation type="unfinished"></translation>
+        <translation>任意</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Marker distances</source>
-        <translation type="unfinished"></translation>
+        <translation>标记间距</translation>
     </message>
     <message>
         <location line="+5"/>
@@ -1670,7 +1729,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="+20"/>
         <location line="+25"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>添加</translation>
     </message>
     <message>
         <location line="-86"/>
@@ -1684,61 +1743,61 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="-86"/>
         <source>From</source>
-        <translation type="unfinished"></translation>
+        <translation>从</translation>
     </message>
     <message>
         <location line="+2"/>
         <location line="+20"/>
         <location line="+22"/>
         <source>to</source>
-        <translation type="unfinished"></translation>
+        <translation>到</translation>
     </message>
     <message>
         <location line="-37"/>
         <source>Markers</source>
-        <translation type="unfinished"></translation>
+        <translation>标记</translation>
     </message>
     <message>
         <location line="+0"/>
         <location line="+45"/>
         <source>Distance</source>
-        <translation type="unfinished"></translation>
+        <translation>间距</translation>
     </message>
     <message>
         <location line="-41"/>
         <source>Edge statistics</source>
-        <translation type="unfinished"></translation>
+        <translation>边沿统计</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>from</source>
-        <translation type="unfinished"></translation>
+        <translation>从</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Channel and range</source>
-        <translation type="unfinished"></translation>
+        <translation>通道和范围</translation>
     </message>
     <message>
         <location line="+0"/>
         <location line="+25"/>
         <source>Edges</source>
-        <translation type="unfinished"></translation>
+        <translation>边沿</translation>
     </message>
     <message>
         <location line="-20"/>
         <source>Edge distance</source>
-        <translation type="unfinished"></translation>
+        <translation>边沿间距</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>after</source>
-        <translation type="unfinished"></translation>
+        <translation>之后</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Analog measurements</source>
-        <translation type="unfinished"></translation>
+        <translation>模拟测量</translation>
     </message>
     <message>
         <location line="+10"/>
@@ -1751,17 +1810,17 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="+8"/>
         <location line="+18"/>
         <source>Values</source>
-        <translation type="unfinished"></translation>
+        <translation>数值</translation>
     </message>
     <message>
         <location line="-20"/>
         <source>Range between the cursors (Shift-drag)</source>
-        <translation type="unfinished"></translation>
+        <translation>光标之间的范围（Shift+拖动）</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>Extension measurements</source>
-        <translation type="unfinished"></translation>
+        <translation>扩展测量</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -1771,19 +1830,19 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+18"/>
         <source>Capture notes</source>
-        <translation type="unfinished"></translation>
+        <translation>采集备注</translation>
     </message>
     <message>
         <location line="+92"/>
         <location line="+16"/>
         <location line="+26"/>
         <source>Marker missing</source>
-        <translation type="unfinished"></translation>
+        <translation>缺少标记</translation>
     </message>
     <message>
         <location line="-37"/>
         <source>%1 (%2 samples)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1（%2 个采样）</translation>
     </message>
     <message>
         <location line="+17"/>
@@ -1798,148 +1857,148 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="+6"/>
         <location line="+7"/>
         <location line="+49"/>
-        <location line="+223"/>
-        <location line="+166"/>
+        <location line="+224"/>
+        <location line="+186"/>
         <source>No data</source>
-        <translation type="unfinished"></translation>
+        <translation>无数据</translation>
     </message>
     <message>
-        <location line="-564"/>
+        <location line="-585"/>
         <source>%1 rising, %2 falling, %3 total</source>
-        <translation type="unfinished"></translation>
+        <translation>上升沿 %1，下降沿 %2，共 %3</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>No such edges</source>
-        <translation type="unfinished"></translation>
+        <translation>没有这样的边沿</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>%1 (%2 samples, from sample %3)</source>
-        <translation type="unfinished"></translation>
+        <translation>%1（%2 个采样，从采样 %3 开始）</translation>
     </message>
     <message>
         <location line="+37"/>
         <source>%1 rising, %2 falling</source>
-        <translation type="unfinished"></translation>
+        <translation>上升沿 %1，下降沿 %2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Frequency %1</source>
-        <translation type="unfinished"></translation>
+        <translation>频率 %1</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>High %1 %</source>
-        <translation type="unfinished"></translation>
+        <translation>高电平 %1 %</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>High pulses %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>高脉冲 %1 至 %2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Low pulses %1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>低脉冲 %1 至 %2</translation>
     </message>
     <message>
         <location line="+63"/>
         <source>Vmax %1, Vmin %2, Vp-p %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Vmax %1，Vmin %2，Vp-p %3</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Vmean %1, Vrms %2</source>
-        <translation type="unfinished"></translation>
+        <translation>Vmean %1，Vrms %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Vhigh %1, Vlow %2, amplitude %3</source>
-        <translation type="unfinished"></translation>
+        <translation>Vhigh %1，Vlow %2，幅度 %3</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Overshoot +%1 %, -%2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>过冲 +%1 %，-%2 %</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Frequency %1, period %2</source>
-        <translation type="unfinished"></translation>
+        <translation>频率 %1，周期 %2</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Width +%1, -%2</source>
-        <translation type="unfinished"></translation>
+        <translation>脉宽 +%1，-%2</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Duty +%1 %, -%2 %</source>
-        <translation type="unfinished"></translation>
+        <translation>占空比 +%1 %，-%2 %</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Pulses %1, burst width %2</source>
-        <translation type="unfinished"></translation>
+        <translation>脉冲数 %1，突发宽度 %2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Rise time %1, fall time %2</source>
-        <translation type="unfinished"></translation>
+        <translation>上升时间 %1，下降时间 %2</translation>
     </message>
     <message>
         <location line="+1"/>
         <location line="+1"/>
         <source>n/a</source>
-        <translation type="unfinished"></translation>
+        <translation>不适用</translation>
     </message>
     <message>
         <location line="+87"/>
         <location line="+80"/>
         <source>start of data</source>
-        <translation type="unfinished"></translation>
+        <translation>数据起点</translation>
     </message>
     <message>
         <location line="-19"/>
         <source>%1 to %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 至 %2</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>%1, %2 to %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1，%2 至 %3</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>%1 %2 to %3 %4 after %5</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 %2 至 %5 之后的 %3 %4</translation>
     </message>
     <message>
         <location line="+60"/>
-        <location line="+176"/>
+        <location line="+197"/>
         <source>The extension is not installed</source>
-        <translation type="unfinished"></translation>
+        <translation>该扩展未安装</translation>
     </message>
     <message>
-        <location line="-160"/>
+        <location line="-170"/>
         <source>%1, %2</source>
-        <translation type="unfinished"></translation>
+        <translation>%1，%2</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Running...</source>
-        <translation type="unfinished"></translation>
+        <translation>运行中...</translation>
     </message>
     <message>
-        <location line="+123"/>
+        <location line="+133"/>
         <source>Error: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>错误：%1</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>%1 line at %2 %3</source>
-        <translation type="unfinished"></translation>
+        <translation>%1 行，位于 %2 %3</translation>
     </message>
 </context>
 <context>
@@ -1947,90 +2006,90 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/subwindows/search/subwindow.cpp" line="+53"/>
         <source>Pattern</source>
-        <translation type="unfinished"></translation>
+        <translation>模式</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Start from</source>
-        <translation type="unfinished"></translation>
+        <translation>起始位置</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Previous</source>
-        <translation type="unfinished"></translation>
+        <translation>上一个</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>下一个</translation>
     </message>
     <message>
         <location line="+32"/>
         <source>View position</source>
-        <translation type="unfinished"></translation>
+        <translation>视图位置</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Marker %1</source>
-        <translation type="unfinished"></translation>
+        <translation>标记 %1</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>X (don&apos;t care)</source>
-        <translation type="unfinished"></translation>
+        <translation>X（任意）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>0 (low)</source>
-        <translation type="unfinished"></translation>
+        <translation>0（低电平）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>1 (high)</source>
-        <translation type="unfinished"></translation>
+        <translation>1（高电平）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>R (rising edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>R（上升沿）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>F (falling edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>F（下降沿）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>C (either edge)</source>
-        <translation type="unfinished"></translation>
+        <translation>C（任意边沿）</translation>
     </message>
     <message>
         <location line="+93"/>
         <source>Set a condition for at least one channel.</source>
-        <translation type="unfinished"></translation>
+        <translation>请至少为一个通道设置条件。</translation>
     </message>
     <message>
         <location line="+20"/>
         <source>No match after sample %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>采样 %1 之后没有匹配项。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>No match before sample %1.</source>
-        <translation type="unfinished"></translation>
+        <translation>采样 %1 之前没有匹配项。</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Match at sample %1 (%2).</source>
-        <translation type="unfinished"></translation>
+        <translation>在采样 %1 (%2) 处匹配。</translation>
     </message>
 </context>
 <context>
     <name>pv::subwindows::trigger::SubWindow</name>
     <message>
-        <location filename="../pv/subwindows/trigger/subwindow.cpp" line="+61"/>
+        <location filename="../pv/subwindows/trigger/subwindow.cpp" line="+64"/>
         <source>Simple trigger (set on each channel)</source>
-        <translation type="unfinished"></translation>
+        <translation>简单触发（在各通道上设置）</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2045,52 +2104,52 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Pulse trigger (software)</source>
-        <translation type="unfinished"></translation>
+        <translation>脉冲触发（软件）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Protocol trigger (software)</source>
-        <translation type="unfinished"></translation>
+        <translation>协议触发（软件）</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Conditions give one character per channel, highest channel first: X don&apos;t care, 0 low, 1 high, R rising, F falling, C either edge. Empty means all X.</source>
-        <translation type="unfinished"></translation>
+        <translation>条件中每个通道对应一个字符，最高通道在前：X 任意，0 低电平，1 高电平，R 上升沿，F 下降沿，C 任意边沿。留空表示全部为 X。</translation>
     </message>
     <message>
         <location line="+14"/>
         <source>Stages</source>
-        <translation type="unfinished"></translation>
+        <translation>触发级数</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Conditions A</source>
-        <translation type="unfinished"></translation>
+        <translation>条件 A</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>A</source>
-        <translation type="unfinished"></translation>
+        <translation>A</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Combine</source>
-        <translation type="unfinished"></translation>
+        <translation>组合</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Conditions B</source>
-        <translation type="unfinished"></translation>
+        <translation>条件 B</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>B</source>
-        <translation type="unfinished"></translation>
+        <translation>B</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Count</source>
-        <translation type="unfinished"></translation>
+        <translation>计数</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2125,27 +2184,27 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Data value (X, 0, 1)</source>
-        <translation type="unfinished"></translation>
+        <translation>数据值（X、0、1）</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>High pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>高脉冲</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Low pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>低脉冲</translation>
     </message>
     <message>
         <location line="+6"/>
         <source> µs</source>
-        <translation type="unfinished"></translation>
+        <translation> µs</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>No limit</source>
-        <translation type="unfinished"></translation>
+        <translation>没有限制</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -2155,28 +2214,28 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Pulse</source>
-        <translation type="unfinished"></translation>
+        <translation>脉冲</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Minimum width</source>
-        <translation type="unfinished"></translation>
+        <translation>最小宽度</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Maximum width</source>
-        <translation type="unfinished"></translation>
+        <translation>最大宽度</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Other channels (X, 0, 1)</source>
-        <translation type="unfinished"></translation>
+        <translation>其他通道（X、0、1）</translation>
     </message>
     <message>
         <location line="+10"/>
         <location line="+14"/>
         <source> ms</source>
-        <translation type="unfinished"></translation>
+        <translation> ms</translation>
     </message>
     <message>
         <location line="-13"/>
@@ -2186,53 +2245,88 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Annotation contains</source>
-        <translation type="unfinished"></translation>
+        <translation>解码数据包含</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Ignore matches in the first</source>
-        <translation type="unfinished"></translation>
+        <translation>忽略开头这段时间内的匹配</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>Keep before the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>触发前保留</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Record after the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>触发后记录</translation>
     </message>
     <message>
         <location line="+3"/>
+        <source>Oscilloscope trigger (kept in the device)</source>
+        <translation>示波器触发（保存在设备中）</translation>
+    </message>
+    <message>
+        <location line="+5"/>
         <source>Apply</source>
-        <translation type="unfinished"></translation>
+        <translation>应用</translation>
     </message>
     <message>
         <location line="+31"/>
         <source>Or</source>
-        <translation type="unfinished"></translation>
+        <translation>或</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>And</source>
-        <translation type="unfinished"></translation>
+        <translation>与</translation>
     </message>
     <message>
-        <location line="+129"/>
+        <location line="+132"/>
+        <source>Source</source>
+        <translation>触发源</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Slope</source>
+        <translation>触发沿</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Position (%)</source>
+        <translation>位置 (%)</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hold-off</source>
+        <translation>触发释抑</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Noise margin</source>
+        <translation>噪声容限</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Level of %1 (V)</source>
+        <translation>%1 的电平 (V)</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>Trigger set.</source>
-        <translation type="unfinished"></translation>
+        <translation>触发已设置。</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>The trigger was not set: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>未能设置触发：%1</translation>
     </message>
 </context>
 <context>
     <name>pv::toolbars::MainBar</name>
     <message>
-        <location filename="../pv/toolbars/mainbar.cpp" line="+134"/>
+        <location filename="../pv/toolbars/mainbar.cpp" line="+137"/>
         <source>New &amp;View</source>
         <translation>新建视图</translation>
     </message>
@@ -2284,7 +2378,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+28"/>
         <source>Open &amp;example</source>
-        <translation type="unfinished"></translation>
+        <translation>打开示例 ( &amp;E )</translation>
     </message>
     <message>
         <location line="+48"/>
@@ -2299,12 +2393,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+7"/>
         <source>Measure panel</source>
-        <translation type="unfinished"></translation>
+        <translation>测量面板</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Trigger panel</source>
-        <translation type="unfinished"></translation>
+        <translation>触发面板</translation>
     </message>
     <message>
         <location line="+4"/>
@@ -2314,73 +2408,94 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Capture now, ignoring the trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>忽略触发，立即采集</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <location line="+885"/>
+        <source>Auto</source>
+        <translation>自动</translation>
+    </message>
+    <message>
+        <location line="-884"/>
+        <source>Choose the vertical scales and the time base from the signal</source>
+        <translation>根据信号选择垂直档位和时基</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Calibrate</source>
+        <translation>校准</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Calibration of the oscilloscope inputs</source>
+        <translation>示波器输入校准</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Capture duration; click to enter a duration</source>
-        <translation type="unfinished"></translation>
+        <translation>采集时长；点击以输入时长</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Device mode</source>
-        <translation type="unfinished"></translation>
+        <translation>设备模式</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Collect mode</source>
-        <translation type="unfinished"></translation>
+        <translation>采集模式</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Interval between repeated captures</source>
-        <translation type="unfinished"></translation>
+        <translation>重复采集的间隔</translation>
     </message>
     <message>
         <location line="+4"/>
         <location line="+17"/>
         <source> s</source>
-        <translation type="unfinished"></translation>
+        <translation> s</translation>
     </message>
     <message>
         <location line="-13"/>
         <source>Memory buffer size for a capture</source>
-        <translation type="unfinished"></translation>
+        <translation>单次采集的内存缓冲区大小</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Buffer </source>
-        <translation type="unfinished"></translation>
+        <translation>缓冲区 </translation>
     </message>
     <message>
         <location line="+1"/>
         <source> MB</source>
-        <translation type="unfinished"></translation>
+        <translation> MB</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Buffer: no limit</source>
-        <translation type="unfinished"></translation>
+        <translation>缓冲区：没有限制</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Duration kept when a capture ends</source>
-        <translation type="unfinished"></translation>
+        <translation>采集结束时保留的时长</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Keep last </source>
-        <translation type="unfinished"></translation>
+        <translation>保留最后 </translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Keep all</source>
-        <translation type="unfinished"></translation>
+        <translation>全部保留</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Search panel</source>
-        <translation type="unfinished"></translation>
+        <translation>搜索面板</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -2467,7 +2582,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Downsample ratio (1 keeps every sample)</source>
-        <translation type="unfinished"></translation>
+        <translation>降采样比（1 表示保留每个采样）</translation>
     </message>
     <message>
         <location line="+21"/>
@@ -2492,12 +2607,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>This session has unsaved data. Change the device anyway?</source>
-        <translation type="unfinished"></translation>
+        <translation>此会话数据未保存。是否仍要更换设备？</translation>
     </message>
     <message>
         <location line="+71"/>
         <source>All Files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>所有文件 (*)</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -2509,10 +2624,10 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="-17"/>
         <location line="+17"/>
         <source>Risetime Session Setups (*.pvs);;All Files (*)</source>
-        <translation type="unfinished"></translation>
+        <translation>Risetime 会话设置 (*.pvs);;所有文件 (*)</translation>
     </message>
     <message>
-        <location line="+106"/>
+        <location line="+112"/>
         <source>Single</source>
         <translation>单次</translation>
     </message>
@@ -2527,20 +2642,20 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <translation>滚动</translation>
     </message>
     <message>
-        <location line="+69"/>
+        <location line="+87"/>
         <location line="+8"/>
         <source>Capture duration</source>
-        <translation type="unfinished"></translation>
+        <translation>采集时长</translation>
     </message>
     <message>
         <location line="-7"/>
         <source>Duration (for example 2 s, 250 ms, 10 us):</source>
-        <translation type="unfinished"></translation>
+        <translation>时长（例如 2 s、250 ms、10 us）：</translation>
     </message>
     <message>
         <location line="+8"/>
         <source>&quot;%1&quot; is not a duration.</source>
-        <translation type="unfinished"></translation>
+        <translation>&quot;%1&quot; 不是有效的时长。</translation>
     </message>
     <message>
         <location line="+33"/>
@@ -2624,17 +2739,17 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Flat-top</source>
-        <translation type="unfinished"></translation>
+        <translation>平顶</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Ignore DC</source>
-        <translation type="unfinished"></translation>
+        <translation>忽略直流</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>dBV</source>
-        <translation type="unfinished"></translation>
+        <translation>dBV</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2644,27 +2759,27 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+6"/>
         <source> dB</source>
-        <translation type="unfinished"></translation>
+        <translation> dB</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Signal:</source>
-        <translation type="unfinished"></translation>
+        <translation>信号：</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Length:</source>
-        <translation type="unfinished"></translation>
+        <translation>长度：</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Window:</source>
-        <translation type="unfinished"></translation>
+        <translation>窗函数：</translation>
     </message>
     <message>
         <location line="+111"/>
         <source>No analog data</source>
-        <translation type="unfinished"></translation>
+        <translation>无模拟数据</translation>
     </message>
 </context>
 <context>
@@ -2720,32 +2835,32 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+11"/>
         <source>Filter</source>
-        <translation type="unfinished"></translation>
+        <translation>筛选</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>ISO 8601 times in export</source>
-        <translation type="unfinished"></translation>
+        <translation>导出时使用 ISO 8601 时间</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Search; use ; between rows</source>
-        <translation type="unfinished"></translation>
+        <translation>搜索；用 ; 分隔各行</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Text to find. Several texts separated by a semicolon must be found in consecutive rows.</source>
-        <translation type="unfinished"></translation>
+        <translation>要查找的文本。用分号分隔的多个文本必须出现在连续的行中。</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Previous</source>
-        <translation type="unfinished"></translation>
+        <translation>上一个</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Next</source>
-        <translation type="unfinished"></translation>
+        <translation>下一个</translation>
     </message>
     <message>
         <location line="+24"/>
@@ -2780,7 +2895,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+227"/>
         <source>Not found</source>
-        <translation type="unfinished"></translation>
+        <translation>未找到</translation>
     </message>
 </context>
 <context>
@@ -2788,18 +2903,18 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/views/terminal/view.cpp" line="+84"/>
         <source>Source:</source>
-        <translation type="unfinished"></translation>
+        <translation>来源：</translation>
     </message>
     <message>
         <location line="+41"/>
         <source>First output of every decoder</source>
-        <translation type="unfinished"></translation>
+        <translation>每个解码器的第一个输出</translation>
     </message>
 </context>
 <context>
     <name>pv::views::trace::AnalogSignal</name>
     <message>
-        <location filename="../pv/views/trace/analogsignal.cpp" line="+891"/>
+        <location filename="../pv/views/trace/analogsignal.cpp" line="+1018"/>
         <source>Number of pos vertical divs</source>
         <translation>正区间div垂直细分网格数</translation>
     </message>
@@ -2881,47 +2996,47 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+12"/>
         <source>Show values in a custom unit</source>
-        <translation type="unfinished"></translation>
+        <translation>以自定义单位显示数值</translation>
     </message>
     <message>
         <location line="+9"/>
         <source>Input minimum (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>输入最小值 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Input maximum (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>输入最大值 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Shown as minimum</source>
-        <translation type="unfinished"></translation>
+        <translation>最小值显示为</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Shown as maximum</source>
-        <translation type="unfinished"></translation>
+        <translation>最大值显示为</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Unit</source>
-        <translation type="unfinished"></translation>
+        <translation>单位</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Show Y cursors</source>
-        <translation type="unfinished"></translation>
+        <translation>显示 Y 光标</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Y cursor 1 (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Y 光标 1 (V)</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Y cursor 2 (V)</source>
-        <translation type="unfinished"></translation>
+        <translation>Y 光标 2 (V)</translation>
     </message>
 </context>
 <context>
@@ -2937,7 +3052,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/views/trace/cursorpair.cpp" line="+130"/>
         <source>Delete data outside the cursors</source>
-        <translation type="unfinished"></translation>
+        <translation>删除光标范围外的数据</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>Delete data between the cursors</source>
+        <translation>删除光标之间的数据</translation>
     </message>
     <message>
         <location line="+7"/>
@@ -2960,17 +3080,52 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/views/trace/decodetrace.cpp" line="+499"/>
         <source>Decode only between markers</source>
-        <translation type="unfinished"></translation>
+        <translation>仅解码标记之间的数据</translation>
     </message>
     <message>
         <location line="+24"/>
         <source>From marker</source>
-        <translation type="unfinished"></translation>
+        <translation>起始标记</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>To marker</source>
-        <translation type="unfinished"></translation>
+        <translation>结束标记</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>As decoded</source>
+        <translation>按解码结果</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Hexadecimal</source>
+        <translation>十六进制</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Decimal</source>
+        <translation>十进制</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Octal</source>
+        <translation>八进制</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Binary</source>
+        <translation>二进制</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>ASCII</source>
+        <translation>ASCII</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Value format</source>
+        <translation>数值格式</translation>
     </message>
     <message>
         <location line="+12"/>
@@ -3015,7 +3170,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+7"/>
         <source>Show annotation in the decoder table</source>
-        <translation type="unfinished"></translation>
+        <translation>在解码器表格中显示解码数据</translation>
     </message>
     <message>
         <location line="+8"/>
@@ -3048,7 +3203,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <translation>导出光标范围内此行的解码数据</translation>
     </message>
     <message>
-        <location line="+488"/>
+        <location line="+508"/>
         <source>%1:
 %2</source>
         <translation></translation>
@@ -3096,12 +3251,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+392"/>
         <source>Decoder table</source>
-        <translation type="unfinished"></translation>
+        <translation>解码器表格</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Open a Tabular Decoder Output View for this decoder first; the annotation must not be filtered out there.</source>
-        <translation type="unfinished"></translation>
+        <translation>请先为此解码器打开表格式解码器输出视图；该解码数据在其中不能被筛选掉。</translation>
     </message>
 </context>
 <context>
@@ -3119,7 +3274,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+6"/>
         <source>Note</source>
-        <translation type="unfinished"></translation>
+        <translation>备注</translation>
     </message>
     <message>
         <location line="+9"/>
@@ -3134,12 +3289,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+9"/>
         <source>Delete data before this marker</source>
-        <translation type="unfinished"></translation>
+        <translation>删除此标记之前的数据</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Delete data after this marker</source>
-        <translation type="unfinished"></translation>
+        <translation>删除此标记之后的数据</translation>
     </message>
 </context>
 <context>
@@ -3153,24 +3308,24 @@ PulseView可能需要重新启动才能正确显示。</translation>
 <context>
     <name>pv::views::trace::LogicSignal</name>
     <message>
-        <location filename="../pv/views/trace/logicsignal.cpp" line="+401"/>
+        <location filename="../pv/views/trace/logicsignal.cpp" line="+403"/>
         <source>Width: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>脉宽：%1</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Period: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>周期：%1</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Frequency: %1</source>
-        <translation type="unfinished"></translation>
+        <translation>频率：%1</translation>
     </message>
     <message>
         <location line="+3"/>
         <source>Duty cycle: %1%</source>
-        <translation type="unfinished"></translation>
+        <translation>占空比：%1%</translation>
     </message>
     <message>
         <location line="+93"/>
@@ -3215,22 +3370,22 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+5"/>
         <source> µs</source>
-        <translation type="unfinished"></translation>
+        <translation> µs</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Off</source>
-        <translation type="unfinished"></translation>
+        <translation>关闭</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Pulses shorter than this are removed while capturing. Applies to the next capture.</source>
-        <translation type="unfinished"></translation>
+        <translation>采集时将去除短于此宽度的脉冲。在下次采集时生效。</translation>
     </message>
     <message>
         <location line="+5"/>
         <source>Glitch filter</source>
-        <translation type="unfinished"></translation>
+        <translation>毛刺滤波</translation>
     </message>
     <message>
         <location line="+22"/>
@@ -3248,353 +3403,354 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+5"/>
         <source>Inputs:</source>
-        <translation type="unfinished"></translation>
+        <translation>输入：</translation>
     </message>
     <message>
         <location line="+6"/>
         <source>Variables:</source>
-        <translation type="unfinished"></translation>
+        <translation>变量：</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Basic operators:</source>
-        <translation type="unfinished"></translation>
+        <translation>基本运算符：</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>Assignments:</source>
-        <translation type="unfinished"></translation>
+        <translation>赋值：</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>General purpose functions:</source>
-        <translation type="unfinished"></translation>
+        <translation>通用函数：</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>abs(x)		Absolute value of x</source>
-        <translation type="unfinished"></translation>
+        <translation>abs(x)		x 的绝对值</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>avg(x, y, ...)	Average of all input values</source>
-        <translation type="unfinished"></translation>
+        <translation>avg(x, y, ...)	所有输入值的平均值</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>ceil(x)		Smallest integer that is greater than or equal to x</source>
-        <translation type="unfinished"></translation>
+        <translation>ceil(x)		大于或等于 x 的最小整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>clamp(lb, x, ub)	Clamp x in range between lb and ub, where lb &lt; ub</source>
-        <translation type="unfinished"></translation>
+        <translation>clamp(lb, x, ub)	将 x 限制在 lb 与 ub 之间，其中 lb &lt; ub</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>equal(x, y)	Equality test between x and y using normalised epsilon</source>
-        <translation type="unfinished"></translation>
+        <translation>equal(x, y)	使用归一化 epsilon 判断 x 与 y 是否相等</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>erf(x)		Error function of x</source>
-        <translation type="unfinished"></translation>
+        <translation>erf(x)		x 的误差函数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>erfc(x)		Complimentary error function of x</source>
-        <translation type="unfinished"></translation>
+        <translation>erfc(x)		x 的互补误差函数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>exp(x)		e to the power of x</source>
-        <translation type="unfinished"></translation>
+        <translation>exp(x)		e 的 x 次幂</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>expm1(x)	e to the power of x minus 1, where x is very small.</source>
-        <translation type="unfinished"></translation>
+        <translation>expm1(x)	e 的 x 次幂减 1，其中 x 非常小。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>floor(x)		Largest integer that is less than or equal to x</source>
-        <translation type="unfinished"></translation>
+        <translation>floor(x)		小于或等于 x 的最大整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>frac(x)		Fractional portion of x</source>
-        <translation type="unfinished"></translation>
+        <translation>frac(x)		x 的小数部分</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>hypot(x)		Hypotenuse of x and y (i.e. sqrt(x*x + y*y))</source>
-        <translation type="unfinished"></translation>
+        <translation>hypot(x)		x 和 y 的斜边长（即 sqrt(x*x + y*y)）</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>iclamp(lb, x, ub)	Inverse-clamp x outside of the range lb and ub, where lb &lt; ub.
 		If x is within the range it will snap to the closest bound</source>
-        <translation type="unfinished"></translation>
+        <translation>iclamp(lb, x, ub)	将 x 反向限制在 lb 与 ub 范围之外，其中 lb &lt; ub。
+		如果 x 在该范围内，则取最接近的边界值</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>inrange(lb, x, ub)	In-range returns true when x is within the range lb and ub, where lb &lt; ub.</source>
-        <translation type="unfinished"></translation>
+        <translation>inrange(lb, x, ub)	当 x 位于 lb 与 ub 范围内时返回真，其中 lb &lt; ub。</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>log(x)		Natural logarithm of x</source>
-        <translation type="unfinished"></translation>
+        <translation>log(x)		x 的自然对数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>log10(x)		Base 10 logarithm of x</source>
-        <translation type="unfinished"></translation>
+        <translation>log10(x)		x 的以 10 为底的对数</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>log1p(x)		Natural logarithm of 1 + x, where x is very small</source>
-        <translation type="unfinished"></translation>
+        <translation>log1p(x)		1 + x 的自然对数，其中 x 非常小</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>log2(x)		Base 2 logarithm of x</source>
-        <translation type="unfinished"></translation>
+        <translation>log2(x)		x 的以 2 为底的对数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>logn(x)		Base N logarithm of x, where n is a positive integer</source>
-        <translation type="unfinished"></translation>
+        <translation>logn(x)		x 的以 N 为底的对数，其中 n 为正整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>max(x, y, ...)	Largest value of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>max(x, y, ...)	所有输入中的最大值</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>min(x, y, ...)	Smallest value of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>min(x, y, ...)	所有输入中的最小值</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>mul(x, y, ...)	Product of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>mul(x, y, ...)	所有输入的乘积</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>ncdf(x)		Normal cumulative distribution function</source>
-        <translation type="unfinished"></translation>
+        <translation>ncdf(x)		正态累积分布函数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>nequal(x, y)	Not-equal test between x and y using normalised epsilon</source>
-        <translation type="unfinished"></translation>
+        <translation>nequal(x, y)	使用归一化 epsilon 判断 x 与 y 是否不相等</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>pow(x, y)	x to the power of y</source>
-        <translation type="unfinished"></translation>
+        <translation>pow(x, y)	x 的 y 次幂</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>root(x, n)	Nth-Root of x, where n is a positive integer</source>
-        <translation type="unfinished"></translation>
+        <translation>root(x, n)	x 的 n 次方根，其中 n 为正整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>round(x)		Round x to the nearest integer</source>
-        <translation type="unfinished"></translation>
+        <translation>round(x)		将 x 四舍五入到最接近的整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>roundn(x, n)	Round x to n decimal places, where n &gt; 0 and is an integer</source>
-        <translation type="unfinished"></translation>
+        <translation>roundn(x, n)	将 x 四舍五入到 n 位小数，其中 n &gt; 0 且为整数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sgn(x)		Sign of x; -1 if x &lt; 0, +1 if x &gt; 0, else zero</source>
-        <translation type="unfinished"></translation>
+        <translation>sgn(x)		x 的符号；x &lt; 0 时为 -1，x &gt; 0 时为 +1，否则为零</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sqrt(x)		Square root of x, where x &gt;= 0</source>
-        <translation type="unfinished"></translation>
+        <translation>sqrt(x)		x 的平方根，其中 x &gt;= 0</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sum(x, y, ..,)	Sum of all the inputs</source>
-        <translation type="unfinished"></translation>
+        <translation>sum(x, y, ..,)	所有输入的总和</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>swap(x, y)	Swap the values of the variables x and y and return the current value of y</source>
-        <translation type="unfinished"></translation>
+        <translation>swap(x, y)	交换变量 x 和 y 的值，并返回 y 的当前值</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>trunc(x)		Integer portion of x</source>
-        <translation type="unfinished"></translation>
+        <translation>trunc(x)		x 的整数部分</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Trigonometry functions:</source>
-        <translation type="unfinished"></translation>
+        <translation>三角函数：</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>acos(x)		Arc cosine of x expressed in radians. Interval [-1,+1]</source>
-        <translation type="unfinished"></translation>
+        <translation>acos(x)		x 的反余弦，以弧度表示。区间 [-1,+1]</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>acosh(x)		Inverse hyperbolic cosine of x expressed in radians</source>
-        <translation type="unfinished"></translation>
+        <translation>acosh(x)		x 的反双曲余弦，以弧度表示</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>asin(x)		Arc sine of x expressed in radians. Interval [-1,+1]</source>
-        <translation type="unfinished"></translation>
+        <translation>asin(x)		x 的反正弦，以弧度表示。区间 [-1,+1]</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>asinh(x)		Inverse hyperbolic sine of x expressed in radians</source>
-        <translation type="unfinished"></translation>
+        <translation>asinh(x)		x 的反双曲正弦，以弧度表示</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>atan(x)		Arc tangent of x expressed in radians. Interval [-1,+1]</source>
-        <translation type="unfinished"></translation>
+        <translation>atan(x)		x 的反正切，以弧度表示。区间 [-1,+1]</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>atan2(x, y)	Arc tangent of (x / y) expressed in radians. [-pi,+pi]  </source>
-        <translation type="unfinished"></translation>
+        <translation>atan2(x, y)	(x / y) 的反正切，以弧度表示。[-pi,+pi]  </translation>
     </message>
     <message>
         <location line="+1"/>
         <source>atanh(x)		Inverse hyperbolic tangent of x expressed in radians</source>
-        <translation type="unfinished"></translation>
+        <translation>atanh(x)		x 的反双曲正切，以弧度表示</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>cos(x)		Cosine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>cos(x)		x 的余弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>cosh(x)		Hyperbolic cosine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>cosh(x)		x 的双曲余弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>cot(x)		Cotangent of x</source>
-        <translation type="unfinished"></translation>
+        <translation>cot(x)		x 的余切</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>csc(x)		Cosectant of x</source>
-        <translation type="unfinished"></translation>
+        <translation>csc(x)		x 的余割</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sec(x)		Secant of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sec(x)		x 的正割</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sin(x)		Sine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sin(x)		x 的正弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sinc(x)		Sine cardinal of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sinc(x)		x 的 sinc 函数</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>sinh(x)		Hyperbolic sine of x</source>
-        <translation type="unfinished"></translation>
+        <translation>sinh(x)		x 的双曲正弦</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>tan(x)		Tangent of x</source>
-        <translation type="unfinished"></translation>
+        <translation>tan(x)		x 的正切</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>tanh(x)		Hyperbolic tangent of x</source>
-        <translation type="unfinished"></translation>
+        <translation>tanh(x)		x 的双曲正切</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>deg2rad(x)	Convert x from degrees to radians</source>
-        <translation type="unfinished"></translation>
+        <translation>deg2rad(x)	将 x 从角度转换为弧度</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>deg2grad(x)	Convert x from degrees to gradians</source>
-        <translation type="unfinished"></translation>
+        <translation>deg2grad(x)	将 x 从角度转换为百分度</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>rad2deg(x)	Convert x from radians to degrees</source>
-        <translation type="unfinished"></translation>
+        <translation>rad2deg(x)	将 x 从弧度转换为角度</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>grad2deg(x)	Convert x from gradians to degrees</source>
-        <translation type="unfinished"></translation>
+        <translation>grad2deg(x)	将 x 从百分度转换为角度</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>Logic operators:</source>
-        <translation type="unfinished"></translation>
+        <translation>逻辑运算符：</translation>
     </message>
     <message>
         <location line="+17"/>
         <source>Comparisons:</source>
-        <translation type="unfinished"></translation>
+        <translation>比较：</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x = y or x == y	True only if x is strictly equal to y</source>
-        <translation type="unfinished"></translation>
+        <translation>x = y or x == y	仅当 x 严格等于 y 时为真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &lt;&gt; y or x != y	True only if x does not equal y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &lt;&gt; y or x != y	仅当 x 不等于 y 时为真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &lt; y		True only if x is less than y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &lt; y		仅当 x 小于 y 时为真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &lt;= y		True only if x is less than or equal to y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &lt;= y		仅当 x 小于或等于 y 时为真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &gt; y		True only if x is greater than y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &gt; y		仅当 x 大于 y 时为真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x &gt;= y		True only if x is greater than or equal to y</source>
-        <translation type="unfinished"></translation>
+        <translation>x &gt;= y		仅当 x 大于或等于 y 时为真</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Flow control:</source>
-        <translation type="unfinished"></translation>
+        <translation>流程控制：</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>{ ... }		Beginning and end of instruction block</source>
-        <translation type="unfinished"></translation>
+        <translation>{ ... }		指令块的开始和结束</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3603,12 +3759,16 @@ if (x) y;			variant without implied else
 if (x) { y };		variant with an instruction block
 if (x) y; else z;		variant with explicit else
 if (x) { y } else { z };	variant with instruction blocks</source>
-        <translation type="unfinished"></translation>
+        <translation>if (x, y, z)	如果 x 为真则返回 y，否则返回 z
+if (x) y;			不带隐含 else 的形式
+if (x) { y };		带指令块的形式
+if (x) y; else z;		带显式 else 的形式
+if (x) { y } else { z };	带多个指令块的形式</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>x ? y : z	Ternary operator, equivalent to &apos;if (x, y, z)&apos;</source>
-        <translation type="unfinished"></translation>
+        <translation>x ? y : z	三元运算符，等价于 &apos;if (x, y, z)&apos;</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3617,14 +3777,20 @@ if (x) { y } else { z };	variant with instruction blocks</source>
  case x &lt; 1: b;	conditions hold true, the default action is used
  default:     c;	to determine the return value
 }</source>
-        <translation type="unfinished"></translation>
+        <translation>switch {		遇到的第一个为真的 case 条件
+ case x &gt; 1: a;	决定 switch 的结果。如果没有任何 case
+ case x &lt; 1: b;	条件为真，则使用 default 动作
+ default:     c;	来决定返回值
+}</translation>
     </message>
     <message>
         <location line="+4"/>
         <source>while (conditon) {	Evaluates expression repeatedly as long as condition is true,
  expression;	returning the last value of expression
 }</source>
-        <translation type="unfinished"></translation>
+        <translation>while (conditon) {	只要条件为真就重复计算表达式，
+ expression;	并返回表达式的最后一个值
+}</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3632,65 +3798,71 @@ if (x) { y } else { z };	variant with instruction blocks</source>
  expression;	returning the last value of expression
 until (condition)
 </source>
-        <translation type="unfinished"></translation>
+        <translation>repeat		只要条件为假就重复计算表达式，
+ expression;	并返回表达式的最后一个值
+until (condition)
+</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>for (var x := 0; condition; x += 1) {	Repeatedly evaluates expression while the condition is true,
  expression			while evaluating the &apos;increment&apos; expression on each loop
 }</source>
-        <translation type="unfinished"></translation>
+        <translation>for (var x := 0; condition; x += 1) {	在条件为真时重复计算表达式，
+ expression			并在每次循环时计算“增量”表达式
+}</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>break		Terminates the execution of the nearest enclosed loop, returning NaN</source>
-        <translation type="unfinished"></translation>
+        <translation>break		终止最近一层循环的执行，返回 NaN</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>break[x]		Terminates the execution of the nearest enclosed loop, returning x</source>
-        <translation type="unfinished"></translation>
+        <translation>break[x]		终止最近一层循环的执行，返回 x</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>continue		Interrupts loop execution and resumes with the next loop iteration</source>
-        <translation type="unfinished"></translation>
+        <translation>continue		中断本次循环，继续下一次循环迭代</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>return[x]		Returns immediately from within the current expression, returning x</source>
-        <translation type="unfinished"></translation>
+        <translation>return[x]		立即从当前表达式返回，返回 x</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>~(expr; expr; ...)	Evaluates each sub-expression and returns the value of the last one
 ~{expr; expr; ...}</source>
-        <translation type="unfinished"></translation>
+        <translation>~(expr; expr; ...)	计算每个子表达式并返回最后一个的值
+~{expr; expr; ...}</translation>
     </message>
     <message>
         <location line="+12"/>
         <source>Copy to expression</source>
-        <translation type="unfinished"></translation>
+        <translation>复制到表达式</translation>
     </message>
     <message>
         <location line="+13"/>
         <source>Basics</source>
-        <translation type="unfinished"></translation>
+        <translation>基础</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Functions 1</source>
-        <translation type="unfinished"></translation>
+        <translation>函数 1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Functions 2</source>
-        <translation type="unfinished"></translation>
+        <translation>函数 2</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Trigonometry</source>
-        <translation type="unfinished"></translation>
+        <translation>三角函数</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3700,27 +3872,27 @@ until (condition)
     <message>
         <location line="+1"/>
         <source>Flow Control 1</source>
-        <translation type="unfinished"></translation>
+        <translation>流程控制 1</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Flow Control 2</source>
-        <translation type="unfinished"></translation>
+        <translation>流程控制 2</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Examples</source>
-        <translation type="unfinished"></translation>
+        <translation>示例</translation>
     </message>
     <message>
         <location line="+17"/>
         <source>Add</source>
-        <translation type="unfinished"></translation>
+        <translation>添加</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Subtract</source>
-        <translation type="unfinished"></translation>
+        <translation>减</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -3735,7 +3907,7 @@ until (condition)
     <message>
         <location line="+12"/>
         <source>Two Signals</source>
-        <translation type="unfinished"></translation>
+        <translation>两个信号</translation>
     </message>
 </context>
 <context>
@@ -3800,7 +3972,7 @@ until (condition)
     <message>
         <location line="+5"/>
         <source>Show time of day</source>
-        <translation type="unfinished"></translation>
+        <translation>显示实际时间</translation>
     </message>
     <message>
         <location line="+14"/>
@@ -3816,7 +3988,7 @@ until (condition)
 <context>
     <name>pv::views::trace::Signal</name>
     <message>
-        <location filename="../pv/views/trace/signal.cpp" line="+153"/>
+        <location filename="../pv/views/trace/signal.cpp" line="+156"/>
         <source>Name</source>
         <translation></translation>
     </message>
@@ -3871,33 +4043,33 @@ until (condition)
     <message>
         <location line="+54"/>
         <source>Time per division, for example 2 ms</source>
-        <translation type="unfinished"></translation>
+        <translation>每格时间，例如 2 ms</translation>
     </message>
     <message>
         <location line="+10"/>
         <source>Save a screenshot of the view...</source>
-        <translation type="unfinished"></translation>
+        <translation>保存视图截图...</translation>
     </message>
     <message>
         <location line="+2"/>
         <location line="+57"/>
         <source>Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>截图</translation>
     </message>
     <message>
         <location line="-6"/>
         <source>Save Screenshot</source>
-        <translation type="unfinished"></translation>
+        <translation>保存截图</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>PNG Files (*.png)</source>
-        <translation type="unfinished"></translation>
+        <translation>PNG 文件 (*.png)</translation>
     </message>
     <message>
         <location line="+7"/>
         <source>The file %1 could not be written.</source>
-        <translation type="unfinished"></translation>
+        <translation>无法写入文件 %1。</translation>
     </message>
 </context>
 <context>
@@ -3937,17 +4109,17 @@ until (condition)
 <context>
     <name>pv::views::trace::View</name>
     <message>
-        <location filename="../pv/views/trace/view.cpp" line="+1069"/>
+        <location filename="../pv/views/trace/view.cpp" line="+1072"/>
         <source>Delete data</source>
-        <translation type="unfinished"></translation>
+        <translation>删除数据</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>The samples outside the kept range are removed from all channels. This cannot be undone. Continue?</source>
-        <translation type="unfinished"></translation>
+        <translation>保留范围之外的采样将从所有通道中删除。此操作无法撤销。是否继续？</translation>
     </message>
     <message>
-        <location line="+612"/>
+        <location line="+641"/>
         <source>Create marker here</source>
         <translation>在此处创建标记</translation>
     </message>
@@ -3957,18 +4129,18 @@ until (condition)
     <message>
         <location filename="../pv/views/xy/view.cpp" line="+61"/>
         <source>X:</source>
-        <translation type="unfinished"></translation>
+        <translation>X:</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Y:</source>
-        <translation type="unfinished"></translation>
+        <translation>Y:</translation>
     </message>
     <message>
         <location line="+114"/>
         <location line="+17"/>
         <source>Two analog signals are needed</source>
-        <translation type="unfinished"></translation>
+        <translation>需要两个模拟信号</translation>
     </message>
 </context>
 <context>
