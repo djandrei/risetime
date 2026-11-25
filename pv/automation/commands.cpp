@@ -356,6 +356,8 @@ QJsonValue Commands::execute(const QString &name,
 		fail(error, ErrorDevice, e.what());
 	} catch (const std::bad_alloc&) {
 		fail(error, ErrorOutOfMemory, tr("Out of memory."));
+	} catch (const std::exception &e) {
+		fail(error, ErrorDevice, tr("Internal error: %1").arg(e.what()));
 	}
 
 	return QJsonValue();

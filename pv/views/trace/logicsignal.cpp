@@ -186,14 +186,20 @@ void LogicSignal::paint_mid(QPainter &p, ViewItemPaintParams &pp)
 	const pv::util::Timestamp start = samplerate * (pp.offset() - start_time);
 	const pv::util::Timestamp end = start + samples_per_pixel * pp.width();
 
+	const int64_t first_kept_sample = (int64_t)segment->first_sample();
 	const int64_t start_sample = min(max(floor(start).convert_to<int64_t>(),
-		(int64_t)0), last_sample);
+		first_kept_sample), last_sample);
 	const uint64_t end_sample = min(max(ceil(end).convert_to<int64_t>(),
-		(int64_t)0), last_sample);
+		first_kept_sample), last_sample);
 
-	segment->get_subsampled_edges(edges, start_sample, end_sample,
-		samples_per_pixel / Oversampling, base_->logic_bit_index());
-	assert(edges.size() >= 2);
+	try {
+		segment->get_subsampled_edges(edges, start_sample, end_sample,
+			samples_per_pixel / Oversampling, base_->logic_bit_index());
+	} catch (data::DiscardedSamples&) {
+		return;
+	}
+	if (edges.size() < 2)
+		return;
 
 	const float first_sample_x =
 		pp.left() + (edges.front().first / samples_per_pixel - pixels_offset);

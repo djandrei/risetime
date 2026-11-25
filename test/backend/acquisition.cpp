@@ -214,6 +214,45 @@ BOOST_AUTO_TEST_CASE(LoopMode)
 		BOOST_REQUIRE_EQUAL(kept[i], data[total - 1024 + i]);
 }
 
+BOOST_AUTO_TEST_CASE(ViewOfDiscardedSamples)
+{
+	const uint64_t total = 50000;
+	vector<uint8_t> data(total);
+	for (uint64_t i = 0; i < total; i++)
+		data[i] = (uint8_t)(i / 3);
+
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		for (uint64_t i = 0; i < total; i += 1000)
+			sink.feed_logic(data.data() + i, 1000, 1);
+		sink.feed_end();
+	};
+
+	const shared_ptr<pv::views::trace::View> view =
+		make_shared<pv::views::trace::View>(*session, true);
+	session->register_view(view);
+	view->resize(800, 300);
+	view->show();
+
+	session->set_collect_mode(pv::Session::CollectLoop);
+	session->start_capture([](QString) {});
+	std::this_thread::sleep_for(std::chrono::milliseconds(200));
+	session->stop_capture();
+	QApplication::processEvents();
+
+	BOOST_REQUIRE_GT(segments().front()->first_sample(), 0u);
+
+	view->set_scale_offset(1e-6, pv::util::Timestamp(0));
+	QApplication::processEvents();
+	BOOST_CHECK(!view->grab().isNull());
+
+	view->set_scale_offset(1e-4, pv::util::Timestamp(0));
+	QApplication::processEvents();
+	BOOST_CHECK(!view->grab().isNull());
+
+	session->deregister_view(view);
+}
+
 BOOST_AUTO_TEST_CASE(LoopModeNeedsContinuousCapture)
 {
 	device->supports_continuous = false;
