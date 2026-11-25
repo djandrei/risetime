@@ -797,6 +797,9 @@ if(ENABLE_DECODE)
 		PATTERN "__pycache__" EXCLUDE)
 endif()
 
+install(DIRECTORY examples/
+	DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/examples)
+
 install(DIRECTORY extensions/
 	DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/extensions
 	PATTERN "__pycache__" EXCLUDE)

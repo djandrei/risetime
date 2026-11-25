@@ -255,6 +255,7 @@ endif()
 add_definitions(-DTEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_definitions(-DTEST_DECODER_DIR="${PROJECT_SOURCE_DIR}/decoders")
 add_definitions(-DTEST_EXTENSION_DIR="${PROJECT_SOURCE_DIR}/extensions")
+add_definitions(-DTEST_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/examples")
 
 add_executable(risetime-test
 	${pulseview_TEST_SOURCES}

@@ -222,6 +222,20 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	open_actions.push_back(separator_o);
 	open_actions.push_back(action_restore_setup_);
 
+	const QStringList examples = pv::util::example_capture_files();
+	if (!examples.isEmpty()) {
+		QAction *const examples_action = new QAction(tr("Open &example"), this);
+		QMenu *const examples_menu = new QMenu(this);
+		for (const QString &file : examples) {
+			QAction *const action =
+				examples_menu->addAction(QFileInfo(file).completeBaseName());
+			connect(action, &QAction::triggered, this,
+				[this, file]() { session_.load_file(file); });
+		}
+		examples_action->setMenu(examples_menu);
+		open_actions.push_back(examples_action);
+	}
+
 	widgets::ImportMenu *import_menu = new widgets::ImportMenu(this,
 		session.device_manager().file_backend().input_formats(), open_actions);
 	connect(import_menu, SIGNAL(format_selected(shared_ptr<pv::backend::FileFormat>)),

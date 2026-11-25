@@ -15,6 +15,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <map>
 #include <cstdint>
 #include <chrono>
 #include <cstdlib>
@@ -25,11 +26,13 @@
 #include <boost/test/unit_test.hpp>
 
 #include <QApplication>
+#include <QFileInfo>
 #include <QDir>
 #include <QFile>
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/util.hpp>
 #include <pv/storesession.hpp>
 #include <pv/backend/backend.hpp>
 #include <pv/backend/device.hpp>
@@ -572,6 +575,41 @@ BOOST_AUTO_TEST_CASE(SigrokDemoContinuousCapture)
 	BOOST_REQUIRE_EQUAL(logic->logic_segments().size(), 1u);
 	BOOST_CHECK_GT(logic->logic_segments().front()->get_sample_count(), 100000u);
 	BOOST_CHECK_GT(logic->logic_segments().front()->capacity(), 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ExampleCaptures)
+{
+	qputenv("RISETIME_EXAMPLE_DIR", TEST_EXAMPLE_DIR);
+	const QStringList files = pv::util::example_capture_files();
+	BOOST_REQUIRE_EQUAL(files.size(), 4);
+
+	const std::map<QString, unsigned int> channel_counts = {
+		{"can-frames", 1}, {"i2c-eeprom", 2}, {"spi-flash", 4}, {"uart-hello", 2}};
+
+	const shared_ptr<Backend> backend = sigrok::create_backend();
+	for (const QString &file : files) {
+		const QString name = QFileInfo(file).completeBaseName();
+		BOOST_REQUIRE(channel_counts.count(name) == 1);
+
+		const shared_ptr<Device> device =
+			backend->create_session_file(file.toStdString());
+		BOOST_REQUIRE(device);
+		device->open();
+		BOOST_CHECK_EQUAL(device->channels().size(), channel_counts.at(name));
+
+		CollectingSink sink;
+		device->set_data_sink(&sink);
+		device->start();
+		device->run();
+		device->close();
+
+		BOOST_CHECK_GT(sink.logic.size(), 1000u);
+		BOOST_CHECK_EQUAL(sink.ends, 1);
+		BOOST_CHECK_EQUAL(device->read_config(ConfigId::Samplerate), 1000000u);
+	}
+
+	qputenv("RISETIME_EXAMPLE_DIR", "/nonexistent/risetime/examples");
+	BOOST_CHECK(pv::util::example_capture_files().isEmpty());
 }
 
 BOOST_AUTO_TEST_CASE(SigrokMissingFile)

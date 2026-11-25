@@ -33,6 +33,7 @@
 
 #include <QMetaType>
 #include <QString>
+#include <QStringList>
 #include <QFontMetrics>
 
 using std::string;
@@ -151,6 +152,8 @@ QString format_wall_clock(qint64 start_microseconds, const Timestamp& t,
 QString format_iso8601(qint64 start_microseconds, const Timestamp& t);
 
 bool parse_time_si(const QString &text, Timestamp &result);
+
+QStringList example_capture_files();
 
 vector<string> split_string(string text, string separator);
 

@@ -26,6 +26,9 @@
 #include <cassert>
 #include <sstream>
 
+#include <QFileInfo>
+#include <QDir>
+#include <QCoreApplication>
 #include <QDateTime>
 #include <QDebug>
 #include <QTextStream>
@@ -265,6 +268,21 @@ bool parse_time_si(const QString &text, Timestamp &result)
 
 	result = Timestamp(number) * Timestamp(factor);
 	return true;
+}
+
+QStringList example_capture_files()
+{
+	const QByteArray from_environment = qgetenv("RISETIME_EXAMPLE_DIR");
+	const QDir directory(from_environment.isEmpty() ?
+		(QCoreApplication::applicationDirPath() + "/../share/risetime/examples") :
+		QString::fromLocal8Bit(from_environment));
+
+	QStringList files;
+	for (const QFileInfo &entry : directory.entryInfoList({"*.sr", "*.dsl"},
+		QDir::Files, QDir::Name))
+		files << entry.absoluteFilePath();
+
+	return files;
 }
 
 QString format_time_minutes(const Timestamp& t, signed precision, bool sign)
