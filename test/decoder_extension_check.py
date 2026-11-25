@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from automation_integration import RpcClient, free_port, port_open
+
+
+def main():
+    binary = sys.argv[1]
+    source = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    template = os.path.join(source, 'extensions', 'templates', 'decoder')
+    example = os.path.join(source, 'examples', 'uart-hello.sr')
+
+    with tempfile.TemporaryDirectory() as directory:
+        data_home = os.path.join(directory, 'data')
+        installed = os.path.join(data_home, 'Risetime', 'Risetime', 'extensions',
+                                 'decoders', 'my_decoder')
+        shutil.copytree(template, installed)
+
+        port = free_port()
+        environment = dict(os.environ, QT_QPA_PLATFORM='offscreen',
+                           XDG_DATA_HOME=data_home,
+                           XDG_CONFIG_HOME=os.path.join(directory, 'config'))
+        environment.pop('SIGROKDECODE_DIR', None)
+        process = subprocess.Popen(
+            [binary, '-c', '-D', '-d', 'demo', '--automation',
+             '--automation-port', str(port)],
+            env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        try:
+            deadline = time.time() + 30
+            while not port_open(port):
+                assert time.time() < deadline, 'the server did not start'
+                time.sleep(0.2)
+
+            client = RpcClient(port)
+            loaded = client.call('load_capture', path=example)
+            capture = loaded['capture_id']
+            channel = loaded['channels'][0] if 'channels' in loaded else '0'
+            if isinstance(channel, dict):
+                channel = channel['name']
+
+            decoder = client.call('add_decoder', capture_id=capture,
+                                  decoder='my_decoder',
+                                  channels={'data': channel})['decoder_id']
+            table = os.path.join(directory, 'table.csv')
+            exported = client.call('export_decoder_table', capture_id=capture,
+                                   decoder_id=decoder, path=table,
+                                   columns=['sample', 'value'])
+            with open(table) as handle:
+                lines = handle.read().splitlines()[1:]
+            values = [line.split(',')[1].strip('"') for line in lines]
+
+            assert exported['rows'] > 0, exported
+            assert set(values) == {'Rising', 'Falling'}, set(values)
+            assert abs(values.count('Rising') - values.count('Falling')) <= 1, values
+            print('decoder extension: OK, %d edges on channel %s'
+                  % (exported['rows'], channel))
+        finally:
+            process.terminate()
+            process.wait(timeout=20)
+
+
+if __name__ == '__main__':
+    main()
