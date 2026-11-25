@@ -40,6 +40,7 @@ Calibration::Calibration(shared_ptr<backend::Device> device, QWidget *parent) :
 	status_(new QLabel(this))
 {
 	setWindowTitle(tr("Calibration"));
+	setMinimumWidth(480);
 
 	QVBoxLayout *const layout = new QVBoxLayout(this);
 

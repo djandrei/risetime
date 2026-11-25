@@ -27,6 +27,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QFile>
 #include <QSettings>
@@ -39,7 +40,12 @@
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/subwindows/measure/subwindow.hpp>
+#include <pv/application.hpp>
 #include <pv/globalsettings.hpp>
+#include <pv/views/trace/signal.hpp>
+#include <pv/widgets/popup.hpp>
+#include <pv/dialogs/calibration.hpp>
+#include <pv/dialogs/settings.hpp>
 #include <pv/subwindows/trigger/subwindow.hpp>
 #include <pv/views/spectrum/view.hpp>
 #include <pv/views/xy/view.hpp>
@@ -73,7 +79,12 @@ struct PanelFixture
 			static char *argv[] = {arg0, nullptr};
 			if (!getenv("QT_QPA_PLATFORM"))
 				setenv("QT_QPA_PLATFORM", "offscreen", 1);
-			new QApplication(argc, argv);
+			if (getenv("RISETIME_SCREENSHOT_DIR")) {
+				new Application(argc, argv);
+				QCoreApplication::setOrganizationName("RisetimeTest");
+				QCoreApplication::setApplicationName("RisetimeTest");
+			} else
+				new QApplication(argc, argv);
 		}
 
 		backend = make_shared<FakeBackend>();
@@ -451,6 +462,7 @@ BOOST_AUTO_TEST_CASE(Screenshots)
 	if (target.isEmpty())
 		return;
 	const QString dir = QString::fromLocal8Bit(target);
+	qputenv("RISETIME_EXTENSION_DIR", TEST_EXTENSION_DIR);
 
 	pv::GlobalSettings settings;
 	settings.setValue(pv::GlobalSettings::Key_View_DefaultDivHeight, 40);
@@ -544,6 +556,68 @@ BOOST_AUTO_TEST_CASE(Screenshots)
 	QApplication::processEvents();
 	BOOST_CHECK(spectrum_window.grab().save(dir + "/spectrum_view.png"));
 	spectrum.setParent(nullptr);
+
+	if (qobject_cast<Application*>(QApplication::instance())) {
+		qobject_cast<Application*>(QApplication::instance())
+			->collect_version_info(*manager);
+		pv::dialogs::Settings dialog(*manager);
+		dialog.resize(900, 620);
+		dialog.show();
+		QListWidget *const pages = dialog.findChild<QListWidget*>();
+		BOOST_REQUIRE(pages);
+		for (int i = 0; i < pages->count(); i++) {
+			pages->setCurrentRow(i);
+			QApplication::processEvents();
+			BOOST_CHECK(dialog.grab().save(dir + "/settings_" +
+				pages->item(i)->text().toLower() + ".png"));
+		}
+	}
+
+	{
+		device->action_list = {{"calibration_auto", "Automatic calibration"},
+			{"calibration_save", "Save the calibration in the device"},
+			{"calibration_load", "Reload the saved calibration"},
+			{"calibration_defaults", "Restore the factory calibration"}};
+		pv::dialogs::Calibration dialog(device);
+		dialog.show();
+		dialog.run("calibration_auto");
+		QApplication::processEvents();
+		BOOST_CHECK(dialog.grab().save(dir + "/calibration_dialog.png"));
+		device->action_list.clear();
+	}
+
+	for (const auto &signal : view->signals()) {
+		if (signal->base()->internal_name() != "D1")
+			continue;
+		pv::widgets::Popup *const popup = signal->create_popup(window.get());
+		BOOST_REQUIRE(popup);
+		popup->show();
+		QApplication::processEvents();
+		BOOST_CHECK(popup->grab().save(dir + "/popup_logic.png"));
+		popup->close();
+	}
+
+	{
+		const auto analog_view =
+			make_shared<pv::views::trace::View>(analog_session, true);
+		analog_session.register_view(analog_view);
+		analog_view->resize(900, 360);
+		analog_view->show();
+		settle(300);
+		analog_view->zoom_fit(false);
+		settle(200);
+		BOOST_CHECK(analog_view->grab().save(dir + "/analog_view.png"));
+		for (const auto &signal : analog_view->signals()) {
+			if (signal->base()->internal_name() != "A0")
+				continue;
+			pv::widgets::Popup *const popup = signal->create_popup(analog_view.get());
+			popup->show();
+			QApplication::processEvents();
+			BOOST_CHECK(popup->grab().save(dir + "/popup_analog.png"));
+			popup->close();
+		}
+		analog_session.deregister_view(analog_view);
+	}
 
 	QMainWindow xy_window;
 	pv::views::xy::View xy(analog_session, false, &xy_window);

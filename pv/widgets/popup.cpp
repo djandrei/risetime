@@ -257,7 +257,9 @@ void Popup::reposition_widget()
 	QPoint o;
 
 #if QT_VERSION >= QT_VERSION_CHECK(5, 10, 0)
-	const QRect screen_rect = QApplication::screenAt(point_)->availableGeometry();
+	const QScreen *const screen = QApplication::screenAt(point_) ?
+		QApplication::screenAt(point_) : QApplication::primaryScreen();
+	const QRect screen_rect = screen->availableGeometry();
 #else
 	const QRect screen_rect = QApplication::desktop()->availableGeometry(
 		QApplication::desktop()->screenNumber(point_));
