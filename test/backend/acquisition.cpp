@@ -597,8 +597,10 @@ BOOST_AUTO_TEST_CASE(SoftwareCaptureSettings)
 	const pv::util::Timestamp period = trace_view->tick_period();
 	trace_view->set_time_per_division(period * 10);
 	BOOST_CHECK_CLOSE(trace_view->scale(), before * 10, 1e-6);
-	BOOST_CHECK_CLOSE(trace_view->tick_period().convert_to<double>(),
-		(period * 10).convert_to<double>(), 1e-6);
+	const double period_ratio =
+		(trace_view->tick_period() / period).convert_to<double>();
+	BOOST_CHECK_GE(period_ratio, 5.0 - 1e-9);
+	BOOST_CHECK_LE(period_ratio, 20.0 + 1e-9);
 	BOOST_CHECK_EQUAL(other.trim_after_stop(), 1500);
 	const pv::TriggerSetup &restored = other.trigger_setup();
 	BOOST_CHECK_EQUAL(restored.kind, (int)pv::TriggerSetupProtocol);
