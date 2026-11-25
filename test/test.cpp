@@ -21,7 +21,37 @@
 #include "test/test.hpp"
 #include <boost/test/unit_test.hpp>
 
+#include <cstdlib>
+
+#include <QCoreApplication>
+#include <QDir>
+#include <QSettings>
+
 using std::ostream;
+
+struct SettingsIsolation
+{
+	SettingsIsolation() :
+		directory(QDir::tempPath() + "/risetime-test-settings-" +
+			QString::number(QCoreApplication::applicationPid()))
+	{
+		QCoreApplication::setOrganizationName("RisetimeTest");
+		QCoreApplication::setApplicationName("RisetimeTest");
+		QSettings::setDefaultFormat(QSettings::IniFormat);
+		QSettings::setPath(QSettings::IniFormat, QSettings::UserScope, directory);
+		QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope, directory);
+		setenv("XDG_DATA_HOME", (directory + "/data").toLocal8Bit().constData(), 1);
+	}
+
+	~SettingsIsolation()
+	{
+		QDir(directory).removeRecursively();
+	}
+
+	QString directory;
+};
+
+BOOST_GLOBAL_FIXTURE(SettingsIsolation);
 
 ostream& operator<<(ostream& stream, const QString& str)
 {

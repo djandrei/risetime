@@ -71,12 +71,6 @@ struct PanelFixture
 			new QApplication(argc, argv);
 		}
 
-		QCoreApplication::setOrganizationName("RisetimeTest");
-		QCoreApplication::setApplicationName("RisetimeTest");
-		QSettings::setPath(QSettings::NativeFormat, QSettings::UserScope,
-			QDir::tempPath() + "/risetime-test-settings-" +
-			QString::number(QCoreApplication::applicationPid()));
-
 		backend = make_shared<FakeBackend>();
 		manager.reset(new pv::DeviceManager({backend}, "", true));
 		window.reset(new pv::MainWindow(*manager));
