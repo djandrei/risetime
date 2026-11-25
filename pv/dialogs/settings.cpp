@@ -17,6 +17,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <pv/extensions/extension.hpp>
 #include "config.h"
 
 #include <glib.h>
@@ -24,11 +25,15 @@
 #include <QApplication>
 #include <QComboBox>
 #include <QDialogButtonBox>
+#include <QDir>
 #include <QFileDialog>
 #include <QFormLayout>
 #include <QGroupBox>
 #include <QHBoxLayout>
+#include <QInputDialog>
 #include <QLabel>
+#include <QLineEdit>
+#include <QListWidget>
 #include <QMainWindow>
 #include <QMessageBox>
 #include <QPushButton>
@@ -152,6 +157,15 @@ void Settings::create_pages()
 	decoderButton->setTextAlignment(Qt::AlignVCenter);
 	decoderButton->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
 #endif
+
+	// Extensions page
+	pages->addWidget(get_extensions_form(pages));
+
+	QListWidgetItem *extensionsButton = new QListWidgetItem(page_list);
+	extensionsButton->setIcon(QIcon(":/icons/add-decoder.svg"));
+	extensionsButton->setText(tr("Extensions"));
+	extensionsButton->setTextAlignment(Qt::AlignVCenter);
+	extensionsButton->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
 
 	// About page
 	pages->addWidget(get_about_page(pages));
@@ -402,6 +416,169 @@ QWidget *Settings::get_view_settings_form(QWidget *parent) const
 	trace_view_layout->addRow(tr("Default logic trace height"), default_logic_height_sb);
 
 	return form;
+}
+
+QWidget *Settings::get_extensions_form(QWidget *parent)
+{
+	QWidget *form = new QWidget(parent);
+	QVBoxLayout *form_layout = new QVBoxLayout(form);
+
+	QLabel *const hint = new QLabel(tr("Extensions add measurements and "
+		"protocol decoders. The check box switches a measurement extension "
+		"on or off. Decoder extensions are loaded when Risetime starts."), form);
+	hint->setWordWrap(true);
+	form_layout->addWidget(hint);
+
+	extension_list_ = new QListWidget(form);
+	form_layout->addWidget(extension_list_);
+	connect(extension_list_, SIGNAL(itemChanged(QListWidgetItem*)),
+		this, SLOT(on_extension_item_changed(QListWidgetItem*)));
+
+	QHBoxLayout *button_layout = new QHBoxLayout();
+	QPushButton *install_directory = new QPushButton(tr("Install from directory..."), form);
+	QPushButton *install_archive = new QPushButton(tr("Install from zip file..."), form);
+	QPushButton *create = new QPushButton(tr("New from template..."), form);
+	QPushButton *remove = new QPushButton(tr("Remove"), form);
+	button_layout->addWidget(install_directory);
+	button_layout->addWidget(install_archive);
+	button_layout->addWidget(create);
+	button_layout->addWidget(remove);
+	form_layout->addLayout(button_layout);
+
+	connect(install_directory, SIGNAL(clicked()),
+		this, SLOT(on_extension_install_directory()));
+	connect(install_archive, SIGNAL(clicked()),
+		this, SLOT(on_extension_install_archive()));
+	connect(create, SIGNAL(clicked()), this, SLOT(on_extension_create()));
+	connect(remove, SIGNAL(clicked()), this, SLOT(on_extension_remove()));
+
+	refresh_extension_list();
+
+	return form;
+}
+
+void Settings::refresh_extension_list()
+{
+	const QString user_root = extensions::user_root();
+
+	extension_list_->blockSignals(true);
+	extension_list_->clear();
+
+	for (const extensions::Extension &extension :
+		extensions::discover(extensions::all_roots())) {
+		const bool user_installed = extension.path.startsWith(user_root);
+
+		QListWidgetItem *const item = new QListWidgetItem(
+			tr("%1 (%2, version %3, %4)").arg(extension.name, extension.type,
+				extension.version.isEmpty() ? tr("unknown") : extension.version,
+				user_installed ? tr("installed by you") : tr("bundled")),
+			extension_list_);
+		item->setToolTip(extension.description + "\n" + extension.path);
+		item->setData(Qt::UserRole, extension.id);
+		item->setData(Qt::UserRole + 1, user_installed);
+
+		if (extension.type == extensions::TypeMeasurement) {
+			item->setFlags(item->flags() | Qt::ItemIsUserCheckable);
+			item->setCheckState(extensions::is_enabled(extension.id) ?
+				Qt::Checked : Qt::Unchecked);
+		}
+	}
+
+	extension_list_->blockSignals(false);
+}
+
+void Settings::on_extension_item_changed(QListWidgetItem *item)
+{
+	extensions::set_enabled(item->data(Qt::UserRole).toString(),
+		item->checkState() == Qt::Checked);
+}
+
+void Settings::on_extension_install_directory()
+{
+	const QString directory = QFileDialog::getExistingDirectory(this,
+		tr("Extension directory"));
+	if (directory.isEmpty())
+		return;
+
+	QString error;
+	if (!extensions::install_directory(directory, extensions::user_root(), "", error))
+		QMessageBox::warning(this, tr("Extensions"), error);
+
+	refresh_extension_list();
+}
+
+void Settings::on_extension_install_archive()
+{
+	const QString archive = QFileDialog::getOpenFileName(this,
+		tr("Extension archive"), QString(), tr("Zip files (*.zip)"));
+	if (archive.isEmpty())
+		return;
+
+	QString error;
+	if (!extensions::install_archive(archive, extensions::user_root(), error))
+		QMessageBox::warning(this, tr("Extensions"), error);
+
+	refresh_extension_list();
+}
+
+void Settings::on_extension_create()
+{
+	bool accepted = false;
+	const QString type = QInputDialog::getItem(this, tr("New extension"),
+		tr("Kind"), {extensions::TypeMeasurement, extensions::TypeDecoder}, 0,
+		false, &accepted);
+	if (!accepted)
+		return;
+
+	const QString id = QInputDialog::getText(this, tr("New extension"),
+		tr("Directory name (letters, digits, _ and -)"), QLineEdit::Normal,
+		"my_extension", &accepted);
+	if (!accepted || id.isEmpty())
+		return;
+
+	QString error = tr("The template was not found.");
+	bool created = false;
+	for (const QString &root : extensions::bundled_roots()) {
+		const QString source = root + "/templates/" + type;
+		if (QFileInfo(source).isDir()) {
+			created = extensions::install_directory(source,
+				extensions::user_root(), id, error);
+			break;
+		}
+	}
+
+	if (created)
+		QMessageBox::information(this, tr("Extensions"),
+			tr("The extension was created in %1").arg(QDir(extensions::type_root(
+				extensions::user_root(), type)).filePath(id)));
+	else
+		QMessageBox::warning(this, tr("Extensions"), error);
+
+	refresh_extension_list();
+}
+
+void Settings::on_extension_remove()
+{
+	QListWidgetItem *const item = extension_list_->currentItem();
+	if (!item)
+		return;
+
+	if (!item->data(Qt::UserRole + 1).toBool()) {
+		QMessageBox::information(this, tr("Extensions"),
+			tr("Bundled extensions cannot be removed; switch them off instead."));
+		return;
+	}
+
+	const QString id = item->data(Qt::UserRole).toString();
+	if (QMessageBox::question(this, tr("Extensions"),
+		tr("Remove the extension %1 and its files?").arg(id)) != QMessageBox::Yes)
+		return;
+
+	QString error;
+	if (!extensions::remove(id, extensions::user_root(), error))
+		QMessageBox::warning(this, tr("Extensions"), error);
+
+	refresh_extension_list();
 }
 
 QWidget *Settings::get_decoder_settings_form(QWidget *parent)

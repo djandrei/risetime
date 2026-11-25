@@ -20,6 +20,10 @@
 
 #include <memory>
 
+#include <future>
+#include <map>
+#include <vector>
+
 #include <QComboBox>
 #include <QString>
 #include <QTableWidget>
@@ -64,6 +68,13 @@ public:
 	QString range_measurement_text(const QString &channel, uint64_t range_start,
 		uint64_t range_end) const;
 
+#ifdef ENABLE_DECODE
+	bool extension_samples(const QString &channel, std::vector<float> &analog,
+		std::vector<uint8_t> &digital, double &samplerate) const;
+	QString run_extension_measurement(const QString &extension_id,
+		const QString &channel) const;
+#endif
+
 public Q_SLOTS:
 	void on_signals_changed() override;
 
@@ -78,6 +89,8 @@ private Q_SLOTS:
 	void on_add_analog_channel();
 	void on_remove_analog_channel();
 	void on_notes_changed();
+	void on_add_extension_measurement();
+	void on_remove_extension_measurement();
 	void rebuild_tables();
 
 private:
@@ -104,6 +117,18 @@ private:
 	QTableWidget *analog_table_;
 	QTableWidget *range_table_;
 	QPlainTextEdit *notes_;
+
+	QComboBox *extension_selector_, *extension_channel_;
+	QTableWidget *extension_table_;
+
+	struct ExtensionRow
+	{
+		QString state;
+		QString text;
+		QString pending_state;
+		std::future<QString> pending;
+	};
+	std::map<QString, ExtensionRow> extension_rows_;
 
 	QTimer refresh_timer_;
 	QString last_state_key_;

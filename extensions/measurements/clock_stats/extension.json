@@ -1,0 +1,8 @@
+{
+	"name": "Clock statistics",
+	"type": "measurement",
+	"input": "digital",
+	"entry": "measure.py",
+	"version": "1.0",
+	"description": "Frequency, period spread and duty cycle of a clock signal."
+}

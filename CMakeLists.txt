@@ -122,6 +122,7 @@ endif()
 
 list(APPEND PKGDEPS glib-2.0>=2.28.0)
 list(APPEND PKGDEPS fftw3)
+list(APPEND PKGDEPS libzip)
 
 # Try to find the prefered glibmm-2.4. If not found then add glibmm-2.68
 # to the dependency list.
@@ -142,6 +143,7 @@ list(APPEND PKGDEPS "${LIBSR_CXX_BINDING}")
 
 if(ENABLE_DECODE)
 	list(APPEND PKGDEPS libsigrokdecode>=0.5.2)
+	list(APPEND PKGDEPS python3-embed)
 endif()
 
 if(ANDROID)
@@ -418,6 +420,7 @@ set(pulseview_SOURCES
 	pv/data/signalbase.cpp
 	pv/data/signaldata.cpp
 	pv/data/glitchfilter.cpp
+	pv/extensions/extension.cpp
 	pv/data/softtrigger.cpp
 	pv/data/spectrum.cpp
 	pv/data/terminaltext.cpp
@@ -581,6 +584,7 @@ if(ENABLE_DECODE)
 	list(APPEND pulseview_SOURCES
 		pv/binding/decoder.cpp
 		pv/data/decodesignal.cpp
+		pv/extensions/measurementhost.cpp
 		pv/data/decode/annotation.cpp
 		pv/data/decode/decoder.cpp
 		pv/data/decode/row.cpp
@@ -792,6 +796,10 @@ if(ENABLE_DECODE)
 		DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/decoders
 		PATTERN "__pycache__" EXCLUDE)
 endif()
+
+install(DIRECTORY extensions/
+	DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/extensions
+	PATTERN "__pycache__" EXCLUDE)
 
 if(ENABLE_DSL)
 	set_target_properties(${PROJECT_NAME} PROPERTIES

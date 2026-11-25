@@ -1,0 +1,6 @@
+{
+	"name": "My decoder",
+	"type": "decoder",
+	"version": "0.1",
+	"description": "Describe the decoder here."
+}

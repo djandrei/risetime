@@ -17,9 +17,12 @@
 
 #include "subwindow.hpp"
 
+#include <limits>
+#include <chrono>
 #include <cmath>
 #include <algorithm>
 
+#include <QCoreApplication>
 #include <QPlainTextEdit>
 #include <QGroupBox>
 #include <QHBoxLayout>
@@ -36,6 +39,10 @@
 #include <pv/views/trace/cursor.hpp>
 #include <pv/views/trace/cursorpair.hpp>
 #include <pv/data/logic.hpp>
+#include <pv/extensions/extension.hpp>
+#ifdef ENABLE_DECODE
+#include <pv/extensions/measurementhost.hpp>
+#endif
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
@@ -54,6 +61,12 @@ namespace measure {
 
 static const int RefreshInterval = 300;
 static const uint64_t MaxAnalogMeasureSamples = 4000000;
+
+#ifdef ENABLE_DECODE
+static const uint64_t MaxExtensionSamples = 1000000;
+
+static QString extension_result_text(const extensions::MeasurementResult &result);
+#endif
 
 static QTableWidget* create_table(const QStringList &headers, QWidget *parent)
 {
@@ -175,6 +188,37 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	range_table_->setWordWrap(true);
 	range_layout->addWidget(range_table_);
 	layout->addWidget(range_box);
+
+	QGroupBox *const extension_box =
+		new QGroupBox(tr("Extension measurements"), this);
+	QVBoxLayout *const extension_layout = new QVBoxLayout(extension_box);
+	QHBoxLayout *const extension_row = new QHBoxLayout();
+	extension_selector_ = new QComboBox(extension_box);
+	extension_channel_ = new QComboBox(extension_box);
+	QPushButton *const extension_add = new QPushButton(tr("Add"), extension_box);
+	QPushButton *const extension_remove = new QPushButton(tr("Remove"), extension_box);
+	extension_row->addWidget(extension_selector_, 1);
+	extension_row->addWidget(extension_channel_, 1);
+	extension_row->addWidget(extension_add);
+	extension_row->addWidget(extension_remove);
+	extension_layout->addLayout(extension_row);
+	extension_table_ = create_table({tr("Measurement"), tr("Values")}, extension_box);
+	extension_table_->setWordWrap(true);
+	extension_layout->addWidget(extension_table_);
+	layout->addWidget(extension_box);
+#ifdef ENABLE_DECODE
+	for (const extensions::Extension &extension :
+		extensions::discover(extensions::all_roots()))
+		if ((extension.type == extensions::TypeMeasurement) &&
+			extensions::is_enabled(extension.id))
+			extension_selector_->addItem(extension.name, extension.id);
+#else
+	extension_box->setVisible(false);
+#endif
+	connect(extension_add, SIGNAL(clicked()),
+		this, SLOT(on_add_extension_measurement()));
+	connect(extension_remove, SIGNAL(clicked()),
+		this, SLOT(on_remove_extension_measurement()));
 
 	QGroupBox *const notes_box = new QGroupBox(tr("Capture notes"), this);
 	QVBoxLayout *const notes_layout = new QVBoxLayout(notes_box);
@@ -582,6 +626,18 @@ void SubWindow::populate_selectors()
 	fill_channels(edge_first_channel_);
 	fill_channels(edge_second_channel_);
 
+	const QString current_extension_channel =
+		extension_channel_->currentData().toString();
+	extension_channel_->clear();
+	for (const auto &channel : channels)
+		extension_channel_->addItem(channel.first, channel.second);
+	for (const auto &channel : analog_channels)
+		extension_channel_->addItem(channel.first, channel.second);
+	const int extension_channel_index =
+		extension_channel_->findData(current_extension_channel);
+	if (extension_channel_index >= 0)
+		extension_channel_->setCurrentIndex(extension_channel_index);
+
 	const QString current_analog = analog_channel_->currentData().toString();
 	analog_channel_->clear();
 	for (const auto &channel : analog_channels)
@@ -660,6 +716,48 @@ void SubWindow::rebuild_tables()
 		notes_->setPlainText(session_.capture_notes());
 
 	last_state_key_ = state_key();
+
+#ifdef ENABLE_DECODE
+	extension_table_->setRowCount(setup.extension_measurements.size());
+	for (size_t i = 0; i < setup.extension_measurements.size(); i++) {
+		const QString &extension_id = setup.extension_measurements[i].first;
+		const QString &channel = setup.extension_measurements[i].second;
+		ExtensionRow &row = extension_rows_[extension_id + "|" + channel];
+
+		if ((row.state != last_state_key_) && !row.pending.valid()) {
+			extensions::Extension extension;
+			for (const extensions::Extension &candidate :
+				extensions::discover(extensions::all_roots()))
+				if (candidate.id == extension_id)
+					extension = candidate;
+
+			vector<float> analog;
+			vector<uint8_t> digital;
+			double samplerate = 0;
+			if (extension.id.isEmpty()) {
+				row.text = tr("The extension is not installed");
+				row.state = last_state_key_;
+			} else if (!extension_samples(channel, analog, digital, samplerate) ||
+				((extension.input == "analog") ? analog.empty() : digital.empty())) {
+				row.text = tr("No data");
+				row.state = last_state_key_;
+			} else {
+				row.pending_state = last_state_key_;
+				row.pending = std::async(std::launch::async,
+					[extension, analog, digital, samplerate]() {
+						return extension_result_text(extensions::run_measurement(
+							extension, analog, digital, samplerate));
+					});
+			}
+		}
+
+		set_row(extension_table_, i, tr("%1, %2").arg(
+			extension_selector_->itemText(extension_selector_->findData(extension_id)),
+			channel_label(channel)),
+			(row.state == last_state_key_) ? row.text : tr("Running..."));
+	}
+	extension_table_->resizeRowsToContents();
+#endif
 }
 
 void SubWindow::refresh()
@@ -669,9 +767,153 @@ void SubWindow::refresh()
 
 	populate_selectors();
 
-	if (state_key() != last_state_key_)
+	bool results_arrived = false;
+	for (auto &entry : extension_rows_) {
+		ExtensionRow &row = entry.second;
+		if (row.pending.valid() && (row.pending.wait_for(
+			std::chrono::seconds(0)) == std::future_status::ready)) {
+			row.text = row.pending.get();
+			row.state = row.pending_state;
+			results_arrived = true;
+		}
+	}
+
+	if (results_arrived || (state_key() != last_state_key_))
 		rebuild_tables();
 }
+
+void SubWindow::on_add_extension_measurement()
+{
+	if ((extension_selector_->count() == 0) || (extension_channel_->count() == 0))
+		return;
+
+	session_.measure_setup().extension_measurements.emplace_back(
+		extension_selector_->currentData().toString(),
+		extension_channel_->currentData().toString());
+	rebuild_tables();
+}
+
+void SubWindow::on_remove_extension_measurement()
+{
+	auto &rows = session_.measure_setup().extension_measurements;
+	const int row = extension_table_->currentRow();
+	if ((row < 0) || (row >= (int)rows.size()))
+		return;
+
+	rows.erase(rows.begin() + row);
+	rebuild_tables();
+}
+
+#ifdef ENABLE_DECODE
+bool SubWindow::extension_samples(const QString &channel, vector<float> &analog,
+	vector<uint8_t> &digital, double &samplerate) const
+{
+	const shared_ptr<views::trace::View> view = trace_view();
+	const uint32_t segment_id = view ? view->current_segment() : 0;
+
+	uint64_t range_start = 0;
+	uint64_t range_end = std::numeric_limits<uint64_t>::max();
+	if (view && view->cursors_shown()) {
+		const double rate = session_.get_samplerate();
+		const auto to_sample = [&](const pv::util::Timestamp &time) {
+			return (uint64_t)std::llround(
+				std::max((time * rate).convert_to<double>(), 0.0));
+		};
+		const uint64_t first = to_sample(view->cursors()->first()->time());
+		const uint64_t second = to_sample(view->cursors()->second()->time());
+		range_start = std::min(first, second);
+		range_end = std::max(first, second);
+	}
+
+	try {
+		for (const shared_ptr<data::SignalBase> &base : session_.signalbases()) {
+			if ((base->internal_name() != channel) ||
+				(base->type() != data::SignalBase::AnalogChannel) ||
+				!base->analog_data())
+				continue;
+
+			const auto &segments = base->analog_data()->analog_segments();
+			if (segment_id >= segments.size())
+				return false;
+
+			const shared_ptr<data::AnalogSegment> segment = segments[segment_id];
+			const uint64_t first = std::max(range_start, segment->first_sample());
+			const uint64_t last = std::min(std::min(range_end,
+				segment->get_sample_count()), first + MaxExtensionSamples);
+			if (last <= first)
+				return false;
+
+			analog.resize(last - first);
+			segment->get_samples(first, last, analog.data());
+			samplerate = segment->samplerate();
+			return true;
+		}
+
+		int index = 0;
+		const shared_ptr<data::LogicSegment> segment = logic_segment(channel, index);
+		if (!segment)
+			return false;
+
+		const uint64_t first = std::max(range_start, segment->first_sample());
+		const uint64_t last = std::min(std::min(range_end,
+			segment->get_sample_count()), first + MaxExtensionSamples);
+		if (last <= first)
+			return false;
+
+		const unsigned int unit_size = segment->unit_size();
+		vector<uint8_t> raw((last - first) * unit_size);
+		segment->get_samples(first, last, raw.data());
+
+		digital.resize(last - first);
+		for (uint64_t i = 0; i < last - first; i++)
+			digital[i] = (raw[i * unit_size + index / 8] >> (index % 8)) & 1;
+		samplerate = segment->samplerate();
+		return true;
+	} catch (data::DiscardedSamples&) {
+		return false;
+	}
+}
+
+static QString extension_result_text(const extensions::MeasurementResult &result)
+{
+	if (!result.ok)
+		return QCoreApplication::translate("pv::subwindows::measure::SubWindow",
+			"Error: %1").arg(result.error);
+
+	QStringList lines;
+	for (const auto &metric : result.metrics)
+		lines << QString("%1: %2").arg(metric.first)
+			.arg(metric.second, 0, 'g', 6);
+	for (const extensions::MeasurementRule &rule : result.rules)
+		lines << QCoreApplication::translate("pv::subwindows::measure::SubWindow",
+			"%1 line at %2 %3").arg(rule.type).arg(rule.value, 0, 'g', 6)
+			.arg(rule.label);
+
+	return lines.join("\n");
+}
+
+QString SubWindow::run_extension_measurement(const QString &extension_id,
+	const QString &channel) const
+{
+	for (const extensions::Extension &extension :
+		extensions::discover(extensions::all_roots())) {
+		if (extension.id != extension_id)
+			continue;
+
+		vector<float> analog;
+		vector<uint8_t> digital;
+		double samplerate = 0;
+		if (!extension_samples(channel, analog, digital, samplerate) ||
+			((extension.input == "analog") ? analog.empty() : digital.empty()))
+			return tr("No data");
+
+		return extension_result_text(extensions::run_measurement(extension,
+			analog, digital, samplerate));
+	}
+
+	return tr("The extension is not installed");
+}
+#endif
 
 void SubWindow::on_signals_changed()
 {

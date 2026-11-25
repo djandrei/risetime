@@ -15,6 +15,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cmath>
 #include <libsigrokdecode/libsigrokdecode.h>
 
 #include <chrono>
@@ -30,11 +31,17 @@
 
 #include <QApplication>
 #include <QMainWindow>
+#include <QTemporaryDir>
+#include <QDir>
+#include <QFile>
 #include <QProcess>
+#include <QTableWidget>
 #include <QTextStream>
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/extensions/extension.hpp>
+#include <pv/extensions/measurementhost.hpp>
 #include <pv/util.hpp>
 #include <pv/data/decodesignal.hpp>
 #include <pv/data/decode/annotation.hpp>
@@ -43,6 +50,7 @@
 #include <pv/data/logic.hpp>
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
+#include <pv/subwindows/measure/subwindow.hpp>
 #include <pv/views/tabular_decoder/view.hpp>
 #include <pv/views/terminal/view.hpp>
 
@@ -372,6 +380,260 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 	signal->set_decode_region(false, 0, 0);
 	BOOST_REQUIRE(wait_for(20));
 	BOOST_REQUIRE(wait_until_decoded(total));
+}
+
+BOOST_AUTO_TEST_CASE(MeasurementExtensions)
+{
+	using namespace pv::extensions;
+
+	const auto bundled = discover({QString(TEST_EXTENSION_DIR)});
+	BOOST_REQUIRE_EQUAL(bundled.size(), 2u);
+
+	Extension clock, rms;
+	for (const Extension &extension : bundled) {
+		if (extension.id == "clock_stats")
+			clock = extension;
+		if (extension.id == "rms_voltage")
+			rms = extension;
+	}
+	BOOST_REQUIRE(!clock.id.isEmpty());
+	BOOST_REQUIRE(!rms.id.isEmpty());
+
+	const auto metric = [](const MeasurementResult &result, const QString &name) {
+		for (const auto &entry : result.metrics)
+			if (entry.first == name)
+				return entry.second;
+		BOOST_ERROR("missing metric " + name.toStdString());
+		return 0.0;
+	};
+
+	vector<uint8_t> digital(10000);
+	for (size_t i = 0; i < digital.size(); i++)
+		digital[i] = ((i % 10) < 3) ? 1 : 0;
+
+	MeasurementResult result = run_measurement(clock, {}, digital, 1000000);
+	BOOST_REQUIRE_MESSAGE(result.ok, result.error.toStdString());
+	BOOST_CHECK_CLOSE(metric(result, "Mean frequency (Hz)"), 100000.0, 1e-9);
+	BOOST_CHECK_CLOSE(metric(result, "Duty cycle (%)"), 30.0, 1e-9);
+	BOOST_CHECK_EQUAL(metric(result, "Rising edges"), 999.0);
+	BOOST_CHECK_EQUAL(metric(result, "Period jitter (s)"), 0.0);
+	BOOST_CHECK(result.rules.empty());
+
+	vector<float> analog(1000);
+	for (size_t i = 0; i < analog.size(); i++)
+		analog[i] = (i % 2) ? 3.0f : 1.0f;
+
+	result = run_measurement(rms, analog, {}, 1000000);
+	BOOST_REQUIRE_MESSAGE(result.ok, result.error.toStdString());
+	BOOST_CHECK_CLOSE(metric(result, "Mean (V)"), 2.0, 1e-6);
+	BOOST_CHECK_CLOSE(metric(result, "RMS (V)"), std::sqrt(5.0), 1e-6);
+	BOOST_CHECK_CLOSE(metric(result, "AC RMS (V)"), 1.0, 1e-6);
+	BOOST_REQUIRE_EQUAL(result.rules.size(), 2u);
+	BOOST_CHECK(result.rules[0].type == "horizontal");
+	BOOST_CHECK_CLOSE(result.rules[0].value, 2.0, 1e-6);
+	BOOST_CHECK(result.rules[0].label == "Mean");
+
+	result = run_measurement(rms, {}, {}, 1000000);
+	BOOST_CHECK(result.ok);
+	BOOST_CHECK(result.metrics.empty());
+
+	{
+		qputenv("RISETIME_EXTENSION_DIR", TEST_EXTENSION_DIR);
+
+		const shared_ptr<FakeBackend> backend = make_shared<FakeBackend>();
+		pv::DeviceManager manager({backend}, "", true);
+		shared_ptr<FakeDevice> device;
+		for (const shared_ptr<Device> &d : manager.devices())
+			if (d->full_name() == "Fake LA8")
+				device = dynamic_pointer_cast<FakeDevice>(d);
+		BOOST_REQUIRE(device);
+
+		device->script = [&](DataSink &sink) {
+			sink.feed_header();
+			sink.feed_samplerate(1000000);
+			sink.feed_logic(digital.data(), digital.size(), 1);
+			sink.feed_end();
+		};
+
+		pv::Session session(manager, "Test");
+		session.set_device(device);
+		session.start_capture([](QString) {});
+		session.stop_capture();
+
+		pv::subwindows::measure::SubWindow panel(session);
+		const QString text = panel.run_extension_measurement("clock_stats", "D0");
+		BOOST_CHECK_MESSAGE(text.contains("Mean frequency (Hz): 100000"),
+			text.toStdString());
+		BOOST_CHECK(text.contains("Duty cycle (%): 30"));
+		BOOST_CHECK(panel.run_extension_measurement("clock_stats", "D1")
+			.contains("Rising edges: 0"));
+		BOOST_CHECK(panel.run_extension_measurement("missing", "D0")
+			.contains("not installed"));
+		BOOST_CHECK(panel.run_extension_measurement("rms_voltage", "D0") == "No data");
+
+		session.measure_setup().extension_measurements = {{"clock_stats", "D0"}};
+		panel.show();
+		QMetaObject::invokeMethod(&panel, "rebuild_tables");
+		QString shown;
+		for (int i = 0; i < 300 && !shown.contains("Mean frequency"); i++) {
+			QMetaObject::invokeMethod(&panel, "refresh");
+			QApplication::processEvents();
+			for (QTableWidget *table : panel.findChildren<QTableWidget*>())
+				if (table->horizontalHeaderItem(0)->text() == "Measurement" &&
+					table->rowCount() == 1 && table->item(0, 1))
+					shown = table->item(0, 1)->text();
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		BOOST_CHECK_MESSAGE(shown.contains("Mean frequency (Hz): 100000"),
+			shown.toStdString());
+	}
+
+	QTemporaryDir temp;
+	const auto custom = [&](const QByteArray &code) {
+		static int counter = 0;
+		const QString directory =
+			temp.path() + "/case" + QString::number(counter++);
+		QDir().mkpath(directory);
+		QFile description(directory + "/extension.json");
+		BOOST_REQUIRE(description.open(QIODevice::WriteOnly));
+		description.write("{\"name\": \"t\", \"type\": \"measurement\", "
+			"\"entry\": \"m.py\"}");
+		description.close();
+		QFile source(directory + "/m.py");
+		BOOST_REQUIRE(source.open(QIODevice::WriteOnly));
+		source.write(code);
+		source.close();
+
+		Extension extension;
+		QString error;
+		BOOST_REQUIRE_MESSAGE(read_description(directory, extension, error),
+			error.toStdString());
+		return run_measurement(extension, {}, digital, 1000000);
+	};
+
+	result = custom("def measure(data, samplerate):\n    return [1, 2]\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK(result.error.contains("dictionary"));
+
+	result = custom("def measure(data, samplerate):\n    return {'a': 1, 'b': 'text'}\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK(result.error.contains("\"b\""));
+	BOOST_CHECK(result.metrics.empty());
+
+	result = custom("def measure(data, samplerate):\n    return {'flag': True}\n");
+	BOOST_CHECK(!result.ok);
+
+	result = custom("def measure(data, samplerate):\n    return {'rules': [{'type': 'diagonal', 'value': 1}]}\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK(result.error.contains("rules"));
+
+	result = custom("def measure(data, samplerate):\n    raise ValueError('bad input')\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK_EQUAL(result.error.toStdString(), "ValueError: bad input");
+
+	result = custom("def measure(data, samplerate):\n    return {'x': 1 / 0}\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK(result.error.startsWith("ZeroDivisionError"));
+
+	result = custom("def measure(data, samplerate)\n    return {}\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK(result.error.startsWith("SyntaxError"));
+
+	result = custom("def other(data, samplerate):\n    return {}\n");
+	BOOST_CHECK(!result.ok);
+	BOOST_CHECK(result.error.contains("measure"));
+
+	result = custom("def measure(data, samplerate):\n"
+		"    return {'n': len(data), 'sum': sum(data), 'rate': samplerate}\n");
+	BOOST_REQUIRE(result.ok);
+	BOOST_CHECK_EQUAL(metric(result, "n"), 10000.0);
+	BOOST_CHECK_EQUAL(metric(result, "sum"), 3000.0);
+	BOOST_CHECK_EQUAL(metric(result, "rate"), 1000000.0);
+}
+
+BOOST_AUTO_TEST_CASE(MeasurementWhileDecoding)
+{
+	using namespace pv::extensions;
+
+	const shared_ptr<FakeBackend> backend = make_shared<FakeBackend>();
+	pv::DeviceManager manager({backend}, "", true);
+
+	shared_ptr<FakeDevice> device;
+	for (const shared_ptr<Device> &d : manager.devices())
+		if (d->full_name() == "Fake LA8")
+			device = dynamic_pointer_cast<FakeDevice>(d);
+	BOOST_REQUIRE(device);
+
+	const uint64_t total = 2000000;
+	vector<uint8_t> data(total, 1);
+	for (int k = 0; k < 9900; k++)
+		append_uart_byte(data, 1000 + k * 200, 'A' + (k % 26), 10);
+
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+
+	pv::Session session(manager, "Test");
+	session.set_device(device);
+	session.start_capture([](QString) {});
+	session.stop_capture();
+
+	const shared_ptr<DecodeSignal> signal = session.add_decode_signal();
+	BOOST_REQUIRE(signal);
+	signal->stack_decoder(srd_decoder_get_by_id("uart"), false);
+	signal->decoder_stack().front()->set_option("baudrate",
+		g_variant_new_int64(100000));
+	for (const auto &channel : signal->get_channels())
+		if (channel.name.startsWith("RX"))
+			signal->assign_signal(channel.id, session.signalbases().front());
+
+	Extension clock;
+	for (const Extension &extension : discover({QString(TEST_EXTENSION_DIR)}))
+		if (extension.id == "clock_stats")
+			clock = extension;
+	BOOST_REQUIRE(!clock.id.isEmpty());
+
+	vector<uint8_t> digital(200000);
+	for (size_t i = 0; i < digital.size(); i++)
+		digital[i] = (i / 50) % 2;
+
+	int completed = 0;
+	bool all_ok = true;
+	bool overlapped = false;
+	std::thread worker([&]() {
+		for (int i = 0; i < 5; i++) {
+			if (signal->get_decoded_sample_count(0, false) < (int64_t)total)
+				overlapped = true;
+			const MeasurementResult result =
+				run_measurement(clock, {}, digital, 1000000);
+			all_ok = all_ok && result.ok && (result.metrics.size() == 6);
+			completed++;
+		}
+	});
+
+	bool decoded = false;
+	for (int i = 0; i < 3000 && !decoded; i++) {
+		QApplication::processEvents();
+		decoded = (signal->get_decoded_sample_count(0, false) >= (int64_t)total);
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+	}
+	worker.join();
+
+	BOOST_CHECK(decoded);
+	BOOST_CHECK_EQUAL(completed, 5);
+	BOOST_CHECK(all_ok);
+	BOOST_CHECK(overlapped);
+
+	deque<const Annotation*> annotations;
+	signal->get_annotation_subset(annotations, 0, 0, total);
+	size_t data_bytes = 0;
+	for (const Annotation *annotation : annotations)
+		if (annotation->ann_class_name() == "rx-data")
+			data_bytes++;
+	BOOST_CHECK_EQUAL(data_bytes, 9900u);
 }
 
 BOOST_AUTO_TEST_CASE(AnnotationSearch)

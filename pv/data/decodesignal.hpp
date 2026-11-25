@@ -84,8 +84,8 @@ struct DecodeSegment
 
 	map<const Row*, RowData> annotation_rows;  // Note: Row is the same for all segments while RowData is not
 	pv::util::Timestamp start_time;
-	double samplerate;
-	int64_t samples_decoded_incl, samples_decoded_excl;
+	double samplerate = 0;
+	int64_t samples_decoded_incl = 0, samples_decoded_excl = 0;
 	vector<DecodeBinaryClass> binary_classes;
 	deque<const Annotation*> all_annotations;
 };

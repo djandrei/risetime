@@ -42,6 +42,7 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/signalbase.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/signaldata.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/glitchfilter.cpp
+	${PROJECT_SOURCE_DIR}/pv/extensions/extension.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/softtrigger.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/spectrum.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/terminaltext.cpp
@@ -122,6 +123,7 @@ set(pulseview_TEST_SOURCES
 	data/logicanalysis.cpp
 	data/segment.cpp
 	data/softcapture.cpp
+	extensions.cpp
 	data/spectrum.cpp
 	view/ruler.cpp
 	test.cpp
@@ -213,6 +215,7 @@ if(ENABLE_DECODE)
 	list(APPEND pulseview_TEST_SOURCES
 		${PROJECT_SOURCE_DIR}/pv/binding/decoder.cpp
 		${PROJECT_SOURCE_DIR}/pv/data/decodesignal.cpp
+		${PROJECT_SOURCE_DIR}/pv/extensions/measurementhost.cpp
 		${PROJECT_SOURCE_DIR}/pv/data/decode/annotation.cpp
 		${PROJECT_SOURCE_DIR}/pv/data/decode/decoder.cpp
 		${PROJECT_SOURCE_DIR}/pv/data/decode/row.cpp
@@ -251,6 +254,7 @@ endif()
 
 add_definitions(-DTEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_definitions(-DTEST_DECODER_DIR="${PROJECT_SOURCE_DIR}/decoders")
+add_definitions(-DTEST_EXTENSION_DIR="${PROJECT_SOURCE_DIR}/extensions")
 
 add_executable(risetime-test
 	${pulseview_TEST_SOURCES}

@@ -19,6 +19,7 @@
 #define RISETIME_PV_ANALYSISSETUP_HPP
 
 #include <map>
+#include <utility>
 #include <vector>
 
 #include <QSettings>
@@ -54,6 +55,7 @@ struct MeasureSetup
 	std::vector<EdgeStatisticsSetup> edge_statistics;
 	std::vector<EdgeDistanceSetup> edge_distances;
 	std::vector<QString> analog_channels;
+	std::vector<std::pair<QString, QString>> extension_measurements;
 
 	void save(QSettings &settings) const;
 	void restore(QSettings &settings);

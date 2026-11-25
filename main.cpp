@@ -53,6 +53,7 @@
 #endif
 
 #include "pv/application.hpp"
+#include "pv/extensions/extension.hpp"
 #include "pv/devicemanager.hpp"
 #include "pv/globalsettings.hpp"
 #include "pv/logging.hpp"
@@ -326,6 +327,12 @@ int main(int argc, char *argv[])
 				"/../share/risetime/decoders") :
 			QString::fromLocal8Bit(env_decoder_dir);
 		const QByteArray decoder_dir_bytes = decoder_dir.toLocal8Bit();
+
+		const QString extension_decoder_dir = pv::extensions::type_root(
+			pv::extensions::user_root(), pv::extensions::TypeDecoder);
+		if (qEnvironmentVariableIsEmpty("SIGROKDECODE_DIR") &&
+			QFileInfo(extension_decoder_dir).isDir())
+			qputenv("SIGROKDECODE_DIR", extension_decoder_dir.toLocal8Bit());
 
 		if (srd_init(QFileInfo(decoder_dir).isDir() ?
 			decoder_dir_bytes.constData() : nullptr) != SRD_OK) {

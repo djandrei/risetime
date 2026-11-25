@@ -1,0 +1,8 @@
+{
+	"name": "RMS voltage",
+	"type": "measurement",
+	"input": "analog",
+	"entry": "measure.py",
+	"version": "1.0",
+	"description": "RMS, mean and AC RMS of an analog signal."
+}

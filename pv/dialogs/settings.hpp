@@ -50,10 +50,17 @@ public:
 	QWidget *get_general_settings_form(QWidget *parent) const;
 	QWidget *get_view_settings_form(QWidget *parent) const;
 	QWidget *get_decoder_settings_form(QWidget *parent);
+	QWidget *get_extensions_form(QWidget *parent);
+	void refresh_extension_list();
 	QWidget *get_about_page(QWidget *parent) const;
 	QWidget *get_logging_page(QWidget *parent) const;
 
 private Q_SLOTS:
+	void on_extension_install_directory();
+	void on_extension_install_archive();
+	void on_extension_remove();
+	void on_extension_create();
+	void on_extension_item_changed(QListWidgetItem *item);
 	void accept();
 	void reject();
 
@@ -101,6 +108,9 @@ private:
 #endif
 
 	QPlainTextEdit *log_view_;
+
+private:
+	QListWidget *extension_list_ = nullptr;
 };
 
 } // namespace dialogs

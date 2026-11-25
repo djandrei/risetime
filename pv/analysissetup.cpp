@@ -55,6 +55,14 @@ void MeasureSetup::save(QSettings &settings) const
 		settings.setValue("channel", analog_channels[i]);
 	}
 	settings.endArray();
+
+	settings.beginWriteArray("extension_measurements");
+	for (size_t i = 0; i < extension_measurements.size(); i++) {
+		settings.setArrayIndex(i);
+		settings.setValue("extension", extension_measurements[i].first);
+		settings.setValue("channel", extension_measurements[i].second);
+	}
+	settings.endArray();
 }
 
 void MeasureSetup::restore(QSettings &settings)
@@ -99,6 +107,16 @@ void MeasureSetup::restore(QSettings &settings)
 	for (int i = 0; i < count; i++) {
 		settings.setArrayIndex(i);
 		analog_channels.push_back(settings.value("channel").toString());
+	}
+	settings.endArray();
+
+	extension_measurements.clear();
+	count = settings.beginReadArray("extension_measurements");
+	for (int i = 0; i < count; i++) {
+		settings.setArrayIndex(i);
+		extension_measurements.emplace_back(
+			settings.value("extension").toString(),
+			settings.value("channel").toString());
 	}
 	settings.endArray();
 }

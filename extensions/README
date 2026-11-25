@@ -1,0 +1,35 @@
+Risetime extensions
+===================
+
+An extension is a directory with a file named extension.json:
+
+  name         shown in the user interface (required)
+  type         "measurement" or "decoder" (required)
+  input        for measurements: "digital" (default) or "analog"
+  entry        for measurements: the Python file with the function measure
+  version      free text
+  description  free text
+
+Measurement extensions
+----------------------
+
+The entry file defines
+
+  def measure(data, samplerate):
+
+data is an array of the samples in the measured range: floats in volts
+for an analog channel, 0 or 1 for a logic channel. samplerate is in Hz.
+The function returns a dictionary that maps a name to a number. The key
+"rules" may hold a list of dictionaries with "type" ("horizontal" or
+"vertical"), "value" and an optional "label".
+
+At most one million samples are passed to a measurement.
+
+Decoder extensions
+------------------
+
+The directory is a libsigrokdecode protocol decoder (__init__.py and
+pd.py) with an extension.json next to them. Decoder extensions are
+loaded when Risetime starts.
+
+The directories under templates/ are starting points for both kinds.

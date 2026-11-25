@@ -1,0 +1,8 @@
+{
+	"name": "My measurement",
+	"type": "measurement",
+	"input": "digital",
+	"entry": "measure.py",
+	"version": "0.1",
+	"description": "Describe the measurement here."
+}
