@@ -1,0 +1,112 @@
+== Automation
+
+Risetime can be driven by other programs through a local server. It offers the same commands in
+two forms on one port:
+
+* a JSON-RPC 2.0 interface over HTTP, at the path `/rpc`, for scripts in any language;
+* a Model Context Protocol (MCP) server over the Streamable HTTP transport, at the path `/mcp`,
+  for AI tools. It is written against MCP specification version 2025-06-18.
+
+The server is only part of builds made with `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later
+with the Qt HttpServer module.
+
+=== Switching it on
+
+The server is off by default. Start Risetime with
+
+	risetime --automation
+
+or tick _Start the automation server with Risetime_ on the _Automation_ page of the settings.
+The port is 47810 unless `--automation-port` or the settings page gives another one. While the
+server runs, the status bar shows its address.
+
+For unattended use, add Qt's `offscreen` platform plugin:
+
+	QT_QPA_PLATFORM=offscreen risetime --automation -c
+
+Close every capture with `close_capture` before ending Risetime; a session with unsaved data makes
+it ask for confirmation when it is closed.
+
+=== Security
+
+The server gives whoever can reach it control of your devices and lets them read and write files
+with your rights.
+
+* It listens on the loopback address 127.0.0.1 only; there is no setting to change that.
+* It has no password. Any program run by any user of the computer can reach it.
+* Requests that carry an `Origin` header, or a `Host` header other than `127.0.0.1` or `localhost`
+  with the server's port, are refused. This keeps web pages in a browser from using it.
+* It cannot install or enable extensions and cannot add decoder search paths.
+
+=== Commands
+
+Every command takes named parameters and returns an object.
+
+[options="header",cols="1,3"]
+|===
+|Command|Parameters
+|`app_info`|none. Returns the application version and the interface version (1.0.0).
+|`list_devices`|none. Returns `devices`, each with `id`, `name`, `driver` and `is_demo`.
+|`start_capture`|`device_id`, `mode` (`manual`, `timed` or `triggered`); optional `samplerate`,
+`sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`.
+Returns `capture_id`.
+|`stop_capture`|`capture_id`.
+|`wait_capture`|`capture_id`; optional `timeout_ms` (60000 if not given). Returns `finished`
+and `samples`.
+|`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate` and `channels`.
+|`save_capture`|`capture_id`, `path`. Writes a sigrok session file.
+|`close_capture`|`capture_id`.
+|`add_decoder`|`capture_id`, `decoder`; optional `channels`, `options`, `stack_on`.
+Returns `decoder_id`.
+|`remove_decoder`|`capture_id`, `decoder_id`.
+|`export_raw_data`|`capture_id`, `path`, `format`; optional `start_ms`, `end_ms`,
+`downsample_ratio`.
+|`export_decoder_table`|`capture_id`, `decoder_id`, `path`; optional `columns`, `filter`,
+`iso_timestamps`.
+|===
+
+A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs until
+`stop_capture` and needs a device that can capture without a sample limit. A `triggered` capture
+needs `trigger`, which is either
+
+	{"type": "simple", "conditions": {"D0": "rising", "D1": "high"}}
+
+with the conditions `low`, `high`, `rising`, `falling` and `edge`, together with `sample_count`
+or `duration_ms`, or
+
+	{"type": "pulse", "channel": "D0", "polarity": "high", "min_us": 10, "max_us": 100,
+	 "before_ms": 5, "after_ms": 20}
+
+The columns of the decoder table are `sample`, `time`, `decoder`, `row`, `class` and `value`.
+
+=== Errors
+
+A failed command returns a JSON-RPC error whose `data.class` is one of `invalid_request`,
+`device_missing`, `device_error`, `out_of_memory`, `load_failed` and `export_failed`. The message
+of an `invalid_request` names the parameter and, where there is a fixed set, the allowed values.
+In the MCP form a failed tool call returns `isError` with the class and message as text.
+
+=== Example: a script
+
+	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -d '{"jsonrpc": "2.0", "id": 1, "method": "list_devices"}'
+
+	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -d '{"jsonrpc": "2.0", "id": 2, "method": "start_capture",
+	       "params": {"device_id": "0", "mode": "timed", "duration_ms": 100}}'
+
+	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -d '{"jsonrpc": "2.0", "id": 3, "method": "wait_capture", "params": {"capture_id": 1}}'
+
+	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -d '{"jsonrpc": "2.0", "id": 4, "method": "save_capture",
+	       "params": {"capture_id": 1, "path": "/tmp/capture.sr"}}'
+
+=== Example: an AI tool
+
+Give the tool the address of the MCP server as a Streamable HTTP server:
+
+	http://127.0.0.1:47810/mcp
+
+The tool then lists the commands above as tools and can run a capture, add a decoder and export
+the result.

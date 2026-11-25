@@ -1,0 +1,857 @@
+/*
+ * This file is part of the Risetime project.
+ *
+ * This program is free software; you can redistribute it and/or modify
+ * it under the terms of the GNU General Public License as published by
+ * the Free Software Foundation; either version 3 of the License, or
+ * (at your option) any later version.
+ *
+ * This program is distributed in the hope that it will be useful,
+ * but WITHOUT ANY WARRANTY; without even the implied warranty of
+ * MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+ * GNU General Public License for more details.
+ *
+ * You should have received a copy of the GNU General Public License
+ * along with this program; if not, see <http://www.gnu.org/licenses/>.
+ */
+
+#include <chrono>
+#include <cstdlib>
+#include <memory>
+#include <set>
+#include <thread>
+#include <vector>
+
+#include <boost/test/unit_test.hpp>
+
+#include <QApplication>
+#include <QDir>
+#include <QEventLoop>
+#include <QFile>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QNetworkAccessManager>
+#include <QNetworkInterface>
+#include <QNetworkReply>
+#include <QNetworkRequest>
+#include <QTcpSocket>
+#include <QTemporaryDir>
+
+#include <pv/devicemanager.hpp>
+#include <pv/session.hpp>
+#include <pv/util.hpp>
+#include <pv/automation/commands.hpp>
+#include <pv/automation/requesthandler.hpp>
+#include <pv/automation/server.hpp>
+#include <pv/backend/sigrok/sigrokbackend.hpp>
+
+#include "backend/fakebackend.hpp"
+
+using std::dynamic_pointer_cast;
+using std::make_shared;
+using std::shared_ptr;
+using std::vector;
+
+using namespace pv::automation;
+using namespace pv::backend;
+
+using pv::test::FakeBackend;
+using pv::test::FakeDevice;
+
+namespace pv {
+namespace test {
+void ensure_decoders_loaded();
+}
+}
+
+namespace {
+
+class TestHost : public SessionHost
+{
+public:
+	explicit TestHost(pv::DeviceManager &manager) :
+		manager_(manager)
+	{
+	}
+
+	shared_ptr<pv::Session> create_session() override
+	{
+		sessions.push_back(make_shared<pv::Session>(manager_,
+			QString("Session %1").arg(sessions.size() + 1)));
+		return sessions.back();
+	}
+
+	void close_session(shared_ptr<pv::Session> session) override
+	{
+		sessions.erase(std::remove(sessions.begin(), sessions.end(), session),
+			sessions.end());
+		closed++;
+	}
+
+	vector< shared_ptr<pv::Session> > sessions;
+	int closed = 0;
+
+private:
+	pv::DeviceManager &manager_;
+};
+
+void append_uart_byte(vector<uint8_t> &data, uint64_t start, uint8_t value)
+{
+	uint64_t position = start;
+	const auto set_level = [&](bool level) {
+		for (int i = 0; i < 10; i++)
+			data[position++] = level ? 1 : 0;
+	};
+
+	set_level(false);
+	for (int bit = 0; bit < 8; bit++)
+		set_level((value >> bit) & 1);
+	set_level(true);
+}
+
+struct AutomationFixture
+{
+	AutomationFixture()
+	{
+		if (!QApplication::instance()) {
+			static int argc = 1;
+			static char arg0[] = "risetime-test";
+			static char *argv[] = {arg0, nullptr};
+			if (!getenv("QT_QPA_PLATFORM"))
+				setenv("QT_QPA_PLATFORM", "offscreen", 1);
+			new QApplication(argc, argv);
+		}
+
+#ifdef ENABLE_DECODE
+		pv::test::ensure_decoders_loaded();
+#endif
+
+		fake = make_shared<FakeBackend>();
+		manager.reset(new pv::DeviceManager(
+			{pv::backend::sigrok::create_backend(), fake}, "", true));
+
+		int index = 0;
+		for (const shared_ptr<Device> &d : manager->devices()) {
+			if (d->full_name() == "Fake LA8") {
+				device = dynamic_pointer_cast<FakeDevice>(d);
+				device_id = QString::number(index);
+			}
+			index++;
+		}
+
+		data.assign(8000, 1);
+		for (int k = 0; k < 20; k++)
+			append_uart_byte(data, 1000 + k * 200, 'A' + k);
+		for (size_t i = 0; i < data.size(); i++)
+			data[i] |= ((i / 50) % 2) ? 2 : 0;
+
+		device->script = [this](DataSink &sink) {
+			sink.feed_header();
+			sink.feed_samplerate(1000000);
+			if (endless) {
+				while (device->stop_count == 0) {
+					sink.feed_logic(data.data(), data.size(), 1);
+					std::this_thread::sleep_for(std::chrono::milliseconds(1));
+				}
+			} else
+				sink.feed_logic(data.data(), data.size(), 1);
+			sink.feed_end();
+		};
+
+		host.reset(new TestHost(*manager));
+		commands.reset(new Commands(*manager, *host));
+	}
+
+	QJsonObject run(const QString &name, const QJsonObject &parameters)
+	{
+		error = CommandError();
+		return commands->execute(name, parameters, error).toObject();
+	}
+
+	int capture()
+	{
+		const QJsonObject result = run("start_capture", {
+			{"device_id", device_id}, {"mode", "timed"}, {"sample_count", 8000}});
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		const int id = result.value("capture_id").toInt();
+		const QJsonObject waited = run("wait_capture", {{"capture_id", id}});
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		BOOST_REQUIRE(waited.value("finished").toBool());
+		return id;
+	}
+
+	shared_ptr<FakeBackend> fake;
+	std::unique_ptr<pv::DeviceManager> manager;
+	shared_ptr<FakeDevice> device;
+	QString device_id;
+	vector<uint8_t> data;
+	bool endless = false;
+	std::unique_ptr<TestHost> host;
+	std::unique_ptr<Commands> commands;
+	CommandError error;
+	QTemporaryDir temp;
+};
+
+QByteArray read_file(const QString &path)
+{
+	QFile file(path);
+	BOOST_REQUIRE(file.open(QIODevice::ReadOnly));
+	return file.readAll();
+}
+
+}
+
+BOOST_FIXTURE_TEST_SUITE(AutomationTest, AutomationFixture)
+
+BOOST_AUTO_TEST_CASE(CommandTable)
+{
+	const QStringList expected = {"app_info", "list_devices", "start_capture",
+		"stop_capture", "wait_capture", "load_capture", "save_capture",
+		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
+		"export_decoder_table"};
+
+	QStringList names;
+	for (const Command &command : Commands::commands()) {
+		names << command.name;
+		BOOST_CHECK(!command.description.isEmpty());
+
+		const QJsonObject schema = Commands::input_schema(command);
+		BOOST_CHECK(schema.value("type").toString() == "object");
+		BOOST_CHECK_EQUAL(schema.value("properties").toObject().size(),
+			(int)command.parameters.size());
+		BOOST_CHECK(schema.value("additionalProperties").isBool());
+
+		QJsonObject empty;
+		CommandError command_error;
+		bool has_required = false;
+		for (const Parameter &parameter : command.parameters)
+			has_required = has_required || parameter.required;
+		BOOST_CHECK_EQUAL(Commands::validate(command, empty, command_error),
+			!has_required);
+	}
+	BOOST_CHECK(names == expected);
+
+	const Command *const start = Commands::find_command("start_capture");
+	BOOST_REQUIRE(start);
+	const QJsonObject start_schema = Commands::input_schema(*start);
+	BOOST_CHECK(start_schema.value("required").toArray() ==
+		QJsonArray({"device_id", "mode"}));
+	BOOST_CHECK(start_schema.value("properties").toObject().value("mode")
+		.toObject().value("enum").toArray() ==
+		QJsonArray({"manual", "timed", "triggered"}));
+
+	CommandError e;
+	BOOST_CHECK(!Commands::validate(*start, {{"device_id", "0"}}, e));
+	BOOST_CHECK(e.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(e.message.startsWith("mode:"));
+
+	BOOST_CHECK(!Commands::validate(*start,
+		{{"device_id", "0"}, {"mode", "burst"}}, e));
+	BOOST_CHECK(e.message.contains("mode"));
+	BOOST_CHECK(e.message.contains("manual, timed, triggered"));
+
+	BOOST_CHECK(!Commands::validate(*start,
+		{{"device_id", 0}, {"mode", "timed"}}, e));
+	BOOST_CHECK(e.message.contains("device_id"));
+	BOOST_CHECK(e.message.contains("string"));
+
+	BOOST_CHECK(!Commands::validate(*start,
+		{{"device_id", "0"}, {"mode", "timed"}, {"sample_count", 1.5}}, e));
+	BOOST_CHECK(e.message.contains("sample_count"));
+
+	BOOST_CHECK(!Commands::validate(*start,
+		{{"device_id", "0"}, {"mode", "timed"}, {"speed", 1}}, e));
+	BOOST_CHECK(e.message.contains("speed"));
+	BOOST_CHECK(e.message.contains("samplerate"));
+
+	const Command *const table = Commands::find_command("export_decoder_table");
+	BOOST_CHECK(!Commands::validate(*table, {{"capture_id", 1}, {"decoder_id", 1},
+		{"path", "x"}, {"columns", QJsonArray({"value", "colour"})}}, e));
+	BOOST_CHECK(e.message.contains("colour"));
+	BOOST_CHECK(e.message.contains("sample, time, decoder, row, class, value"));
+
+	BOOST_CHECK(Commands::validate(*start,
+		{{"device_id", "0"}, {"mode", "timed"}, {"sample_count", 100}}, e));
+
+	run("no_such_command", {});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+}
+
+BOOST_AUTO_TEST_CASE(CaptureSaveLoadExport)
+{
+	QJsonObject result = run("app_info", {});
+	BOOST_CHECK(result.value("interface_version").toString() == InterfaceVersion);
+	BOOST_CHECK(!result.value("application_version").toString().isEmpty());
+
+	result = run("list_devices", {});
+	const QJsonArray devices = result.value("devices").toArray();
+	BOOST_REQUIRE_GE(devices.size(), 2);
+	bool found = false;
+	for (const QJsonValue entry : devices)
+		if (entry.toObject().value("id").toString() == device_id) {
+			found = true;
+			BOOST_CHECK(entry.toObject().value("name").toString() == "Fake LA8");
+			BOOST_CHECK(entry.toObject().value("driver").toString() == "fake");
+			BOOST_CHECK(!entry.toObject().value("is_demo").toBool());
+		}
+	BOOST_CHECK(found);
+
+	const int id = capture();
+	BOOST_CHECK_EQUAL(host->sessions.size(), 1u);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 8000u);
+
+	const QString saved = temp.path() + "/capture.sr";
+	run("save_capture", {{"capture_id", id}, {"path", saved}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(QFile::exists(saved));
+
+	result = run("load_capture", {{"path", saved}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int loaded = result.value("capture_id").toInt();
+	BOOST_CHECK_NE(loaded, id);
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 8000.0);
+	BOOST_CHECK_EQUAL(result.value("samplerate").toDouble(), 1000000.0);
+	BOOST_CHECK_EQUAL(result.value("channels").toArray().size(), 8);
+
+	const QString raw = temp.path() + "/raw.bin";
+	run("export_raw_data", {{"capture_id", loaded}, {"path", raw},
+		{"format", "binary"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const QByteArray exported = read_file(raw);
+	BOOST_REQUIRE_EQUAL(exported.size(), 8000);
+	BOOST_CHECK(memcmp(exported.constData(), data.data(), 8000) == 0);
+
+	const QString part = temp.path() + "/part.bin";
+	run("export_raw_data", {{"capture_id", id}, {"path", part},
+		{"format", "binary"}, {"start_ms", 1}, {"end_ms", 3},
+		{"downsample_ratio", 4}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const QByteArray partial = read_file(part);
+	BOOST_REQUIRE_EQUAL(partial.size(), 500);
+	for (int i = 0; i < partial.size(); i++)
+		BOOST_REQUIRE_EQUAL((uint8_t)partial[i], data[1000 + i * 4]);
+
+	run("export_raw_data", {{"capture_id", id}, {"path", raw}, {"format", "tiff"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.startsWith("format:"));
+	BOOST_CHECK(error.message.contains("binary"));
+
+	run("export_raw_data", {{"capture_id", id},
+		{"path", temp.path() + "/missing-directory/x.bin"}, {"format", "binary"}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
+
+	run("export_raw_data", {{"capture_id", id}, {"path", raw},
+		{"format", "binary"}, {"start_ms", 5}, {"end_ms", 2}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	run("save_capture", {{"capture_id", 99}, {"path", saved}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("capture_id"));
+	BOOST_CHECK(error.message.contains(QString::number(id)));
+
+	run("load_capture", {{"path", temp.path() + "/absent.sr"}});
+	BOOST_CHECK(error.error_class == ErrorLoadFailed);
+
+	const QString garbage = temp.path() + "/garbage.sr";
+	{
+		QFile file(garbage);
+		BOOST_REQUIRE(file.open(QIODevice::WriteOnly));
+		file.write("this is not a capture");
+	}
+	run("load_capture", {{"path", garbage}});
+	BOOST_CHECK(error.error_class == ErrorLoadFailed);
+	BOOST_CHECK_EQUAL(host->sessions.size(), 2u);
+
+	run("close_capture", {{"capture_id", loaded}});
+	BOOST_CHECK(!error.failed());
+	run("close_capture", {{"capture_id", loaded}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("close_capture", {{"capture_id", id}});
+	BOOST_CHECK(host->sessions.empty());
+}
+
+BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
+{
+	run("start_capture", {{"device_id", "99"}, {"mode", "timed"},
+		{"sample_count", 10}});
+	BOOST_CHECK(error.error_class == ErrorDeviceMissing);
+	BOOST_CHECK(error.message.contains("device_id"));
+	BOOST_CHECK(error.message.contains(device_id));
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("sample_count"));
+	BOOST_CHECK(host->sessions.empty());
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 10}, {"channels", QJsonArray({"D0", "D9"})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("D9"));
+	BOOST_CHECK(error.message.contains("D0, D1"));
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 10}, {"samplerate", 123}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.startsWith("samplerate:"));
+	BOOST_CHECK(error.message.contains("1000000, 2000000, 4000000"));
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 10}, {"trigger", QJsonObject({{"type", "simple"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"sample_count", 10}, {"trigger", QJsonObject({{"type", "simple"},
+			{"conditions", QJsonObject({{"D1", "sometimes"}})}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("low, high, rising, falling, edge"));
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"sample_count", 10}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("simple, pulse"));
+	BOOST_CHECK(host->sessions.empty());
+
+	QJsonObject result = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"duration_ms", 4}, {"samplerate", 2000000},
+		{"channels", QJsonArray({"D0", "D1"})},
+		{"glitch_filters", QJsonObject({{"D1", 0.000002}})},
+		{"trigger", QJsonObject({{"type", "simple"},
+			{"conditions", QJsonObject({{"D1", "rising"}, {"D0", "high"}})}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	int id = result.value("capture_id").toInt();
+	run("wait_capture", {{"capture_id", id}});
+	BOOST_CHECK(!error.failed());
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::LimitSamples), 8000u);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::Samplerate), 2000000u);
+	BOOST_REQUIRE(!device->trigger().empty());
+	BOOST_CHECK_EQUAL(device->trigger().stages[0].size(), 2u);
+	BOOST_CHECK(device->triggered_runs.back());
+	BOOST_CHECK(device->channels()[1]->enabled());
+	BOOST_CHECK(!device->channels()[2]->enabled());
+	BOOST_CHECK_CLOSE(host->sessions.back()->signalbases()[1]->glitch_filter_width(),
+		2e-6, 1e-6);
+	run("close_capture", {{"capture_id", id}});
+	for (const auto &channel : device->channels())
+		channel->set_enabled(true);
+	device->config_set(ConfigId::Samplerate, Glib::Variant<guint64>::create(1000000));
+
+	endless = true;
+	result = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	id = result.value("capture_id").toInt();
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 150}});
+	BOOST_CHECK(!error.failed());
+	BOOST_CHECK(!result.value("finished").toBool());
+	BOOST_CHECK(device->continuous);
+	result = run("stop_capture", {{"capture_id", id}});
+	BOOST_CHECK(!error.failed());
+	BOOST_CHECK_GT(result.value("samples").toDouble(), 8000.0);
+	result = run("wait_capture", {{"capture_id", id}});
+	BOOST_CHECK(result.value("finished").toBool());
+	run("close_capture", {{"capture_id", id}});
+
+	result = run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"buffer_mb", 1}, {"trigger", QJsonObject({{"type", "pulse"},
+			{"channel", "D1"}, {"polarity", "high"}, {"min_us", 40},
+			{"max_us", 60}, {"before_ms", 1}, {"after_ms", 2}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	id = result.value("capture_id").toInt();
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 2100.0);
+	BOOST_REQUIRE_EQUAL(host->sessions.back()->get_triggers(0).size(), 1u);
+	BOOST_CHECK_CLOSE(host->sessions.back()->get_triggers(0).front()
+		.convert_to<double>(), 0.0001, 1e-6);
+	run("close_capture", {{"capture_id", id}});
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"channel", "D1"},
+			{"polarity", "sideways"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("high, low"));
+
+	device->supports_continuous = false;
+	run("start_capture", {{"device_id", device_id}, {"mode", "manual"}});
+	BOOST_CHECK(error.error_class == ErrorDevice);
+	BOOST_CHECK(host->sessions.empty());
+}
+
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DecoderCommands)
+{
+	const int id = capture();
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "no_such_decoder"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.startsWith("decoder:"));
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"options", QJsonObject({{"speed", 9600}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("baudrate"));
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"options", QJsonObject({{"parity", "sometimes"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("'odd'"));
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"options", QJsonObject({{"baudrate", "fast"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"data", "D0"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("rx, tx"));
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D42"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("D0, D1"));
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"}, {"stack_on", 77}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(host->sessions.back()->signalbases().size() == 8);
+
+	QJsonObject result = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int decoder = result.value("decoder_id").toInt();
+
+	const QString table = temp.path() + "/table.csv";
+	result = run("export_decoder_table", {{"capture_id", id},
+		{"decoder_id", decoder}, {"path", table}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_GT(result.value("rows").toInt(), 20);
+	QStringList lines = QString::fromUtf8(read_file(table)).split("\r\n",
+		Qt::SkipEmptyParts);
+	BOOST_CHECK(lines.front() ==
+		"\"sample\",\"time\",\"decoder\",\"row\",\"class\",\"value\"");
+	BOOST_CHECK_EQUAL(lines.size(), result.value("rows").toInt() + 1);
+
+	result = run("export_decoder_table", {{"capture_id", id},
+		{"decoder_id", decoder}, {"path", table},
+		{"columns", QJsonArray({"value", "sample", "time"})},
+		{"filter", "rx data"}, {"iso_timestamps", true}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	lines = QString::fromUtf8(read_file(table)).split("\r\n", Qt::SkipEmptyParts);
+	BOOST_CHECK(lines.front() == "\"value\",\"sample\",\"time\"");
+
+	QStringList bytes;
+	for (const QString &line : lines.mid(1)) {
+		const QStringList cells = line.split(',');
+		BOOST_REQUIRE_EQUAL(cells.size(), 3);
+		if (cells[0].size() == 4)
+			bytes << cells[0].mid(1, 2);
+	}
+	BOOST_REQUIRE_EQUAL(bytes.size(), 20);
+	BOOST_CHECK(bytes.front() == "41");
+	BOOST_CHECK(bytes.back() == "54");
+
+	const QString first_data = lines.filter("\"41\"").value(0);
+	BOOST_CHECK(first_data.contains("\"1010\""));
+	BOOST_CHECK(first_data.contains(pv::util::format_iso8601(
+		host->sessions.back()->acquisition_start_microseconds(),
+		pv::util::Timestamp(1010) / 1000000)));
+
+	result = run("export_decoder_table", {{"capture_id", id},
+		{"decoder_id", decoder}, {"path", table}, {"filter", "no such text"}});
+	BOOST_CHECK_EQUAL(result.value("rows").toInt(), 0);
+
+	run("export_decoder_table", {{"capture_id", id}, {"decoder_id", decoder},
+		{"path", temp.path() + "/missing-directory/t.csv"}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
+
+	run("export_decoder_table", {{"capture_id", id}, {"decoder_id", 55},
+		{"path", table}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	run("remove_decoder", {{"capture_id", id}, {"decoder_id", decoder}});
+	BOOST_CHECK(!error.failed());
+	run("remove_decoder", {{"capture_id", id}, {"decoder_id", decoder}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("export_decoder_table", {{"capture_id", id}, {"decoder_id", decoder},
+		{"path", table}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	run("close_capture", {{"capture_id", id}});
+}
+#endif
+
+BOOST_AUTO_TEST_CASE(RequestFiltering)
+{
+	RequestHandler handler(*commands, 4711);
+
+	const auto request = [&](const QByteArray &body) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = "/rpc";
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["content-type"] = "application/json";
+		r.body = body;
+		return r;
+	};
+	const QByteArray info =
+		"{\"jsonrpc\": \"2.0\", \"id\": 7, \"method\": \"app_info\"}";
+	const auto json = [](const HttpResponse &response) {
+		return QJsonDocument::fromJson(response.body).object();
+	};
+
+	HttpResponse response = handler.handle(request(info));
+	BOOST_CHECK_EQUAL(response.status, 200);
+	BOOST_CHECK(response.content_type == "application/json");
+	BOOST_CHECK_EQUAL(json(response).value("id").toInt(), 7);
+	BOOST_CHECK(json(response).value("result").toObject()
+		.value("interface_version").toString() == InterfaceVersion);
+
+	HttpRequest r = request(info);
+	r.headers["origin"] = "http://example.com";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 403);
+	r.headers["origin"] = "http://127.0.0.1:4711";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 403);
+	r.headers["origin"] = "null";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 403);
+
+	for (const QByteArray &host_header : {QByteArray("example.com:4711"),
+		QByteArray("127.0.0.1:4712"), QByteArray("127.0.0.1"),
+		QByteArray("192.168.1.5:4711"), QByteArray("127.0.0.1.example.com:4711"),
+		QByteArray("")}) {
+		r = request(info);
+		r.headers["host"] = host_header;
+		BOOST_CHECK_EQUAL(handler.handle(r).status, 403);
+	}
+	r = request(info);
+	r.headers.remove("host");
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 403);
+	r = request(info);
+	r.headers["host"] = "LocalHost:4711";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 200);
+
+	r = request(info);
+	r.method = "GET";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 405);
+	r = request(info);
+	r.path = "/admin";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 404);
+	r = request(info);
+	r.headers["content-type"] = "text/plain";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 415);
+	r = request(info);
+	r.headers.remove("content-type");
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 415);
+
+	r = request(QByteArray(RequestHandler::MaxBodySize + 1, ' '));
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 413);
+
+	response = handler.handle(request("{\"jsonrpc\": \"2.0\", "));
+	BOOST_CHECK_EQUAL(response.status, 200);
+	BOOST_CHECK_EQUAL(json(response).value("error").toObject()
+		.value("code").toInt(), -32700);
+	BOOST_CHECK(json(response).value("id").isNull());
+
+	for (const QByteArray &body : {QByteArray("[1, 2]"),
+		QByteArray("{\"id\": 1, \"method\": \"app_info\"}"),
+		QByteArray("{\"jsonrpc\": \"2.0\", \"id\": 1}"),
+		QByteArray("{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": 5}")})
+		BOOST_CHECK_EQUAL(json(handler.handle(request(body))).value("error")
+			.toObject().value("code").toInt(), -32600);
+
+	response = handler.handle(request(
+		"{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"format_disk\"}"));
+	BOOST_CHECK_EQUAL(json(response).value("error").toObject()
+		.value("code").toInt(), -32601);
+	BOOST_CHECK(json(response).value("error").toObject().value("message")
+		.toString().contains("list_devices"));
+
+	response = handler.handle(request("{\"jsonrpc\": \"2.0\", \"id\": 1, "
+		"\"method\": \"app_info\", \"params\": [1]}"));
+	BOOST_CHECK_EQUAL(json(response).value("error").toObject()
+		.value("code").toInt(), -32602);
+
+	response = handler.handle(request("{\"jsonrpc\": \"2.0\", \"id\": \"a\", "
+		"\"method\": \"wait_capture\", \"params\": {\"capture_id\": 5}}"));
+	QJsonObject rpc_error = json(response).value("error").toObject();
+	BOOST_CHECK_EQUAL(rpc_error.value("code").toInt(), -32602);
+	BOOST_CHECK(rpc_error.value("data").toObject().value("class").toString() ==
+		ErrorInvalidRequest);
+	BOOST_CHECK(json(response).value("id").toString() == "a");
+
+	response = handler.handle(request("{\"jsonrpc\": \"2.0\", \"id\": 2, "
+		"\"method\": \"load_capture\", \"params\": {\"path\": \"/nonexistent/x.sr\"}}"));
+	rpc_error = json(response).value("error").toObject();
+	BOOST_CHECK_EQUAL(rpc_error.value("code").toInt(), -32000);
+	BOOST_CHECK(rpc_error.value("data").toObject().value("class").toString() ==
+		ErrorLoadFailed);
+
+	response = handler.handle(request(
+		"{\"jsonrpc\": \"2.0\", \"method\": \"app_info\"}"));
+	BOOST_CHECK_EQUAL(response.status, 202);
+	BOOST_CHECK(response.body.isEmpty());
+}
+
+BOOST_AUTO_TEST_CASE(McpTools)
+{
+	RequestHandler handler(*commands, 4711);
+
+	const auto call = [&](const QJsonObject &message, int *status = nullptr) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = "/mcp";
+		r.headers["host"] = "localhost:4711";
+		r.headers["content-type"] = "application/json";
+		r.headers["accept"] = "application/json, text/event-stream";
+		r.body = QJsonDocument(message).toJson();
+		const HttpResponse response = handler.handle(r);
+		if (status)
+			*status = response.status;
+		return QJsonDocument::fromJson(response.body).object();
+	};
+	const auto message = [](int id, const QString &method,
+		const QJsonObject &params = QJsonObject()) {
+		return QJsonObject({{"jsonrpc", "2.0"}, {"id", id}, {"method", method},
+			{"params", params}});
+	};
+
+	QJsonObject reply = call(message(1, "initialize", {
+		{"protocolVersion", "2025-06-18"}, {"capabilities", QJsonObject()},
+		{"clientInfo", QJsonObject({{"name", "test"}, {"version", "1"}})}}));
+	QJsonObject result = reply.value("result").toObject();
+	BOOST_CHECK(result.value("protocolVersion").toString() == McpProtocolVersion);
+	BOOST_CHECK(result.value("capabilities").toObject().contains("tools"));
+	BOOST_CHECK(result.value("serverInfo").toObject().value("name").toString() ==
+		"Risetime");
+
+	reply = call(message(1, "initialize", {{"protocolVersion", "2099-01-01"}}));
+	BOOST_CHECK(reply.value("result").toObject().value("protocolVersion")
+		.toString() == McpProtocolVersion);
+	reply = call(message(1, "initialize", {{"protocolVersion", "2025-03-26"}}));
+	BOOST_CHECK(reply.value("result").toObject().value("protocolVersion")
+		.toString() == "2025-03-26");
+
+	int status = 0;
+	call({{"jsonrpc", "2.0"}, {"method", "notifications/initialized"}}, &status);
+	BOOST_CHECK_EQUAL(status, 202);
+
+	BOOST_CHECK(call(message(2, "ping")).contains("result"));
+
+	reply = call(message(3, "tools/list"));
+	const QJsonArray tools = reply.value("result").toObject().value("tools").toArray();
+	QStringList tool_names;
+	for (const QJsonValue tool : tools) {
+		tool_names << tool.toObject().value("name").toString();
+		BOOST_CHECK(!tool.toObject().value("description").toString().isEmpty());
+		BOOST_CHECK(tool.toObject().value("inputSchema").toObject()
+			.value("type").toString() == "object");
+	}
+	QStringList command_names;
+	for (const Command &command : Commands::commands())
+		command_names << command.name;
+	BOOST_CHECK(tool_names == command_names);
+
+	for (const QString &name : command_names) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = "/rpc";
+		r.headers["host"] = "localhost:4711";
+		r.headers["content-type"] = "application/json";
+		r.body = QJsonDocument(QJsonObject({{"jsonrpc", "2.0"}, {"id", 1},
+			{"method", name}, {"params", QJsonObject({{"bogus", 1}})}})).toJson();
+		const QJsonObject rpc =
+			QJsonDocument::fromJson(handler.handle(r).body).object();
+		BOOST_CHECK_EQUAL(rpc.value("error").toObject().value("code").toInt(),
+			-32602);
+	}
+
+	reply = call(message(4, "tools/call", {{"name", "app_info"},
+		{"arguments", QJsonObject()}}));
+	result = reply.value("result").toObject();
+	BOOST_CHECK(!result.value("isError").toBool());
+	BOOST_CHECK(result.value("structuredContent").toObject()
+		.value("interface_version").toString() == InterfaceVersion);
+	const QJsonObject content = result.value("content").toArray().at(0).toObject();
+	BOOST_CHECK(content.value("type").toString() == "text");
+	BOOST_CHECK(QJsonDocument::fromJson(content.value("text").toString().toUtf8())
+		.object().value("interface_version").toString() == InterfaceVersion);
+
+	reply = call(message(5, "tools/call", {{"name", "close_capture"},
+		{"arguments", QJsonObject({{"capture_id", 12}})}}));
+	result = reply.value("result").toObject();
+	BOOST_CHECK(result.value("isError").toBool());
+	BOOST_CHECK(result.value("content").toArray().at(0).toObject()
+		.value("text").toString().startsWith("invalid_request: capture_id"));
+
+	reply = call(message(6, "tools/call", {{"name", "rm_rf"}}));
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32602);
+
+	reply = call(message(7, "resources/list"));
+	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32601);
+}
+
+BOOST_AUTO_TEST_CASE(HttpServerOnLoopback)
+{
+	Server server(*manager, *host);
+	BOOST_REQUIRE(server.listen(0));
+	const quint16 port = server.port();
+	BOOST_REQUIRE_GT(port, 0);
+
+	QNetworkAccessManager network;
+	const auto post = [&](const QString &path, const QByteArray &body,
+		const QByteArray &origin, int &status) {
+		QNetworkRequest request(QUrl(QString("http://127.0.0.1:%1%2").arg(port)
+			.arg(path)));
+		request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+		if (!origin.isEmpty())
+			request.setRawHeader("Origin", origin);
+
+		QNetworkReply *const reply = network.post(request, body);
+		QEventLoop loop;
+		QObject::connect(reply, &QNetworkReply::finished, &loop, &QEventLoop::quit);
+		loop.exec();
+
+		status = reply->attribute(
+			QNetworkRequest::HttpStatusCodeAttribute).toInt();
+		const QByteArray data = reply->readAll();
+		reply->deleteLater();
+		return data;
+	};
+
+	int status = 0;
+	QByteArray body = post("/rpc",
+		"{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"app_info\"}", "", status);
+	BOOST_CHECK_EQUAL(status, 200);
+	BOOST_CHECK(QJsonDocument::fromJson(body).object().value("result").toObject()
+		.value("interface_version").toString() == InterfaceVersion);
+
+	body = post("/mcp", "{\"jsonrpc\": \"2.0\", \"id\": 1, "
+		"\"method\": \"tools/list\"}", "", status);
+	BOOST_CHECK_EQUAL(status, 200);
+	BOOST_CHECK_EQUAL(QJsonDocument::fromJson(body).object().value("result")
+		.toObject().value("tools").toArray().size(),
+		(int)Commands::commands().size());
+
+	post("/rpc", "{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"app_info\"}",
+		"http://evil.example", status);
+	BOOST_CHECK_EQUAL(status, 403);
+
+	post("/other", "{}", "", status);
+	BOOST_CHECK_EQUAL(status, 404);
+
+	int checked = 0;
+	for (const QHostAddress &address : QNetworkInterface::allAddresses()) {
+		if (address.isLoopback() ||
+			(address.protocol() != QAbstractSocket::IPv4Protocol))
+			continue;
+
+		QTcpSocket socket;
+		socket.connectToHost(address, port);
+		BOOST_CHECK(!socket.waitForConnected(500));
+		checked++;
+	}
+	BOOST_TEST_MESSAGE("non-loopback addresses checked: " << checked);
+}
+
+BOOST_AUTO_TEST_SUITE_END()

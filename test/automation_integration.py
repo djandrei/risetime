@@ -1,0 +1,189 @@
+#!/usr/bin/env python3
+import json
+import os
+import socket
+import subprocess
+import sys
+import tempfile
+import time
+import urllib.error
+import urllib.request
+
+
+def free_port():
+    with socket.socket() as s:
+        s.bind(('127.0.0.1', 0))
+        return s.getsockname()[1]
+
+
+def port_open(port):
+    with socket.socket() as s:
+        s.settimeout(0.5)
+        return s.connect_ex(('127.0.0.1', port)) == 0
+
+
+def post(port, path, message, headers=None):
+    request = urllib.request.Request(
+        'http://127.0.0.1:%d%s' % (port, path),
+        data=json.dumps(message).encode(),
+        headers=dict({'Content-Type': 'application/json'}, **(headers or {})))
+    try:
+        with urllib.request.urlopen(request, timeout=120) as response:
+            body = response.read()
+            return response.status, json.loads(body) if body else None
+    except urllib.error.HTTPError as error:
+        return error.code, None
+
+
+class RpcClient:
+    def __init__(self, port):
+        self.port = port
+        self.next_id = 1
+
+    def call(self, name, **params):
+        status, reply = post(self.port, '/rpc', {
+            'jsonrpc': '2.0', 'id': self.next_id, 'method': name, 'params': params})
+        self.next_id += 1
+        assert status == 200, status
+        assert 'error' not in reply, reply
+        return reply['result']
+
+
+class McpClient:
+    def __init__(self, port):
+        self.port = port
+        self.next_id = 1
+        status, reply = post(port, '/mcp', {
+            'jsonrpc': '2.0', 'id': 0, 'method': 'initialize',
+            'params': {'protocolVersion': '2025-06-18', 'capabilities': {},
+                       'clientInfo': {'name': 'integration', 'version': '1'}}})
+        assert status == 200 and reply['result']['serverInfo']['name'] == 'Risetime', reply
+        status, _ = post(port, '/mcp', {
+            'jsonrpc': '2.0', 'method': 'notifications/initialized'})
+        assert status == 202, status
+
+    def tools(self):
+        status, reply = post(self.port, '/mcp', {
+            'jsonrpc': '2.0', 'id': self.next_id, 'method': 'tools/list'})
+        self.next_id += 1
+        return [tool['name'] for tool in reply['result']['tools']]
+
+    def call(self, name, **params):
+        status, reply = post(self.port, '/mcp', {
+            'jsonrpc': '2.0', 'id': self.next_id, 'method': 'tools/call',
+            'params': {'name': name, 'arguments': params}})
+        self.next_id += 1
+        assert status == 200, status
+        result = reply['result']
+        assert not result['isError'], result
+        return json.loads(result['content'][0]['text'])
+
+
+def scenario(client, directory, label):
+    info = client.call('app_info')
+    assert info['interface_version'] == '1.0.0', info
+
+    devices = client.call('list_devices')['devices']
+    demo = [device for device in devices if device['is_demo']]
+    assert demo, devices
+
+    capture = client.call(
+        'start_capture', device_id=demo[0]['id'], mode='timed',
+        samplerate=1000000, sample_count=20000,
+        channels=['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'])['capture_id']
+    waited = client.call('wait_capture', capture_id=capture)
+    assert waited['finished'] and waited['samples'] == 20000, waited
+
+    decoder = client.call('add_decoder', capture_id=capture, decoder='timing',
+                          channels={'data': 'D0'})['decoder_id']
+    table = os.path.join(directory, label + '-table.csv')
+    exported = client.call('export_decoder_table', capture_id=capture,
+                           decoder_id=decoder, path=table,
+                           columns=['sample', 'value'])
+    assert exported['rows'] > 0, exported
+    with open(table) as handle:
+        lines = handle.read().splitlines()
+    assert lines[0] == '"sample","value"', lines[0]
+    assert len(lines) == exported['rows'] + 1
+
+    raw = os.path.join(directory, label + '-raw.bin')
+    client.call('export_raw_data', capture_id=capture, path=raw, format='binary')
+    assert os.path.getsize(raw) == 20000, os.path.getsize(raw)
+
+    saved = os.path.join(directory, label + '-capture.sr')
+    client.call('save_capture', capture_id=capture, path=saved)
+    client.call('close_capture', capture_id=capture)
+
+    loaded = client.call('load_capture', path=saved)
+    assert loaded['samples'] == 20000 and loaded['samplerate'] == 1000000, loaded
+    again = os.path.join(directory, label + '-reloaded.bin')
+    client.call('export_raw_data', capture_id=loaded['capture_id'], path=again,
+                format='binary')
+    client.call('close_capture', capture_id=loaded['capture_id'])
+
+    with open(raw, 'rb') as first, open(again, 'rb') as second:
+        assert first.read() == second.read(), 'saved capture differs'
+
+    return raw, lines
+
+
+def start(binary, arguments):
+    environment = dict(os.environ, QT_QPA_PLATFORM='offscreen')
+    return subprocess.Popen([binary, '-c', '-D', '-d', 'demo'] + arguments,
+                            env=environment, stdout=subprocess.DEVNULL,
+                            stderr=subprocess.DEVNULL)
+
+
+def main():
+    binary = sys.argv[1]
+    port = free_port()
+
+    process = start(binary, [])
+    time.sleep(3)
+    listening_without_option = port_open(port) or port_open(47810)
+    process.kill()
+    process.wait()
+    assert not listening_without_option, 'server listens without --automation'
+
+    process = start(binary, ['--automation', '--automation-port', str(port)])
+    try:
+        for _ in range(100):
+            if port_open(port):
+                break
+            time.sleep(0.1)
+        assert port_open(port), 'server did not start'
+
+        status, _ = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
+                                        'method': 'app_info'},
+                         {'Origin': 'http://localhost:%d' % port})
+        assert status == 403, status
+        status, _ = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
+                                        'method': 'app_info'},
+                         {'Host': 'attacker.example:%d' % port})
+        assert status == 403, status
+
+        with tempfile.TemporaryDirectory() as directory:
+            rpc_raw, rpc_table = scenario(RpcClient(port), directory, 'rpc')
+
+            mcp = McpClient(port)
+            status, reply = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
+                                                'method': 'no_such'})
+            methods = reply['error']['message']
+            for tool in mcp.tools():
+                assert tool in methods, tool
+            mcp_raw, mcp_table = scenario(mcp, directory, 'mcp')
+
+            with open(rpc_raw, 'rb') as first, open(mcp_raw, 'rb') as second:
+                assert first.read() == second.read(), 'the two forms differ'
+            assert rpc_table == mcp_table, 'the two tables differ'
+
+        assert process.poll() is None, 'the application exited'
+    finally:
+        process.kill()
+        process.wait()
+
+    print('automation integration: OK')
+
+
+if __name__ == '__main__':
+    main()

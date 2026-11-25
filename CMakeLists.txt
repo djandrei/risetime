@@ -49,6 +49,7 @@ option(ENABLE_DSL "Build the DreamSourceLab device backend" FALSE)
 set(DSL_FIRMWARE_DIR "" CACHE PATH "Directory with DreamSourceLab firmware files to install")
 option(ENABLE_FLOW "Build with libsigrokflow" FALSE)
 option(ENABLE_TESTS "Enable unit tests" FALSE)
+option(ENABLE_AUTOMATION "Build the automation server (needs Qt6 HttpServer)" FALSE)
 option(STATIC_PKGDEPS_LIBS "Statically link to (pkg-config) libraries" FALSE)
 option(ENABLE_TS_UPDATE "Update .ts source files (Qt l10n)" FALSE)
 
@@ -186,6 +187,16 @@ if(Qt5_FOUND)
 	set(QT_LIBRARIES Qt5::Gui Qt5::Widgets Qt5::Svg)
 else()
 	set(QT_LIBRARIES Qt6::Gui Qt6::Widgets Qt6::Svg)
+endif()
+
+if(ENABLE_AUTOMATION AND Qt5_FOUND)
+	message(WARNING "The automation server needs Qt6; ENABLE_AUTOMATION is switched off.")
+	set(ENABLE_AUTOMATION FALSE)
+endif()
+
+if(ENABLE_AUTOMATION)
+	find_package(Qt6 6.4 COMPONENTS Network HttpServer REQUIRED)
+	list(APPEND QT_LIBRARIES Qt6::Network Qt6::HttpServer)
 endif()
 
 set(BOOSTCOMPS filesystem serialization)
@@ -572,6 +583,18 @@ if(ENABLE_SIGNALS)
 	list(APPEND pulseview_HEADERS signalhandler.hpp)
 endif()
 
+if(ENABLE_AUTOMATION)
+	list(APPEND pulseview_SOURCES
+		pv/automation/commands.cpp
+		pv/automation/requesthandler.cpp
+		pv/automation/server.cpp
+	)
+	list(APPEND pulseview_HEADERS
+		pv/automation/commands.hpp
+		pv/automation/server.hpp
+	)
+endif()
+
 if(ENABLE_DSL)
 	list(APPEND pulseview_SOURCES
 		pv/backend/dsl/backend.cpp
@@ -683,6 +706,10 @@ endif()
 
 if(ENABLE_DSL)
 	add_definitions(-DENABLE_DSL)
+endif()
+
+if(ENABLE_AUTOMATION)
+	add_definitions(-DENABLE_AUTOMATION)
 endif()
 
 if(NOT DISABLE_WERROR)

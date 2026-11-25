@@ -202,6 +202,19 @@ set(pulseview_TEST_HEADERS
 	${PROJECT_SOURCE_DIR}/pv/widgets/wellarray.hpp
 )
 
+if(ENABLE_AUTOMATION)
+	list(APPEND pulseview_TEST_SOURCES
+		${PROJECT_SOURCE_DIR}/pv/automation/commands.cpp
+		${PROJECT_SOURCE_DIR}/pv/automation/requesthandler.cpp
+		${PROJECT_SOURCE_DIR}/pv/automation/server.cpp
+		automation.cpp
+	)
+	list(APPEND pulseview_TEST_HEADERS
+		${PROJECT_SOURCE_DIR}/pv/automation/commands.hpp
+		${PROJECT_SOURCE_DIR}/pv/automation/server.hpp
+	)
+endif()
+
 if(ENABLE_DSL)
 	list(APPEND pulseview_TEST_SOURCES
 		${PROJECT_SOURCE_DIR}/pv/backend/dsl/backend.cpp

@@ -54,6 +54,12 @@
 
 #include "pv/application.hpp"
 #include "pv/extensions/extension.hpp"
+#ifdef ENABLE_AUTOMATION
+#include <QLabel>
+#include <QStatusBar>
+#include "pv/automation/server.hpp"
+#include "pv/session.hpp"
+#endif
 #include "pv/devicemanager.hpp"
 #include "pv/globalsettings.hpp"
 #include "pv/logging.hpp"
@@ -172,12 +178,44 @@ void usage()
 		"  -s, --settings                  Load Risetime session setup from file\n"
 		"  -I, --input-format              Input format\n"
 		"  -c, --clean                     Don't restore previous sessions on startup\n"
+#ifdef ENABLE_AUTOMATION
+		"  -A, --automation                Start the automation server on the loopback address\n"
+		"  -P, --automation-port           Port of the automation server\n"
+#endif
 		"\n", PV_BIN_NAME);
 }
+
+#ifdef ENABLE_AUTOMATION
+class WindowSessionHost : public pv::automation::SessionHost
+{
+public:
+	explicit WindowSessionHost(pv::MainWindow &window) :
+		window_(window)
+	{
+	}
+
+	shared_ptr<pv::Session> create_session() override
+	{
+		return window_.add_session();
+	}
+
+	void close_session(shared_ptr<pv::Session> session) override
+	{
+		window_.remove_session(session);
+	}
+
+private:
+	pv::MainWindow &window_;
+};
+#endif
 
 int main(int argc, char *argv[])
 {
 	int ret = 0;
+#ifdef ENABLE_AUTOMATION
+	bool automation_requested = false;
+	int automation_port = 0;
+#endif
 	shared_ptr<pv::backend::Backend> sigrok_backend;
 	std::vector< shared_ptr<pv::backend::Backend> > backends;
 	int loglevel = -1;
@@ -215,11 +253,19 @@ int main(int argc, char *argv[])
 			{"input-format", required_argument, nullptr, 'I'},
 			{"clean", no_argument, nullptr, 'c'},
 			{"log-to-stdout", no_argument, nullptr, 's'},
+#ifdef ENABLE_AUTOMATION
+			{"automation", no_argument, nullptr, 'A'},
+			{"automation-port", required_argument, nullptr, 'P'},
+#endif
 			{nullptr, 0, nullptr, 0}
 		};
 
 		const int c = getopt_long(argc, argv,
+#ifdef ENABLE_AUTOMATION
+			"h?VDcAP:l:d:i:s:I:", long_options, nullptr);
+#else
 			"h?VDcl:d:i:s:I:", long_options, nullptr);
+#endif
 		if (c == -1)
 			break;
 
@@ -273,6 +319,20 @@ int main(int argc, char *argv[])
 		case 'c':
 			restore_sessions = false;
 			break;
+
+#ifdef ENABLE_AUTOMATION
+		case 'A':
+			automation_requested = true;
+			break;
+
+		case 'P':
+			automation_port = atoi(optarg);
+			if ((automation_port < 1) || (automation_port > 65535)) {
+				qDebug() << "ERROR: invalid automation port.";
+				return 1;
+			}
+			break;
+#endif
 		}
 	}
 	argc -= optind;
@@ -401,6 +461,36 @@ int main(int argc, char *argv[])
 				QObject::connect(handler, SIGNAL(usr1_received()), &w, SLOT(on_run_stop_clicked()));
 			} else
 				qWarning() << "Could not prepare signal handler.";
+#endif
+
+#ifdef ENABLE_AUTOMATION
+			std::unique_ptr<WindowSessionHost> automation_host;
+			std::unique_ptr<pv::automation::Server> automation_server;
+			{
+				const QSettings automation_settings;
+				if (automation_port == 0)
+					automation_port = automation_settings.value("Automation/port",
+						pv::automation::DefaultPort).toInt();
+
+				if (automation_requested ||
+					automation_settings.value("Automation/enabled", false).toBool()) {
+					automation_host.reset(new WindowSessionHost(w));
+					automation_server.reset(new pv::automation::Server(
+						device_manager, *automation_host));
+
+					if (automation_server->listen(automation_port)) {
+						w.statusBar()->addPermanentWidget(new QLabel(
+							QApplication::tr("Automation on 127.0.0.1:%1")
+								.arg(automation_server->port())));
+						qInfo() << "Automation server listening on 127.0.0.1 port"
+							<< automation_server->port();
+					} else {
+						qWarning() << "The automation server could not listen on port"
+							<< automation_port;
+						automation_server.reset();
+					}
+				}
+			}
 #endif
 
 			// Run the application

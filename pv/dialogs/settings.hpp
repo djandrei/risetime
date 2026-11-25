@@ -51,6 +51,9 @@ public:
 	QWidget *get_view_settings_form(QWidget *parent) const;
 	QWidget *get_decoder_settings_form(QWidget *parent);
 	QWidget *get_extensions_form(QWidget *parent);
+#ifdef ENABLE_AUTOMATION
+	QWidget *get_automation_form(QWidget *parent);
+#endif
 	void refresh_extension_list();
 	QWidget *get_about_page(QWidget *parent) const;
 	QWidget *get_logging_page(QWidget *parent) const;

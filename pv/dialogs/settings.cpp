@@ -17,12 +17,17 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#ifdef ENABLE_AUTOMATION
+#include <pv/automation/requesthandler.hpp>
+#endif
 #include <pv/extensions/extension.hpp>
 #include "config.h"
 
 #include <glib.h>
 
 #include <QApplication>
+#include <QCheckBox>
+#include <QSettings>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
@@ -166,6 +171,17 @@ void Settings::create_pages()
 	extensionsButton->setText(tr("Extensions"));
 	extensionsButton->setTextAlignment(Qt::AlignVCenter);
 	extensionsButton->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
+
+#ifdef ENABLE_AUTOMATION
+	// Automation page
+	pages->addWidget(get_automation_form(pages));
+
+	QListWidgetItem *automationButton = new QListWidgetItem(page_list);
+	automationButton->setIcon(QIcon(":/icons/settings-general.png"));
+	automationButton->setText(tr("Automation"));
+	automationButton->setTextAlignment(Qt::AlignVCenter);
+	automationButton->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
+#endif
 
 	// About page
 	pages->addWidget(get_about_page(pages));
@@ -580,6 +596,45 @@ void Settings::on_extension_remove()
 
 	refresh_extension_list();
 }
+
+#ifdef ENABLE_AUTOMATION
+QWidget *Settings::get_automation_form(QWidget *parent)
+{
+	QWidget *form = new QWidget(parent);
+	QVBoxLayout *form_layout = new QVBoxLayout(form);
+
+	QLabel *const hint = new QLabel(tr("The automation server lets other "
+		"programs on this computer control Risetime: start captures, load, "
+		"save and export files. It listens on the loopback address only and "
+		"has no password; any program run by any user of this computer can "
+		"reach it. Changes apply when Risetime is started again."), form);
+	hint->setWordWrap(true);
+	form_layout->addWidget(hint);
+
+	QSettings settings;
+
+	QCheckBox *const enabled = new QCheckBox(tr("Start the automation server "
+		"with Risetime"), form);
+	enabled->setChecked(settings.value("Automation/enabled", false).toBool());
+	connect(enabled, &QCheckBox::toggled, this, [](bool checked) {
+		QSettings().setValue("Automation/enabled", checked);
+	});
+	form_layout->addWidget(enabled);
+
+	QFormLayout *const port_layout = new QFormLayout();
+	QSpinBox *const port = new QSpinBox(form);
+	port->setRange(1024, 65535);
+	port->setValue(settings.value("Automation/port",
+		automation::DefaultPort).toInt());
+	connect(port, QOverload<int>::of(&QSpinBox::valueChanged), this,
+		[](int value) { QSettings().setValue("Automation/port", value); });
+	port_layout->addRow(tr("Port"), port);
+	form_layout->addLayout(port_layout);
+	form_layout->addStretch();
+
+	return form;
+}
+#endif
 
 QWidget *Settings::get_decoder_settings_form(QWidget *parent)
 {

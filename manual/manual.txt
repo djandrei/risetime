@@ -26,3 +26,5 @@ include::decoders.txt[]
 include::import_export.txt[]
 
 include::cli.txt[]
+
+include::automation.txt[]

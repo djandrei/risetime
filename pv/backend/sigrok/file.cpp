@@ -388,9 +388,12 @@ SigrokFileWriter::SigrokFileWriter(shared_ptr<::sigrok::Context> context,
 	context_(context)
 {
 	try {
-		if (!format->test_flag(::sigrok::OutputFlag::INTERNAL_IO_HANDLING))
+		if (!format->test_flag(::sigrok::OutputFlag::INTERNAL_IO_HANDLING)) {
 			output_stream_.open(file_name, ios_base::binary |
 				ios_base::trunc | ios_base::out);
+			if (!output_stream_.is_open())
+				throw Error("The file could not be opened for writing");
+		}
 
 		output_ = format->create_output(file_name, device, options);
 		auto meta = context_->create_meta_packet(
