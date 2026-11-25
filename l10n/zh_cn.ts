@@ -219,7 +219,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+4"/>
         <source>Measure</source>
-        <translation type="unfinished"></translation>
+        <translation>测量</translation>
     </message>
     <message>
         <location line="+3"/>
@@ -1631,12 +1631,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/subwindows/measure/subwindow.cpp" line="+86"/>
         <source>Rising</source>
-        <translation type="unfinished"></translation>
+        <translation>上升沿</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Falling</source>
-        <translation type="unfinished"></translation>
+        <translation>下降沿</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1646,12 +1646,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+7"/>
         <source>rising</source>
-        <translation type="unfinished"></translation>
+        <translation>上升沿</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>falling</source>
-        <translation type="unfinished"></translation>
+        <translation>下降沿</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -1744,7 +1744,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="+10"/>
         <location line="+8"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>通道</translation>
     </message>
     <message>
         <location line="-8"/>
@@ -1766,7 +1766,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+12"/>
         <source>Measurement</source>
-        <translation type="unfinished"></translation>
+        <translation>测量</translation>
     </message>
     <message>
         <location line="+18"/>
@@ -2035,12 +2035,12 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Stage trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>多级触发</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Serial trigger</source>
-        <translation type="unfinished"></translation>
+        <translation>串行触发</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2095,32 +2095,32 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Contiguous</source>
-        <translation type="unfinished"></translation>
+        <translation>连续</translation>
     </message>
     <message>
         <location line="+15"/>
         <source>Start flag</source>
-        <translation type="unfinished"></translation>
+        <translation>开始标志</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Stop flag</source>
-        <translation type="unfinished"></translation>
+        <translation>停止标志</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Clock flag</source>
-        <translation type="unfinished"></translation>
+        <translation>时钟标志</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data channel</source>
-        <translation type="unfinished"></translation>
+        <translation>数据通道</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Data bits</source>
-        <translation type="unfinished"></translation>
+        <translation>数据位</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2150,7 +2150,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+3"/>
         <source>Channel</source>
-        <translation type="unfinished"></translation>
+        <translation>通道</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2309,7 +2309,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+4"/>
         <source>Instant</source>
-        <translation type="unfinished"></translation>
+        <translation>立即</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2462,7 +2462,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+23"/>
         <source>Export</source>
-        <translation type="unfinished"></translation>
+        <translation>导出</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2514,17 +2514,17 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+106"/>
         <source>Single</source>
-        <translation type="unfinished"></translation>
+        <translation>单次</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Repetitive</source>
-        <translation type="unfinished"></translation>
+        <translation>重复</translation>
     </message>
     <message>
         <location line="+2"/>
         <source>Loop</source>
-        <translation type="unfinished"></translation>
+        <translation>滚动</translation>
     </message>
     <message>
         <location line="+69"/>
@@ -2604,22 +2604,22 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location filename="../pv/views/spectrum/view.cpp" line="+67"/>
         <source>Rectangle</source>
-        <translation type="unfinished"></translation>
+        <translation>矩形</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Hann</source>
-        <translation type="unfinished"></translation>
+        <translation>汉宁</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Hamming</source>
-        <translation type="unfinished"></translation>
+        <translation>汉明</translation>
     </message>
     <message>
         <location line="+1"/>
         <source>Blackman</source>
-        <translation type="unfinished"></translation>
+        <translation>布莱克曼</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2639,7 +2639,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+1"/>
         <source>Linear RMS</source>
-        <translation type="unfinished"></translation>
+        <translation>线性 RMS</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -3725,12 +3725,12 @@ until (condition)
     <message>
         <location line="+1"/>
         <source>Multiply</source>
-        <translation type="unfinished"></translation>
+        <translation>乘</translation>
     </message>
     <message>
         <location line="+0"/>
         <source>Divide</source>
-        <translation type="unfinished"></translation>
+        <translation>除</translation>
     </message>
     <message>
         <location line="+12"/>
