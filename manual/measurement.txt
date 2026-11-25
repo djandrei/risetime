@@ -14,6 +14,8 @@ The Measure panel (key `Shift+M`) shows:
 * measurements from extensions;
 * free notes about the capture.
 
+image::rt_measure_panel.png[]
+
 Hovering over a logic trace shows the width, period, frequency and duty cycle of the pulse under
 the mouse. `Ctrl+Left` and `Ctrl+Right` move to the previous and next edge.
 
@@ -22,15 +24,21 @@ the mouse. `Ctrl+Left` and `Ctrl+Right` move to the previous and next edge.
 The Search panel (key `r`) finds the next or previous place where the logic channels match a
 pattern of levels and edges.
 
+image::rt_search_panel.png[]
+
 === Analog traces
 
 The popup of an analog trace can show values in a custom unit by mapping a voltage range to
-another range, and can show two horizontal cursors with their values and difference.
+another range, and can show two horizontal cursors with their values and difference. The
+cursors, and the trigger level line of an oscilloscope channel, can be dragged with the mouse.
+Hold `Alt` and drag a rectangle to zoom to its time range; the trace under the starting point
+also gets a finer vertical scale if the rectangle allows it.
 
 === Markers and deleting data
 
 A marker has a text, a colour and a note. Its context menu can delete all data before or after
-it; the context menu of the cursors can delete all data outside them. Deleting cannot be undone.
+it; the context menu of the cursors can delete all data outside them or between them. Deleting
+cannot be undone.
 
 === Time display
 
@@ -42,10 +50,19 @@ tool bar shows the time per division and accepts a new value such as `2 ms`.
 _New View_ offers a _Spectrum View_ of one analog or math signal, with a choice of FFT length,
 window and scale, and an _X-Y View_ that draws one signal against another.
 
+image::rt_spectrum_view.png[]
+
+image::rt_xy_view.png[]
+
 === Terminal view
 
 The _Terminal View_ shows the bytes that decoders output, such as the data of a UART decoder,
 as text in the order of their samples.
+
+=== Decoder values
+
+The popup of a decode trace has a _Value format_: values that the decoder shows in hexadecimal
+can be shown as decimal, octal, binary or ASCII instead.
 
 === Decoder table
 

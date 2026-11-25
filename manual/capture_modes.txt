@@ -36,6 +36,8 @@ The Trigger panel (key `t`) offers, depending on the device:
   optionally with other channels at given levels during the pulse.
 * _Protocol trigger_: the first annotation of a decoder that contains a text.
 
+image::rt_trigger_panel.png[]
+
 Pulse and protocol triggers are evaluated by Risetime, not by the device. They need a device that
 can capture without a sample limit. The capture runs until the trigger fires, continues for the
 _after_ duration and is then cut to the _before_ and _after_ durations. The device's own trigger
@@ -48,3 +50,11 @@ a message.
 
 DreamSourceLab devices with several work modes show a mode selector: logic analyzer,
 oscilloscope and data acquisition. Changing the mode replaces the channels of the session.
+
+=== Oscilloscope controls
+
+For an oscilloscope the tool bar has an _Auto_ button, which chooses the vertical scales and the
+time base from the signal, and, where the device supports it, a _Calibrate_ button. The Trigger
+panel shows the trigger settings that the device keeps: source, slope, position, hold-off and the
+level of each channel. The level is also drawn on the trace as a dotted line marked T. In _Loop_
+mode the display shows the newest frame continuously.
