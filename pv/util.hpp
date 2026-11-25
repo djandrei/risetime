@@ -145,6 +145,13 @@ QString format_time_si_adjusted(const Timestamp& t, SIPrefix prefix,
 QString format_time_minutes(const Timestamp& t, signed precision = 0,
 	bool sign = true);
 
+QString format_wall_clock(qint64 start_microseconds, const Timestamp& t,
+	bool utc = false);
+
+QString format_iso8601(qint64 start_microseconds, const Timestamp& t);
+
+bool parse_time_si(const QString &text, Timestamp &result);
+
 vector<string> split_string(string text, string separator);
 
 bool parse_duration(const QString &text, double &seconds);

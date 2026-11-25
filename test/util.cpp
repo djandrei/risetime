@@ -262,4 +262,43 @@ BOOST_AUTO_TEST_CASE(parse_duration_test)
 	BOOST_CHECK(!pv::util::parse_duration("1.2.3 s", seconds));
 }
 
+BOOST_AUTO_TEST_CASE(wall_clock_test)
+{
+	const qint64 start = 1700000000LL * 1000000 + 250000;
+
+	BOOST_CHECK_EQUAL(format_iso8601(start, ts(0)).toStdString(),
+		"2023-11-14T22:13:20.250000Z");
+	BOOST_CHECK_EQUAL(format_iso8601(start, ts(1.5)).toStdString(),
+		"2023-11-14T22:13:21.750000Z");
+	BOOST_CHECK_EQUAL(format_iso8601(start, ts(-0.5)).toStdString(),
+		"2023-11-14T22:13:19.750000Z");
+	BOOST_CHECK_EQUAL(format_iso8601(start, ts(3600.000001)).toStdString(),
+		"2023-11-14T23:13:20.250001Z");
+	BOOST_CHECK_EQUAL(pv::util::format_wall_clock(start, ts(61), true).toStdString(),
+		"22:14:21.250000");
+}
+
+BOOST_AUTO_TEST_CASE(parse_time_si_test)
+{
+	pv::util::Timestamp t;
+
+	BOOST_REQUIRE(pv::util::parse_time_si("2 ms", t));
+	BOOST_CHECK_CLOSE(t.convert_to<double>(), 2e-3, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_time_si("500us", t));
+	BOOST_CHECK_CLOSE(t.convert_to<double>(), 5e-4, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_time_si(QString::fromUtf8("1.5 \u00b5s"), t));
+	BOOST_CHECK_CLOSE(t.convert_to<double>(), 1.5e-6, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_time_si("20n", t));
+	BOOST_CHECK_CLOSE(t.convert_to<double>(), 2e-8, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_time_si("3", t));
+	BOOST_CHECK_CLOSE(t.convert_to<double>(), 3.0, 1e-9);
+	BOOST_REQUIRE(pv::util::parse_time_si("0.25 s", t));
+	BOOST_CHECK_CLOSE(t.convert_to<double>(), 0.25, 1e-9);
+
+	BOOST_CHECK(!pv::util::parse_time_si("", t));
+	BOOST_CHECK(!pv::util::parse_time_si("fast", t));
+	BOOST_CHECK(!pv::util::parse_time_si("-2 ms", t));
+	BOOST_CHECK(!pv::util::parse_time_si("0", t));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

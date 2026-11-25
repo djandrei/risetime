@@ -327,6 +327,8 @@ void Session::save_setup(QSettings &settings) const
 	settings.setValue("collect_mode", (int)collect_mode_);
 	settings.setValue("repeat_interval", repeat_interval_ms_);
 	settings.setValue("memory_limit", memory_limit_mb_);
+	settings.setValue("capture_notes", capture_notes_);
+	settings.setValue("acquisition_start", acquisition_start_microseconds());
 	settings.setValue("trim_after_stop", trim_after_stop_ms_);
 
 	settings.beginGroup("analysis_measure");
@@ -473,6 +475,11 @@ void Session::restore_setup(QSettings &settings)
 	if (settings.contains("repeat_interval"))
 		set_repeat_interval(settings.value("repeat_interval").toInt());
 	set_memory_limit(settings.value("memory_limit", 0).toInt());
+	capture_notes_ = settings.value("capture_notes").toString();
+	const qint64 start = settings.value("acquisition_start", 0).toLongLong();
+	if (start > 0)
+		acq_start_time_ = Glib::DateTime::create_now_utc(start / 1000000)
+			.add_seconds((start % 1000000) / 1e6);
 	set_trim_after_stop(settings.value("trim_after_stop", 0).toInt());
 
 	settings.beginGroup("analysis_measure");
@@ -1083,6 +1090,25 @@ double Session::get_samplerate() const
 Glib::DateTime Session::get_acquisition_start_time() const
 {
 	return acq_start_time_;
+}
+
+qint64 Session::acquisition_start_microseconds() const
+{
+	if (!acq_start_time_)
+		return 0;
+
+	return (qint64)acq_start_time_.to_unix() * 1000000 +
+		acq_start_time_.get_microsecond();
+}
+
+QString Session::capture_notes() const
+{
+	return capture_notes_;
+}
+
+void Session::set_capture_notes(const QString &notes)
+{
+	capture_notes_ = notes;
 }
 
 uint32_t Session::get_highest_segment_id() const

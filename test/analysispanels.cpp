@@ -302,6 +302,12 @@ BOOST_AUTO_TEST_CASE(AnalogMeasurements)
 	BOOST_CHECK(text.contains("Vrms 1.5 V"));
 	BOOST_CHECK(!text.contains("Frequency"));
 
+	text = panel.range_measurement_text("A0", 250, 1750);
+	BOOST_CHECK_MESSAGE(text.contains("Pulses 1,"), text.toStdString());
+	BOOST_CHECK(text.contains("Vmax 3 V"));
+	text = panel.range_measurement_text("A0", 600, 900);
+	BOOST_CHECK(text.contains("Vmax 0 V"));
+
 	BOOST_CHECK(panel.analog_measurement_text("D0") == "No data");
 	BOOST_CHECK(panel.analog_measurement_text("missing") == "No data");
 

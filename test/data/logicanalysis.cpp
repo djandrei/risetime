@@ -229,6 +229,49 @@ BOOST_AUTO_TEST_CASE(PulseMeasurementValues)
 	BOOST_CHECK(!measure_pulse(*segment, 4, Total + 100).valid);
 }
 
+BOOST_AUTO_TEST_CASE(RangeMetricsOfChannels)
+{
+	RangeMetrics m = range_metrics(*segment, 1, 0, 100000, 1000000);
+	BOOST_REQUIRE(m.valid);
+	BOOST_CHECK_EQUAL(m.edges.rising, 50u);
+	BOOST_CHECK_EQUAL(m.edges.falling, 50u);
+	BOOST_REQUIRE(m.has_frequency);
+	BOOST_CHECK_CLOSE(m.frequency, 500.0, 1e-9);
+	BOOST_CHECK_CLOSE(m.duty_cycle, 0.5, 1e-9);
+	BOOST_CHECK_EQUAL(m.min_high, 1000u);
+	BOOST_CHECK_EQUAL(m.max_high, 1000u);
+	BOOST_CHECK_EQUAL(m.min_low, 1000u);
+	BOOST_CHECK_EQUAL(m.max_low, 1000u);
+
+	m = range_metrics(*segment, 4, 20000, 220000, 1000000);
+	BOOST_REQUIRE(m.valid);
+	BOOST_CHECK_EQUAL(m.edges.rising, 20000u);
+	BOOST_CHECK_CLOSE(m.frequency, 100000.0, 1e-9);
+	BOOST_CHECK_CLOSE(m.duty_cycle, 0.3, 1e-3);
+	BOOST_CHECK_EQUAL(m.min_high, 3u);
+	BOOST_CHECK_EQUAL(m.max_high, 3u);
+	BOOST_CHECK_EQUAL(m.min_low, 7u);
+	BOOST_CHECK_EQUAL(m.max_low, 7u);
+
+	m = range_metrics(*segment, 3, 123000, 124000, 1000000);
+	BOOST_REQUIRE(m.valid);
+	BOOST_CHECK_EQUAL(m.edges.rising, 1u);
+	BOOST_CHECK_EQUAL(m.edges.falling, 1u);
+	BOOST_CHECK(!m.has_frequency);
+	BOOST_CHECK_CLOSE(m.duty_cycle, 0.004, 1e-6);
+	BOOST_CHECK_EQUAL(m.min_high, 4u);
+	BOOST_CHECK_EQUAL(m.max_high, 4u);
+	BOOST_CHECK_EQUAL(m.min_low, 0u);
+
+	m = range_metrics(*segment, 2, 1000, 2000, 1000000);
+	BOOST_REQUIRE(m.valid);
+	BOOST_CHECK_EQUAL(m.edges.rising + m.edges.falling, 0u);
+	BOOST_CHECK_EQUAL(m.duty_cycle, 0.0);
+
+	BOOST_CHECK(!range_metrics(*segment, 1, 5000, 5000, 1000000).valid);
+	BOOST_CHECK(!range_metrics(*segment, 1, Total + 5, Total + 50, 1000000).valid);
+}
+
 BOOST_AUTO_TEST_CASE(EdgeCounts)
 {
 	const vector< std::pair<uint64_t, uint64_t> > ranges = {{0, Total - 1},

@@ -253,6 +253,11 @@ public:
 	Trace::SegmentDisplayMode segment_display_mode() const;
 	void set_segment_display_mode(Trace::SegmentDisplayMode mode);
 
+	bool wall_clock_time() const;
+	void set_wall_clock_time(bool enabled);
+
+	void set_time_per_division(const pv::util::Timestamp &period);
+
 	void zoom(double steps);
 	void zoom(double steps, int offset);
 
@@ -550,6 +555,7 @@ private:
 	pv::util::Timestamp zero_offset_;
 	/// Shows whether the user set a custom zero offset that we should keep
 	bool custom_zero_offset_set_;
+	bool wall_clock_time_ = false;
 
 	bool updating_scroll_;
 	bool restoring_state_;

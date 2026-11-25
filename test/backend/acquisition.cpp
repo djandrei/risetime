@@ -495,6 +495,13 @@ BOOST_AUTO_TEST_CASE(SoftwareCaptureSettings)
 		make_shared<pv::views::trace::View>(*session, true);
 	session->register_view(view);
 
+	session->set_capture_notes("Board rev C\nprobe on TP4");
+	dynamic_pointer_cast<pv::views::trace::View>(view)->set_wall_clock_time(true);
+	session->start_capture([](QString) {});
+	session->stop_capture();
+	const qint64 started = session->acquisition_start_microseconds();
+	BOOST_CHECK_GT(started, 1700000000LL * 1000000);
+
 	const QString path = QDir::tempPath() + "/risetime-test-softcapture-" +
 		QString::number(QCoreApplication::applicationPid()) + ".ini";
 	{
@@ -514,6 +521,19 @@ BOOST_AUTO_TEST_CASE(SoftwareCaptureSettings)
 	QFile::remove(path);
 
 	BOOST_CHECK_EQUAL(other.memory_limit(), 64);
+	BOOST_CHECK(other.capture_notes() == "Board rev C\nprobe on TP4");
+	BOOST_CHECK_EQUAL(other.acquisition_start_microseconds(), started);
+	BOOST_CHECK(dynamic_pointer_cast<pv::views::trace::View>(other_view)
+		->wall_clock_time());
+
+	const auto trace_view = dynamic_pointer_cast<pv::views::trace::View>(view);
+	trace_view->resize(1000, 400);
+	const double before = trace_view->scale();
+	const pv::util::Timestamp period = trace_view->tick_period();
+	trace_view->set_time_per_division(period * 10);
+	BOOST_CHECK_CLOSE(trace_view->scale(), before * 10, 1e-6);
+	BOOST_CHECK_CLOSE(trace_view->tick_period().convert_to<double>(),
+		(period * 10).convert_to<double>(), 1e-6);
 	BOOST_CHECK_EQUAL(other.trim_after_stop(), 1500);
 	const pv::TriggerSetup &restored = other.trigger_setup();
 	BOOST_CHECK_EQUAL(restored.kind, (int)pv::TriggerSetupProtocol);

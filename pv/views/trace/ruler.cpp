@@ -28,6 +28,8 @@
 #include "ruler.hpp"
 #include "view.hpp"
 
+#include <pv/session.hpp>
+
 using namespace Qt;
 
 using std::function;
@@ -164,6 +166,12 @@ void Ruler::contextMenuEvent(QContextMenuEvent *event)
 		menu->addAction(reset_zero_position);
 	}
 
+	QAction *const toggle_wall_clock = new QAction(tr("Show time of day"), this);
+	toggle_wall_clock->setCheckable(true);
+	toggle_wall_clock->setChecked(view_.wall_clock_time());
+	connect(toggle_wall_clock, SIGNAL(triggered()), this, SLOT(on_toggleWallClock()));
+	menu->addAction(toggle_wall_clock);
+
 	QAction *const toggle_hover_marker = new QAction(this);
 	connect(toggle_hover_marker, SIGNAL(triggered()), this, SLOT(on_toggleHoverMarker()));
 	menu->addAction(toggle_hover_marker);
@@ -253,6 +261,11 @@ void Ruler::paintEvent(QPaintEvent*)
 {
 	if (!tick_position_cache_) {
 		auto ffunc = [this](const pv::util::Timestamp& t) {
+			if (this->view_.wall_clock_time())
+				return pv::util::format_wall_clock(
+					this->view_.session().acquisition_start_microseconds(),
+					t + this->view_.zero_offset());
+
 			return format_time_with_distance(
 				this->view_.tick_period(),
 				t,
@@ -410,6 +423,17 @@ void Ruler::on_setZeroPosition()
 void Ruler::on_resetZeroPosition()
 {
 	view_.reset_zero_position();
+}
+
+void Ruler::refresh_tick_labels()
+{
+	invalidate_tick_position_cache();
+	update();
+}
+
+void Ruler::on_toggleWallClock()
+{
+	view_.set_wall_clock_time(!view_.wall_clock_time());
 }
 
 void Ruler::on_toggleHoverMarker()

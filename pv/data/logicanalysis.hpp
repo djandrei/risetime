@@ -56,6 +56,19 @@ struct EdgeCount
 	uint64_t falling;
 };
 
+struct RangeMetrics
+{
+	bool valid;
+	EdgeCount edges;
+	bool has_frequency;
+	double frequency;
+	double duty_cycle;
+	uint64_t min_high;
+	uint64_t max_high;
+	uint64_t min_low;
+	uint64_t max_low;
+};
+
 struct EdgeDistance
 {
 	bool valid;
@@ -88,6 +101,9 @@ PulseMeasurement measure_pulse(LogicSegment &segment, int channel,
 
 EdgeCount count_edges(LogicSegment &segment, int channel, uint64_t start,
 	uint64_t end);
+
+RangeMetrics range_metrics(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end, double samplerate);
 
 EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	EdgeType first_type, int second_channel, EdgeType second_type,

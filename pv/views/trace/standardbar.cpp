@@ -24,6 +24,8 @@
 #include "standardbar.hpp"
 #include "view.hpp"
 
+#include <pv/util.hpp>
+
 #include <pv/mainwindow.hpp>
 
 using pv::views::trace::View;
@@ -46,7 +48,8 @@ StandardBar::StandardBar(Session &session, QWidget *parent,
 	action_sdm_last_(new QAction(this)),
 	action_sdm_last_complete_(new QAction(this)),
 	action_sdm_single_(new QAction(this)),
-	segment_selector_(new QSpinBox(this))
+	segment_selector_(new QSpinBox(this)),
+	time_per_division_(new QLineEdit(this))
 {
 	setObjectName(QString::fromUtf8("StandardBar"));
 
@@ -145,6 +148,15 @@ void StandardBar::add_toolbar_widgets()
 	addAction(action_view_zoom_fit_);
 	addSeparator();
 	addAction(action_view_show_cursors_);
+
+	time_per_division_->setToolTip(tr("Time per division, for example 2 ms"));
+	time_per_division_->setMaximumWidth(90);
+	addWidget(time_per_division_);
+	connect(view_, SIGNAL(tick_period_changed()),
+		this, SLOT(on_tick_period_changed()));
+	connect(time_per_division_, SIGNAL(editingFinished()),
+		this, SLOT(on_time_per_division_edited()));
+	on_tick_period_changed();
 	multi_segment_actions_.push_back(addSeparator());
 	multi_segment_actions_.push_back(addWidget(segment_display_mode_selector_));
 	multi_segment_actions_.push_back(addWidget(segment_selector_));
@@ -181,6 +193,21 @@ QAction* StandardBar::action_view_zoom_fit() const
 QAction* StandardBar::action_view_show_cursors() const
 {
 	return action_view_show_cursors_;
+}
+
+void StandardBar::on_tick_period_changed()
+{
+	time_per_division_->setText(pv::util::format_time_si(view_->tick_period(),
+		pv::util::SIPrefix::unspecified, 3, "s", false));
+}
+
+void StandardBar::on_time_per_division_edited()
+{
+	pv::util::Timestamp period;
+	if (pv::util::parse_time_si(time_per_division_->text(), period))
+		view_->set_time_per_division(period);
+
+	on_tick_period_changed();
 }
 
 void StandardBar::on_actionViewZoomIn_triggered()

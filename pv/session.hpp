@@ -215,6 +215,10 @@ public:
 
 	double get_samplerate() const;
 	Glib::DateTime get_acquisition_start_time() const;
+	qint64 acquisition_start_microseconds() const;
+
+	QString capture_notes() const;
+	void set_capture_notes(const QString &notes);
 
 	uint32_t get_highest_segment_id() const;
 	uint64_t get_segment_sample_count(uint32_t segment_id) const;
@@ -380,6 +384,7 @@ private:
 
 	QElapsedTimer acq_time_;
 	Glib::DateTime acq_start_time_;
+	QString capture_notes_;
 
 	MetadataObjManager metadata_obj_manager_;
 

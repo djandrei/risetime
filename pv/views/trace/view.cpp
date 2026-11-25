@@ -510,6 +510,7 @@ void View::save_settings(QSettings &settings) const
 
 	settings.setValue("splitter_state", splitter_->saveState());
 	settings.setValue("segment_display_mode", segment_display_mode_);
+	settings.setValue("wall_clock_time", wall_clock_time_);
 
 	GlobalSettings::store_timestamp(settings, "offset", offset_);
 
@@ -543,6 +544,8 @@ void View::restore_settings(QSettings &settings)
 
 	if (settings.contains("splitter_state"))
 		splitter_->restoreState(settings.value("splitter_state").toByteArray());
+
+	set_wall_clock_time(settings.value("wall_clock_time", false).toBool());
 
 	if (settings.contains("segment_display_mode"))
 		set_segment_display_mode(
@@ -833,6 +836,26 @@ void View::set_segment_display_mode(Trace::SegmentDisplayMode mode)
 void View::zoom(double steps)
 {
 	zoom(steps, viewport_->width() / 2);
+}
+
+bool View::wall_clock_time() const
+{
+	return wall_clock_time_;
+}
+
+void View::set_wall_clock_time(bool enabled)
+{
+	wall_clock_time_ = enabled;
+	ruler_->refresh_tick_labels();
+}
+
+void View::set_time_per_division(const pv::util::Timestamp &period)
+{
+	if ((period <= 0) || (tick_period_ <= 0))
+		return;
+
+	set_zoom((scale_ * (period / tick_period_)).convert_to<double>(),
+		viewport_->width() / 2);
 }
 
 void View::zoom(double steps, int offset)

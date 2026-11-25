@@ -73,6 +73,9 @@ private:
 	static const float HoverArrowSize;
 
 public:
+	void refresh_tick_labels();
+
+public:
 	Ruler(View &parent);
 
 	QSize sizeHint() const override;
@@ -186,6 +189,7 @@ private Q_SLOTS:
 	void on_setZeroPosition();
 	void on_resetZeroPosition();
 	void on_toggleHoverMarker();
+	void on_toggleWallClock();
 
 private:
 	/**

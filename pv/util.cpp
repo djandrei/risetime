@@ -19,12 +19,14 @@
 
 #include "util.hpp"
 
+#include <cmath>
 #include <extdef.h>
 
 #include <algorithm>
 #include <cassert>
 #include <sstream>
 
+#include <QDateTime>
 #include <QDebug>
 #include <QTextStream>
 
@@ -195,6 +197,74 @@ QString format_time_si_adjusted(const Timestamp& t, SIPrefix prefix,
 static QString pad_number(unsigned int number, int length)
 {
 	return QString("%1").arg(number, length, 10, QChar('0'));
+}
+
+static QDateTime wall_clock_time(qint64 start_microseconds, const Timestamp& t,
+	bool utc, qint64 &microsecond)
+{
+	const qint64 total = start_microseconds +
+		(qint64)std::llround((t * 1000000).convert_to<double>());
+	qint64 seconds = total / 1000000;
+	microsecond = total % 1000000;
+	if (microsecond < 0) {
+		microsecond += 1000000;
+		seconds--;
+	}
+
+	return utc ? QDateTime::fromSecsSinceEpoch(seconds, Qt::UTC) :
+		QDateTime::fromSecsSinceEpoch(seconds);
+}
+
+QString format_wall_clock(qint64 start_microseconds, const Timestamp& t, bool utc)
+{
+	qint64 microsecond = 0;
+	const QDateTime time = wall_clock_time(start_microseconds, t, utc, microsecond);
+
+	return time.toString("HH:mm:ss") +
+		QString(".%1").arg(microsecond, 6, 10, QChar('0'));
+}
+
+QString format_iso8601(qint64 start_microseconds, const Timestamp& t)
+{
+	qint64 microsecond = 0;
+	const QDateTime time = wall_clock_time(start_microseconds, t, true, microsecond);
+
+	return time.toString("yyyy-MM-ddTHH:mm:ss") +
+		QString(".%1Z").arg(microsecond, 6, 10, QChar('0'));
+}
+
+bool parse_time_si(const QString &text, Timestamp &result)
+{
+	QString value = text.trimmed();
+	if (value.endsWith('s', Qt::CaseInsensitive))
+		value.chop(1);
+	value = value.trimmed();
+	if (value.isEmpty())
+		return false;
+
+	double factor = 1;
+	const QChar prefix = value.at(value.size() - 1);
+	if (prefix == 'm')
+		factor = 1e-3;
+	else if ((prefix == 'u') || (prefix == QChar(0x00b5)) || (prefix == QChar(0x03bc)))
+		factor = 1e-6;
+	else if (prefix == 'n')
+		factor = 1e-9;
+	else if (prefix == 'p')
+		factor = 1e-12;
+	else if (prefix == 'k')
+		factor = 1e3;
+
+	if (factor != 1)
+		value.chop(1);
+
+	bool ok = false;
+	const double number = value.trimmed().toDouble(&ok);
+	if (!ok || (number <= 0))
+		return false;
+
+	result = Timestamp(number) * Timestamp(factor);
+	return true;
 }
 
 QString format_time_minutes(const Timestamp& t, signed precision, bool sign)

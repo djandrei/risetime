@@ -24,6 +24,7 @@
 #include <cstdint>
 
 #include <QAction>
+#include <QLineEdit>
 #include <QSpinBox>
 #include <QToolBar>
 #include <QToolButton>
@@ -80,6 +81,7 @@ protected:
 	QAction *const action_sdm_single_;
 
 	QSpinBox *segment_selector_;
+	QLineEdit *time_per_division_;
 
 Q_SIGNALS:
 	void segment_selected(int segment_id);
@@ -93,6 +95,8 @@ protected Q_SLOTS:
 
 	void on_actionViewShowCursors_triggered();
 	void on_cursor_state_changed(bool show);
+	void on_tick_period_changed();
+	void on_time_per_division_edited();
 
 	void on_actionSDMLast_triggered();
 	void on_actionSDMLastComplete_triggered();

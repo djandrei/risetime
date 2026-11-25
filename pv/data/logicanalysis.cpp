@@ -211,6 +211,81 @@ EdgeCount count_edges(LogicSegment &segment, int channel, uint64_t start,
 	return result;
 }
 
+RangeMetrics range_metrics(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end, double samplerate)
+{
+	RangeMetrics result = {false, {0, 0}, false, 0, 0, 0, 0, 0, 0};
+
+	const uint64_t count = segment.get_sample_count();
+	if (count == 0)
+		return result;
+
+	start = max(start, segment.first_sample());
+	end = min(end, count - 1);
+	if (start >= end)
+		return result;
+
+	result.valid = true;
+
+	bool level = sample_level(segment, channel, start);
+	bool have_edge = false;
+	uint64_t last_edge = start;
+	uint64_t high_samples = 0;
+	uint64_t first_rising = 0, last_rising = 0;
+
+	uint64_t position = start;
+	while (position < end) {
+		const uint64_t window_end = min(end, position + CountWindow);
+
+		vector<LogicSegment::EdgePair> edges;
+		segment.get_subsampled_edges(edges, position, window_end, 1.0f,
+			channel, false);
+
+		for (size_t i = 1; i + 1 < edges.size(); i++) {
+			const uint64_t edge = edges[i].first;
+			const uint64_t duration = edge - last_edge;
+
+			if (level)
+				high_samples += duration;
+
+			if (have_edge) {
+				uint64_t &shortest = level ? result.min_high : result.min_low;
+				uint64_t &longest = level ? result.max_high : result.max_low;
+				if ((shortest == 0) || (duration < shortest))
+					shortest = duration;
+				longest = max(longest, duration);
+			}
+
+			level = edges[i].second;
+			if (level) {
+				if (result.edges.rising == 0)
+					first_rising = edge;
+				last_rising = edge;
+				result.edges.rising++;
+			} else
+				result.edges.falling++;
+
+			last_edge = edge;
+			have_edge = true;
+		}
+
+		position = window_end;
+	}
+
+	if (level)
+		high_samples += end - last_edge;
+
+	result.duty_cycle = (double)high_samples / (end - start);
+
+	if ((result.edges.rising >= 2) && (last_rising > first_rising)) {
+		result.has_frequency = true;
+		result.frequency = (result.edges.rising - 1) * samplerate /
+			(last_rising - first_rising);
+	}
+
+	return result;
+}
+
 EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	EdgeType first_type, int second_channel, EdgeType second_type,
 	uint64_t from)

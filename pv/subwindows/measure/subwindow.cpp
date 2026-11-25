@@ -17,8 +17,10 @@
 
 #include "subwindow.hpp"
 
+#include <cmath>
 #include <algorithm>
 
+#include <QPlainTextEdit>
 #include <QGroupBox>
 #include <QHBoxLayout>
 #include <QHeaderView>
@@ -31,6 +33,8 @@
 #include <pv/data/analog.hpp>
 #include <pv/data/analogmeasure.hpp>
 #include <pv/data/analogsegment.hpp>
+#include <pv/views/trace/cursor.hpp>
+#include <pv/views/trace/cursorpair.hpp>
 #include <pv/data/logic.hpp>
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/logicsegment.hpp>
@@ -163,6 +167,22 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	analog_table_->setWordWrap(true);
 	analog_layout->addWidget(analog_table_);
 	layout->addWidget(analog_box);
+
+	QGroupBox *const range_box =
+		new QGroupBox(tr("Range between the cursors (Shift-drag)"), this);
+	QVBoxLayout *const range_layout = new QVBoxLayout(range_box);
+	range_table_ = create_table({tr("Channel"), tr("Values")}, range_box);
+	range_table_->setWordWrap(true);
+	range_layout->addWidget(range_table_);
+	layout->addWidget(range_box);
+
+	QGroupBox *const notes_box = new QGroupBox(tr("Capture notes"), this);
+	QVBoxLayout *const notes_layout = new QVBoxLayout(notes_box);
+	notes_ = new QPlainTextEdit(notes_box);
+	notes_->setPlainText(session_.capture_notes());
+	notes_layout->addWidget(notes_);
+	layout->addWidget(notes_box);
+	connect(notes_, SIGNAL(textChanged()), this, SLOT(on_notes_changed()));
 
 	connect(analog_add, SIGNAL(clicked()), this, SLOT(on_add_analog_channel()));
 	connect(analog_remove, SIGNAL(clicked()), this, SLOT(on_remove_analog_channel()));
@@ -322,7 +342,52 @@ QString SubWindow::edge_distance_text(const EdgeDistanceSetup &setup) const
 	}
 }
 
-QString SubWindow::analog_measurement_text(const QString &channel) const
+QString SubWindow::range_measurement_text(const QString &channel,
+	uint64_t range_start, uint64_t range_end) const
+{
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if ((base->internal_name() == channel) &&
+			(base->type() == data::SignalBase::AnalogChannel))
+			return analog_measurement_text(channel, true, range_start, range_end);
+
+	int index = 0;
+	const shared_ptr<data::LogicSegment> segment = logic_segment(channel, index);
+	if (!segment || (segment->get_sample_count() == 0))
+		return tr("No data");
+
+	try {
+		const double samplerate = segment->samplerate();
+		const data::logicanalysis::RangeMetrics m =
+			data::logicanalysis::range_metrics(*segment, index, range_start,
+				range_end, samplerate);
+		if (!m.valid)
+			return tr("No data");
+
+		const auto time = [&](uint64_t samples) {
+			return pv::util::format_time_si(
+				pv::util::Timestamp(samples) / samplerate,
+				pv::util::SIPrefix::unspecified, 4, "s", false);
+		};
+
+		QStringList lines;
+		lines << tr("%1 rising, %2 falling").arg(m.edges.rising).arg(m.edges.falling);
+		if (m.has_frequency)
+			lines << tr("Frequency %1").arg(pv::util::format_value_si(m.frequency,
+				pv::util::SIPrefix::unspecified, 4, "Hz", false));
+		lines << tr("High %1 %").arg(m.duty_cycle * 100, 0, 'f', 2);
+		if (m.max_high > 0)
+			lines << tr("High pulses %1 to %2").arg(time(m.min_high), time(m.max_high));
+		if (m.max_low > 0)
+			lines << tr("Low pulses %1 to %2").arg(time(m.min_low), time(m.max_low));
+
+		return lines.join("\n");
+	} catch (data::DiscardedSamples&) {
+		return tr("No data");
+	}
+}
+
+QString SubWindow::analog_measurement_text(const QString &channel,
+	bool use_range, uint64_t range_start, uint64_t range_end) const
 {
 	const shared_ptr<views::trace::View> view = trace_view();
 	const uint32_t segment_id = view ? view->current_segment() : 0;
@@ -337,8 +402,11 @@ QString SubWindow::analog_measurement_text(const QString &channel) const
 			return tr("No data");
 
 		const shared_ptr<data::AnalogSegment> segment = segments[segment_id];
-		const uint64_t count = segment->get_sample_count();
-		const uint64_t first = std::max(segment->first_sample(),
+		const uint64_t count = use_range ?
+			std::min(range_end, segment->get_sample_count()) :
+			segment->get_sample_count();
+		const uint64_t first = std::max(
+			std::max(segment->first_sample(), use_range ? range_start : (uint64_t)0),
 			(count > MaxAnalogMeasureSamples) ?
 				(count - MaxAnalogMeasureSamples) : (uint64_t)0);
 		if (count <= first)
@@ -414,6 +482,11 @@ QString SubWindow::state_key() const
 	const shared_ptr<views::trace::View> view = trace_view();
 	if (view) {
 		key += QString::number(view->current_segment()) + ";";
+		if (view->cursors_shown())
+			key += QString::number(
+				view->cursors()->first()->time().convert_to<double>(), 'g', 17) + "~" +
+				QString::number(
+				view->cursors()->second()->time().convert_to<double>(), 'g', 17) + ";";
 		for (const shared_ptr<views::trace::Flag> &flag : view->flags())
 			key += flag->get_text() + "=" +
 				QString::number(flag->time().convert_to<double>(), 'g', 17) + ";";
@@ -559,6 +632,33 @@ void SubWindow::rebuild_tables()
 			analog_measurement_text(setup.analog_channels[i]));
 	analog_table_->resizeRowsToContents();
 
+	const shared_ptr<views::trace::View> view = trace_view();
+	vector< std::pair<QString, QString> > range_rows;
+	if (view && view->cursors_shown()) {
+		const double samplerate = session_.get_samplerate();
+		const auto to_sample = [&](const pv::util::Timestamp &time) {
+			return (uint64_t)std::llround(
+				std::max((time * samplerate).convert_to<double>(), 0.0));
+		};
+		const uint64_t first = to_sample(view->cursors()->first()->time());
+		const uint64_t second = to_sample(view->cursors()->second()->time());
+
+		for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+			if (base->enabled() &&
+				((base->type() == data::SignalBase::LogicChannel) ||
+				(base->type() == data::SignalBase::AnalogChannel)))
+				range_rows.emplace_back(base->name(), range_measurement_text(
+					base->internal_name(), std::min(first, second),
+					std::max(first, second)));
+	}
+	range_table_->setRowCount(range_rows.size());
+	for (size_t i = 0; i < range_rows.size(); i++)
+		set_row(range_table_, i, range_rows[i].first, range_rows[i].second);
+	range_table_->resizeRowsToContents();
+
+	if (notes_->toPlainText() != session_.capture_notes())
+		notes_->setPlainText(session_.capture_notes());
+
 	last_state_key_ = state_key();
 }
 
@@ -636,6 +736,11 @@ void SubWindow::on_add_edge_distance()
 		edge_second_type_->currentData().toInt(),
 		edge_start_->currentData().toString()});
 	rebuild_tables();
+}
+
+void SubWindow::on_notes_changed()
+{
+	session_.set_capture_notes(notes_->toPlainText());
 }
 
 void SubWindow::on_add_analog_channel()

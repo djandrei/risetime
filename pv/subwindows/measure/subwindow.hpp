@@ -28,6 +28,8 @@
 #include <pv/analysissetup.hpp>
 #include <pv/subwindows/subwindowbase.hpp>
 
+class QPlainTextEdit;
+
 namespace pv {
 
 namespace data {
@@ -56,7 +58,11 @@ public:
 	QString marker_distance_text(const MarkerDistanceSetup &setup) const;
 	QString edge_statistics_text(const EdgeStatisticsSetup &setup) const;
 	QString edge_distance_text(const EdgeDistanceSetup &setup) const;
-	QString analog_measurement_text(const QString &channel) const;
+	QString analog_measurement_text(const QString &channel,
+		bool use_range = false, uint64_t range_start = 0,
+		uint64_t range_end = 0) const;
+	QString range_measurement_text(const QString &channel, uint64_t range_start,
+		uint64_t range_end) const;
 
 public Q_SLOTS:
 	void on_signals_changed() override;
@@ -71,6 +77,7 @@ private Q_SLOTS:
 	void on_remove_edge_distance();
 	void on_add_analog_channel();
 	void on_remove_analog_channel();
+	void on_notes_changed();
 	void rebuild_tables();
 
 private:
@@ -95,6 +102,8 @@ private:
 
 	QComboBox *analog_channel_;
 	QTableWidget *analog_table_;
+	QTableWidget *range_table_;
+	QPlainTextEdit *notes_;
 
 	QTimer refresh_timer_;
 	QString last_state_key_;
