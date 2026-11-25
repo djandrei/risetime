@@ -294,6 +294,7 @@ private Q_SLOTS:
 	void on_row_container_resized(QWidget* sender);
 
 	void on_copy_annotation_to_clipboard();
+	void on_show_annotation_in_table();
 
 	void on_export_row();
 	void on_export_all_rows();

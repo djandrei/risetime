@@ -38,6 +38,7 @@ const char* ViewTypeNames[ViewTypeCount] = {
 #ifdef ENABLE_DECODE
 	"Binary Decoder Output View",
 	"Tabular Decoder Output View",
+	"Terminal View",
 #endif
 	"Spectrum View",
 	"X-Y View"

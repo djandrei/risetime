@@ -405,6 +405,47 @@ void View::update_data()
 	model_->set_signal_and_segment(signal_, current_segment_);
 }
 
+bool View::show_annotation(const data::DecodeSignal *signal,
+	uint64_t start_sample, const QString &text)
+{
+	if (signal_ != signal) {
+		int selector_index = -1;
+		for (const shared_ptr<DecodeSignal> &ds : decode_signals_)
+			if ((ds.get() == signal) && !ds->decoder_stack().empty())
+				selector_index = decoder_selector_->findData(QVariant::fromValue(
+					(void*)ds->decoder_stack().front().get()));
+		if (selector_index < 0)
+			return false;
+		decoder_selector_->setCurrentIndex(selector_index);
+	}
+
+	const int row_count = filter_proxy_model_->rowCount();
+	for (int row = 0; row < row_count; row++) {
+		if (filter_proxy_model_->data(filter_proxy_model_->index(row, 0),
+			Qt::DisplayRole).toULongLong() != start_sample)
+			continue;
+		if (filter_proxy_model_->data(filter_proxy_model_->index(row, 5),
+			Qt::DisplayRole).toString() != text)
+			continue;
+
+		const QModelIndex first = filter_proxy_model_->index(row, 0);
+		table_view_->selectionModel()->select(QItemSelection(first,
+			filter_proxy_model_->index(row, filter_proxy_model_->columnCount() - 1)),
+			QItemSelectionModel::ClearAndSelect);
+		table_view_->setCurrentIndex(first);
+		table_view_->scrollTo(first);
+		return true;
+	}
+
+	return false;
+}
+
+int View::selected_row() const
+{
+	const QModelIndex current = table_view_->currentIndex();
+	return current.isValid() ? current.row() : -1;
+}
+
 void View::set_text_filter(const QString &text)
 {
 	filter_edit_->setText(text);

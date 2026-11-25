@@ -177,6 +177,10 @@ public:
 	virtual void save_settings(QSettings &settings) const;
 	virtual void restore_settings(QSettings &settings);
 
+	bool show_annotation(const data::DecodeSignal *signal, uint64_t start_sample,
+		const QString &text);
+	int selected_row() const;
+
 	void set_text_filter(const QString &text);
 	void write_csv(QTextStream &out_stream, unsigned int save_type,
 		bool iso_time) const;

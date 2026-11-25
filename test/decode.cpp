@@ -44,6 +44,7 @@
 #include <pv/data/logicsegment.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/views/tabular_decoder/view.hpp>
+#include <pv/views/terminal/view.hpp>
 
 #include "backend/fakebackend.hpp"
 
@@ -292,6 +293,13 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 	BOOST_CHECK(all.back().second == "54");
 
 	{
+		pv::views::terminal::View terminal(session);
+		terminal.add_decode_signal(signal);
+		terminal.update_text();
+		BOOST_CHECK_EQUAL(terminal.text().toStdString(), "ABCDEFGHIJKLMNOPQRST");
+	}
+
+	{
 		QMainWindow window;
 		pv::views::tabular_decoder::View table(session, false, &window);
 		table.add_decode_signal(signal);
@@ -310,6 +318,13 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 		const QStringList everything = csv(false);
 		BOOST_REQUIRE_GT(everything.size(), 21);
 		BOOST_CHECK(everything.front().contains("Sample"));
+
+		BOOST_REQUIRE(table.show_annotation(signal.get(), 3010, "4B"));
+		const int shown_row = table.selected_row();
+		BOOST_CHECK_GT(shown_row, 0);
+		BOOST_CHECK(everything[shown_row + 1].contains(",RX data,4B"));
+		BOOST_CHECK(!table.show_annotation(signal.get(), 3010, "FF"));
+		BOOST_CHECK(!table.show_annotation(nullptr, 3010, "4B"));
 
 		table.set_text_filter("4b");
 		QApplication::processEvents();

@@ -58,6 +58,7 @@
 #include "subwindows/decoder_selector/subwindow.hpp"
 #include "views/decoder_binary/view.hpp"
 #include "views/tabular_decoder/view.hpp"
+#include "views/terminal/view.hpp"
 #endif
 
 #include <pv/backend/device.hpp>
@@ -179,6 +180,8 @@ shared_ptr<views::ViewBase> MainWindow::add_view(views::ViewType type,
 		v = make_shared<views::decoder_binary::View>(session, false, dock_main);
 	if (type == views::ViewTypeTabularDecoder)
 		v = make_shared<views::tabular_decoder::View>(session, false, dock_main);
+	if (type == views::ViewTypeTerminal)
+		v = make_shared<views::terminal::View>(session, false, dock_main);
 #endif
 
 	if (type == views::ViewTypeSpectrum)

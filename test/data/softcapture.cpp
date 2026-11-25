@@ -23,6 +23,7 @@
 
 #include <pv/data/glitchfilter.hpp>
 #include <pv/data/softtrigger.hpp>
+#include <pv/data/terminaltext.hpp>
 
 using std::map;
 using std::vector;
@@ -244,6 +245,30 @@ BOOST_AUTO_TEST_CASE(ProtocolTriggerMatching)
 	BOOST_CHECK(!pv::data::find_protocol_trigger(annotations, "62", 901, sample));
 	BOOST_CHECK(!pv::data::find_protocol_trigger(annotations, "Stop", 0, sample));
 	BOOST_CHECK(!pv::data::find_protocol_trigger(annotations, "", 0, sample));
+}
+
+BOOST_AUTO_TEST_CASE(TerminalText)
+{
+	using pv::data::TerminalEvent;
+	using pv::data::render_terminal_text;
+
+	BOOST_CHECK_EQUAL(render_terminal_text({
+		{300, {'c'}}, {100, {'a'}}, {200, {'b'}}, {200, {'B'}}}), "abBc");
+
+	BOOST_CHECK_EQUAL(render_terminal_text({
+		{1, {'o', 'n', 'e', '\r', '\n', 't', 'w', 'o', '\n', '3', '\r', '4'}}}),
+		"one\ntwo\n3\n4");
+
+	BOOST_CHECK_EQUAL(render_terminal_text({{1, {'a', '\r'}}, {2, {'\n', 'b'}}}),
+		"a\nb");
+	BOOST_CHECK_EQUAL(render_terminal_text({{1, {'\r', '\r', '\n', '\n'}}}),
+		"\n\n\n");
+
+	BOOST_CHECK_EQUAL(render_terminal_text({
+		{1, {0x00, 'A', 0x7f, 0xff, '\t', 0x1b, ' ', '~'}}}),
+		"\\x00A\\x7F\\xFF\t\\x1B ~");
+
+	BOOST_CHECK(render_terminal_text({}).empty());
 }
 
 BOOST_AUTO_TEST_SUITE_END()

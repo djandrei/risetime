@@ -44,6 +44,7 @@ set(pulseview_TEST_SOURCES
 	${PROJECT_SOURCE_DIR}/pv/data/glitchfilter.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/softtrigger.cpp
 	${PROJECT_SOURCE_DIR}/pv/data/spectrum.cpp
+	${PROJECT_SOURCE_DIR}/pv/data/terminaltext.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/config.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/device.cpp
 	${PROJECT_SOURCE_DIR}/pv/backend/trigger.cpp
@@ -221,6 +222,7 @@ if(ENABLE_DECODE)
 		${PROJECT_SOURCE_DIR}/pv/subwindows/decoder_selector/subwindow.cpp
 		decode.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/decoder_binary/view.cpp
+		${PROJECT_SOURCE_DIR}/pv/views/terminal/view.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/decoder_binary/QHexView.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/tabular_decoder/model.cpp
 		${PROJECT_SOURCE_DIR}/pv/views/tabular_decoder/view.cpp
@@ -233,6 +235,7 @@ if(ENABLE_DECODE)
 		${PROJECT_SOURCE_DIR}/pv/data/decodesignal.hpp
 		${PROJECT_SOURCE_DIR}/pv/subwindows/decoder_selector/subwindow.hpp
 		${PROJECT_SOURCE_DIR}/pv/views/decoder_binary/view.hpp
+		${PROJECT_SOURCE_DIR}/pv/views/terminal/view.hpp
 		${PROJECT_SOURCE_DIR}/pv/views/decoder_binary/QHexView.hpp
 		${PROJECT_SOURCE_DIR}/pv/views/tabular_decoder/view.hpp
 		${PROJECT_SOURCE_DIR}/pv/views/trace/decodetrace.hpp

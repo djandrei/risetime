@@ -420,6 +420,7 @@ set(pulseview_SOURCES
 	pv/data/glitchfilter.cpp
 	pv/data/softtrigger.cpp
 	pv/data/spectrum.cpp
+	pv/data/terminaltext.cpp
 	pv/data/segment.cpp
 	pv/backend/config.cpp
 	pv/backend/device.cpp
@@ -588,6 +589,7 @@ if(ENABLE_DECODE)
 		pv/subwindows/decoder_selector/model.cpp
 		pv/subwindows/decoder_selector/subwindow.cpp
 		pv/views/decoder_binary/view.cpp
+		pv/views/terminal/view.cpp
 		pv/views/decoder_binary/QHexView.cpp
 		pv/views/tabular_decoder/model.cpp
 		pv/views/tabular_decoder/view.cpp
@@ -600,6 +602,7 @@ if(ENABLE_DECODE)
 		pv/data/decodesignal.hpp
 		pv/subwindows/decoder_selector/subwindow.hpp
 		pv/views/decoder_binary/view.hpp
+		pv/views/terminal/view.hpp
 		pv/views/decoder_binary/QHexView.hpp
 		pv/views/tabular_decoder/view.hpp
 		pv/views/trace/decodetrace.hpp

@@ -42,6 +42,7 @@
 #include <QTextStream>
 #include <QToolTip>
 
+#include <pv/views/tabular_decoder/view.hpp>
 #include <pv/views/trace/flag.hpp>
 
 #include "decodetrace.hpp"
@@ -624,6 +625,12 @@ QMenu* DecodeTrace::create_view_context_menu(QWidget *parent, QPoint &click_pos)
 		QIcon(":/icons/edit-paste.svg")));
 	connect(copy_annotation_to_clipboard, SIGNAL(triggered()), this, SLOT(on_copy_annotation_to_clipboard()));
 	menu->addAction(copy_annotation_to_clipboard);
+
+	QAction *const show_in_table =
+		new QAction(tr("Show annotation in the decoder table"), this);
+	connect(show_in_table, SIGNAL(triggered()),
+		this, SLOT(on_show_annotation_in_table()));
+	menu->addAction(show_in_table);
 
 	menu->addSeparator();
 
@@ -1789,6 +1796,31 @@ void DecodeTrace::on_copy_annotation_to_clipboard()
 
 	if (clipboard->supportsSelection())
 		clipboard->setText(annotations.front()->annotations()->front(), QClipboard::Selection);
+}
+
+void DecodeTrace::on_show_annotation_in_table()
+{
+	if (!selected_row_)
+		return;
+
+	deque<const Annotation*> annotations;
+	decode_signal_->get_annotation_subset(annotations, selected_row_,
+		current_segment_, selected_sample_range_.first, selected_sample_range_.first);
+	if (annotations.empty())
+		return;
+
+	for (const shared_ptr<views::ViewBase> &view : session_.views()) {
+		const shared_ptr<views::tabular_decoder::View> table =
+			dynamic_pointer_cast<views::tabular_decoder::View>(view);
+		if (table && table->show_annotation(decode_signal_.get(),
+			annotations.front()->start_sample(),
+			annotations.front()->longest_annotation()))
+			return;
+	}
+
+	QMessageBox::information(owner_->view(), tr("Decoder table"),
+		tr("Open a Tabular Decoder Output View for this decoder first; "
+			"the annotation must not be filtered out there."));
 }
 
 void DecodeTrace::on_export_row()

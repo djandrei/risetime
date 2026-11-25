@@ -57,6 +57,7 @@ enum ViewType {
 #ifdef ENABLE_DECODE
 	ViewTypeDecoderBinary,
 	ViewTypeTabularDecoder,
+	ViewTypeTerminal,
 #endif
 	ViewTypeSpectrum,
 	ViewTypeXY,
