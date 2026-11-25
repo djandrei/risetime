@@ -53,6 +53,10 @@
 #include <pv/subwindows/measure/subwindow.hpp>
 #include <pv/views/tabular_decoder/view.hpp>
 #include <pv/views/terminal/view.hpp>
+#include <pv/globalsettings.hpp>
+#include <pv/widgets/popup.hpp>
+#include <pv/views/trace/flag.hpp>
+#include <pv/views/trace/decodetrace.hpp>
 #include <pv/views/trace/view.hpp>
 
 #include "backend/fakebackend.hpp"
@@ -374,6 +378,62 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 			session.acquisition_start_microseconds(),
 			pv::util::Timestamp(3010) / 1000000)));
 		BOOST_CHECK(data_rows[1].contains(",RX data,4B"));
+
+		if (!qgetenv("RISETIME_SCREENSHOT_DIR").isEmpty()) {
+			const QString dir =
+				QString::fromLocal8Bit(qgetenv("RISETIME_SCREENSHOT_DIR"));
+			table.set_text_filter("");
+			window.setCentralWidget(&table);
+			window.resize(900, 420);
+			window.show();
+			QApplication::processEvents();
+			BOOST_CHECK(window.grab().save(dir + "/decoder_table.png"));
+			table.setParent(nullptr);
+
+			QMainWindow terminal_window;
+			pv::views::terminal::View terminal(session, false, &terminal_window);
+			terminal_window.setCentralWidget(&terminal);
+			terminal.add_decode_signal(signal);
+			terminal.update_text();
+			terminal_window.resize(600, 240);
+			terminal_window.show();
+			QApplication::processEvents();
+			BOOST_CHECK(terminal_window.grab().save(dir + "/terminal_view.png"));
+			terminal.setParent(nullptr);
+
+			pv::GlobalSettings().setValue(
+				pv::GlobalSettings::Key_View_DefaultLogicHeight, 30);
+			const auto view = make_shared<pv::views::trace::View>(session, true);
+			session.register_view(view);
+			view->resize(1000, 380);
+			view->show();
+			for (int i = 0; i < 40; i++) {
+				QApplication::processEvents();
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			}
+			view->zoom_fit(false);
+			const auto flag = view->add_flag(pv::util::Timestamp(0.002));
+			for (int i = 0; i < 30; i++) {
+				QApplication::processEvents();
+				std::this_thread::sleep_for(std::chrono::milliseconds(10));
+			}
+			BOOST_CHECK(view->grab().save(dir + "/decode_view.png"));
+
+			for (const auto &trace :
+				view->list_by_type<pv::views::trace::DecodeTrace>()) {
+				pv::widgets::Popup *const popup = trace->create_popup(view.get());
+				popup->show();
+				QApplication::processEvents();
+				BOOST_CHECK(popup->grab().save(dir + "/popup_decode.png"));
+				popup->close();
+			}
+			pv::widgets::Popup *const marker_popup = flag->create_popup(view.get());
+			marker_popup->show();
+			QApplication::processEvents();
+			BOOST_CHECK(marker_popup->grab().save(dir + "/popup_marker.png"));
+			marker_popup->close();
+			session.deregister_view(view);
+		}
 
 		table.set_text_filter("no such annotation");
 		QApplication::processEvents();
