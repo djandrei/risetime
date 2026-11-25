@@ -260,6 +260,7 @@ private Q_SLOTS:
 	void on_setting_changed(const QString &key, const QVariant &value);
 
 	void on_region_controls_changed();
+	void on_value_format_changed(int index);
 	void update_decode_region();
 
 	void on_color_changed(const QColor &color);
@@ -336,6 +337,8 @@ private:
 	QTimer region_timer_;
 	QCheckBox *region_enabled_cb_;
 	QComboBox *region_first_selector_, *region_second_selector_;
+
+	std::vector<QString> shown_texts(const Annotation *a) const;
 
 	QPolygon default_marker_shape_;
 

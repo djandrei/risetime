@@ -523,6 +523,15 @@ void DecodeTrace::populate_popup_form(QWidget *parent, QFormLayout *form)
 	form->addRow(tr("From marker"), region_first_selector_);
 	form->addRow(tr("To marker"), region_second_selector_);
 
+	QComboBox *const value_format = new QComboBox(parent);
+	for (const QString &name : {tr("As decoded"), tr("Hexadecimal"), tr("Decimal"),
+		tr("Octal"), tr("Binary"), tr("ASCII")})
+		value_format->addItem(name);
+	value_format->setCurrentIndex((int)decode_signal_->value_format());
+	connect(value_format, SIGNAL(activated(int)),
+		this, SLOT(on_value_format_changed(int)));
+	form->addRow(tr("Value format"), value_format);
+
 	// Add the decoder options
 	bindings_.clear();
 	channel_id_map_.clear();
@@ -833,7 +842,7 @@ void DecodeTrace::draw_annotations(deque<const Annotation*>& annotations,
 
 		// Annotation wider than the threshold for a useful label width?
 		if (a_width >= min_useful_label_width_) {
-			for (const QString &ann_text : *(a->annotations())) {
+			for (const QString &ann_text : shown_texts(a)) {
 				const qreal w = p.boundingRect(QRectF(), 0, ann_text).width();
 				// Annotation wide enough to fit a label? Don't put it in a block then
 				if (w <= a_width) {
@@ -935,10 +944,29 @@ void DecodeTrace::draw_annotation_block(qreal start, qreal end,
 	}
 }
 
+vector<QString> DecodeTrace::shown_texts(const Annotation *a) const
+{
+	vector<QString> texts = *(a->annotations());
+
+	if (decode_signal_->value_format() != data::decode::ValueFormat::Original)
+		for (QString &text : texts)
+			text = decode_signal_->shown_text(text);
+
+	return texts;
+}
+
+void DecodeTrace::on_value_format_changed(int index)
+{
+	decode_signal_->set_value_format((data::decode::ValueFormat)index);
+
+	if (owner_)
+		owner_->row_item_appearance_changed(false, true);
+}
+
 void DecodeTrace::draw_instant(const Annotation* a, QPainter &p, qreal x, int y) const
 {
 	const QString text = a->annotations()->empty() ?
-		QString() : a->annotations()->back();
+		QString() : decode_signal_->shown_text(a->annotations()->back());
 	const qreal w = min((qreal)p.boundingRect(QRectF(), 0, text).width(),
 		0.0) + annotation_height_;
 	const QRectF rect(x - w / 2, y - annotation_height_ / 2, w, annotation_height_);
@@ -955,7 +983,8 @@ void DecodeTrace::draw_range(const Annotation* a, QPainter &p,
 {
 	const qreal top = y + .5 - annotation_height_ / 2;
 	const qreal bottom = y + .5 + annotation_height_ / 2;
-	const vector<QString>* annotations = a->annotations();
+	const vector<QString> shown = shown_texts(a);
+	const vector<QString>* annotations = &shown;
 
 	// If the two ends are within 1 pixel, draw a vertical line
 	if (start + 1.0 > end) {
@@ -1142,7 +1171,7 @@ const QString DecodeTrace::get_annotation_at_point(const QPoint &point)
 	if (a) {
 		if (!a->ann_class_description().isEmpty())
 			s = a->ann_class_description() + ": ";
-		s += a->annotations()->front();
+		s += decode_signal_->shown_text(a->annotations()->front());
 	}
 
 	return s;

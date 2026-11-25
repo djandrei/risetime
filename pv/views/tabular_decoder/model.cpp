@@ -91,7 +91,9 @@ QVariant AnnotationCollectionModel::data_from_ann(const Annotation* ann, int ind
 	case 2: return QVariant(ann->row()->decoder()->name());    // Column #2, Decoder
 	case 3: return QVariant(ann->row()->description());        // Column #3, Ann Row
 	case 4: return QVariant(ann->ann_class_description());     // Column #4, Ann Class
-	case 5: return QVariant(ann->longest_annotation());        // Column #5, Value
+	case 5: return QVariant(signal_ ?
+		signal_->shown_text(ann->longest_annotation()) :
+		ann->longest_annotation());                             // Column #5, Value
 	case 6: return QVariant((qulonglong)ann->end_sample());    // Column #6, End Sample
 	default: return QVariant();
 	}

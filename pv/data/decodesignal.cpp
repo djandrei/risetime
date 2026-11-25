@@ -776,6 +776,22 @@ void DecodeSignal::set_decode_region(bool enabled, uint64_t start_sample,
 	begin_decode();
 }
 
+decode::ValueFormat DecodeSignal::value_format() const
+{
+	return value_format_;
+}
+
+void DecodeSignal::set_value_format(decode::ValueFormat format)
+{
+	value_format_ = format;
+	new_annotations();
+}
+
+QString DecodeSignal::shown_text(const QString &text) const
+{
+	return decode::format_value_text(text, value_format_);
+}
+
 bool DecodeSignal::decode_region_enabled() const
 {
 	return decode_region_enabled_;
@@ -817,6 +833,7 @@ void DecodeSignal::save_settings(QSettings &settings) const
 	SignalBase::save_settings(settings);
 
 	settings.setValue("decode_region_enabled", decode_region_markers_enabled_);
+	settings.setValue("value_format", (int)value_format_);
 	settings.setValue("decode_region_first_marker", decode_region_first_marker_);
 	settings.setValue("decode_region_second_marker", decode_region_second_marker_);
 
@@ -900,6 +917,8 @@ void DecodeSignal::save_settings(QSettings &settings) const
 void DecodeSignal::restore_settings(QSettings &settings)
 {
 	SignalBase::restore_settings(settings);
+
+	value_format_ = (decode::ValueFormat)settings.value("value_format", 0).toInt();
 
 	decode_region_markers_enabled_ =
 		settings.value("decode_region_enabled", false).toBool();

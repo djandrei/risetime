@@ -358,6 +358,13 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 		BOOST_CHECK(!table.show_annotation(signal.get(), 3010, "FF"));
 		BOOST_CHECK(!table.show_annotation(nullptr, 3010, "4B"));
 
+		signal->set_value_format(pv::data::decode::ValueFormat::Decimal);
+		QApplication::processEvents();
+		BOOST_CHECK_MESSAGE(csv(false).filter(",RX data,75").size() == 1,
+			csv(false).filter("RX data,").join(" | ").left(300).toStdString());
+		signal->set_value_format(pv::data::decode::ValueFormat::Original);
+		QApplication::processEvents();
+
 		table.set_text_filter("4b");
 		QApplication::processEvents();
 		const QStringList data_rows = csv(true);

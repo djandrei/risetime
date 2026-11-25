@@ -613,6 +613,7 @@ if(ENABLE_DECODE)
 		pv/data/decodesignal.cpp
 		pv/extensions/measurementhost.cpp
 		pv/data/decode/annotation.cpp
+		pv/data/decode/valueformat.cpp
 		pv/data/decode/decoder.cpp
 		pv/data/decode/row.cpp
 		pv/data/decode/rowdata.cpp

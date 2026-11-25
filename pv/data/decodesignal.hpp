@@ -31,6 +31,7 @@
 
 #include <libsigrokdecode/libsigrokdecode.h>
 
+#include <pv/data/decode/valueformat.hpp>
 #include <pv/data/decode/decoder.hpp>
 #include <pv/data/decode/row.hpp>
 #include <pv/data/decode/rowdata.hpp>
@@ -121,6 +122,10 @@ public:
 	void set_decode_region(bool enabled, uint64_t start_sample,
 		uint64_t end_sample);
 	bool decode_region_enabled() const;
+
+	decode::ValueFormat value_format() const;
+	void set_value_format(decode::ValueFormat format);
+	QString shown_text(const QString &text) const;
 	pair<uint64_t, uint64_t> decode_region() const;
 
 	void set_decode_region_markers(bool enabled, const QString &first_marker,
@@ -285,6 +290,7 @@ private:
 	atomic<bool> decode_interrupt_, logic_mux_interrupt_;
 
 	bool decode_region_enabled_;
+	decode::ValueFormat value_format_ = decode::ValueFormat::Original;
 	uint64_t decode_region_start_, decode_region_end_;
 	uint64_t decode_sample_offset_;
 	bool decode_region_markers_enabled_;

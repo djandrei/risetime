@@ -23,6 +23,9 @@
 
 #include <pv/data/glitchfilter.hpp>
 #include <pv/data/softtrigger.hpp>
+#ifdef ENABLE_DECODE
+#include <pv/data/decode/valueformat.hpp>
+#endif
 #include <pv/data/terminaltext.hpp>
 
 using std::map;
@@ -270,5 +273,31 @@ BOOST_AUTO_TEST_CASE(TerminalText)
 
 	BOOST_CHECK(render_terminal_text({}).empty());
 }
+
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DecoderValueFormat)
+{
+	using pv::data::decode::ValueFormat;
+	using pv::data::decode::format_value_text;
+
+	BOOST_CHECK(format_value_text("4B", ValueFormat::Original) == "4B");
+	BOOST_CHECK(format_value_text("4B", ValueFormat::Hexadecimal) == "0x4B");
+	BOOST_CHECK(format_value_text("4B", ValueFormat::Decimal) == "75");
+	BOOST_CHECK(format_value_text("4B", ValueFormat::Octal) == "0o113");
+	BOOST_CHECK(format_value_text("4B", ValueFormat::Binary) == "0b01001011");
+	BOOST_CHECK(format_value_text("4B", ValueFormat::Ascii) == "'K'");
+	BOOST_CHECK(format_value_text("00", ValueFormat::Ascii) == "'.'");
+	BOOST_CHECK(format_value_text("Data write: 0x4E", ValueFormat::Decimal) ==
+		"Data write: 78");
+	BOOST_CHECK(format_value_text("Address read: 50", ValueFormat::Binary) ==
+		"Address read: 0b01010000");
+	BOOST_CHECK(format_value_text("48656C6C", ValueFormat::Ascii) == "'Hell'");
+	BOOST_CHECK(format_value_text("CRC=FFFF", ValueFormat::Decimal) == "CRC=65535");
+
+	for (const char *const unchanged : {"ACK", "Start", "4", "4b", "ABC", "Stop bit",
+		"12345678901234567890", "", "Read", "x4B"})
+		BOOST_CHECK(format_value_text(unchanged, ValueFormat::Decimal) == unchanged);
+}
+#endif
 
 BOOST_AUTO_TEST_SUITE_END()
