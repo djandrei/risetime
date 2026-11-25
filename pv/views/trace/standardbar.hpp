@@ -97,6 +97,7 @@ protected Q_SLOTS:
 	void on_cursor_state_changed(bool show);
 	void on_tick_period_changed();
 	void on_time_per_division_edited();
+	void on_screenshot_triggered();
 
 	void on_actionSDMLast_triggered();
 	void on_actionSDMLastComplete_triggered();

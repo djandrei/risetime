@@ -99,6 +99,9 @@ void Viewport::drag_by(const QPoint &delta)
 	if (drag_offset_ == boost::none)
 		return;
 
+	if (!GlobalSettings().value(GlobalSettings::Key_View_DragToScroll, true).toBool())
+		return;
+
 	view_.set_scale_offset(view_.scale(),
 		(*drag_offset_ - delta.x() * view_.scale()));
 

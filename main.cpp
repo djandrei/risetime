@@ -353,6 +353,7 @@ int main(int argc, char *argv[])
 	settings.set_defaults_where_needed();
 	settings.apply_language();
 	settings.apply_theme();
+	settings.apply_font_size();
 
 	pv::logging.init();
 

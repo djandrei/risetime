@@ -313,6 +313,15 @@ QWidget *Settings::get_general_settings_form(QWidget *parent) const
 		SLOT(on_general_start_all_sessions_changed(int)));
 	general_layout->addRow(tr("Start acquisition for all open sessions when clicking 'Run'"), cb);
 
+	QSpinBox *const font_size = new QSpinBox();
+	font_size->setRange(0, 48);
+	font_size->setSuffix(tr(" pt"));
+	font_size->setSpecialValueText(tr("System default"));
+	font_size->setValue(settings.value(GlobalSettings::Key_General_FontSize).toInt());
+	connect(font_size, SIGNAL(valueChanged(int)),
+		this, SLOT(on_general_font_size_changed(int)));
+	general_layout->addRow(tr("User interface font size"), font_size);
+
 
 	return form;
 }
@@ -351,6 +360,14 @@ QWidget *Settings::get_view_settings_form(QWidget *parent) const
 	cb = create_checkbox(GlobalSettings::Key_View_StickyScrolling,
 		SLOT(on_view_stickyScrolling_changed(int)));
 	trace_view_layout->addRow(tr("Always keep &newest samples at the right edge during capture"), cb);
+
+	cb = create_checkbox(GlobalSettings::Key_View_AutoScrollInLoopMode,
+		SLOT(on_view_autoScrollInLoopMode_changed(int)));
+	trace_view_layout->addRow(tr("Keep newest samples at the right edge in &Loop mode"), cb);
+
+	cb = create_checkbox(GlobalSettings::Key_View_DragToScroll,
+		SLOT(on_view_dragToScroll_changed(int)));
+	trace_view_layout->addRow(tr("&Drag the view area to scroll"), cb);
 
 	cb = create_checkbox(GlobalSettings::Key_View_AllowVerticalDragging,
 		SLOT(on_view_allowVerticalDragging_changed(int)));
@@ -924,6 +941,27 @@ void Settings::on_general_style_changed(int value)
 			QStyleFactory::keys().at(value - 1));
 
 	settings.apply_theme();
+}
+
+void Settings::on_general_font_size_changed(int size)
+{
+	GlobalSettings settings;
+	settings.setValue(GlobalSettings::Key_General_FontSize,
+		((size > 0) && (size < 6)) ? 6 : size);
+	settings.apply_font_size();
+}
+
+void Settings::on_view_dragToScroll_changed(int state)
+{
+	GlobalSettings settings;
+	settings.setValue(GlobalSettings::Key_View_DragToScroll, state ? true : false);
+}
+
+void Settings::on_view_autoScrollInLoopMode_changed(int state)
+{
+	GlobalSettings settings;
+	settings.setValue(GlobalSettings::Key_View_AutoScrollInLoopMode,
+		state ? true : false);
 }
 
 void Settings::on_general_save_with_setup_changed(int state)

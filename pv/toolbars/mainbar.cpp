@@ -356,6 +356,7 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	set_capture_state(pv::Session::Stopped);
 
 	configure_button_.setToolTip(tr("Configure Device"));
+	configure_button_.setShortcut(QKeySequence(Qt::Key_O));
 	configure_button_.setIcon(QIcon::fromTheme("preferences-system",
 		QIcon(":/icons/preferences-system.png")));
 
@@ -865,6 +866,14 @@ void MainBar::import_file(shared_ptr<FileFormat> format)
 void MainBar::on_device_selected()
 {
 	shared_ptr<backend::Device> device = device_selector_.selected_device();
+
+	if (device && (device != session_.device()) && !session_.data_saved() &&
+		(QMessageBox::question(this, tr("Confirmation"),
+			tr("This session has unsaved data. Change the device anyway?"),
+			QMessageBox::Yes | QMessageBox::No) != QMessageBox::Yes)) {
+		update_device_list();
+		return;
+	}
 
 	if (device)
 		session_.select_device(device);

@@ -28,10 +28,14 @@
 #include <QApplication>
 #include <QDir>
 #include <QFile>
+#include <QImage>
+#include <QMouseEvent>
 #include <QSettings>
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/views/trace/viewport.hpp>
+#include <pv/globalsettings.hpp>
 #include <pv/backend/device.hpp>
 #include <pv/backend/error.hpp>
 #include <pv/backend/trigger.hpp>
@@ -528,6 +532,62 @@ BOOST_AUTO_TEST_CASE(SoftwareCaptureSettings)
 
 	const auto trace_view = dynamic_pointer_cast<pv::views::trace::View>(view);
 	trace_view->resize(1000, 400);
+	trace_view->show();
+	QApplication::processEvents();
+
+	const QString screenshot = QDir::tempPath() + "/risetime-test-screenshot-" +
+		QString::number(QCoreApplication::applicationPid()) + ".png";
+	BOOST_REQUIRE(trace_view->save_screenshot(screenshot));
+	const QImage image(screenshot);
+	BOOST_CHECK_EQUAL(image.width(), 1000);
+	BOOST_CHECK_EQUAL(image.height(), 400);
+	QFile::remove(screenshot);
+	BOOST_CHECK(!trace_view->save_screenshot("/nonexistent-directory/x.png"));
+
+	pv::GlobalSettings global_settings;
+
+	const int system_size = QApplication::font().pointSize();
+	global_settings.setValue(pv::GlobalSettings::Key_General_FontSize, 17);
+	global_settings.apply_font_size();
+	BOOST_CHECK_EQUAL(QApplication::font().pointSize(), 17);
+	global_settings.setValue(pv::GlobalSettings::Key_General_FontSize, 0);
+	global_settings.apply_font_size();
+	BOOST_CHECK_EQUAL(QApplication::font().pointSize(), system_size);
+
+	const pv::util::Timestamp before_page = trace_view->offset();
+	const double page = trace_view->scale() * trace_view->viewport()->width();
+	trace_view->scroll_page(1);
+	BOOST_CHECK_CLOSE((trace_view->offset() - before_page).convert_to<double>(),
+		page, 1e-6);
+	trace_view->scroll_page(-1);
+	BOOST_CHECK_SMALL((trace_view->offset() - before_page).convert_to<double>(),
+		page * 1e-9);
+
+	const auto drag_view = [&]() {
+		QWidget *const viewport = trace_view->viewport();
+		const auto send = [&](QEvent::Type type, const QPoint &position,
+			Qt::MouseButton button, Qt::MouseButtons buttons) {
+			QMouseEvent event(type, QPointF(position),
+				QPointF(viewport->mapToGlobal(position)), button, buttons,
+				Qt::NoModifier);
+			QApplication::sendEvent(viewport, &event);
+		};
+		send(QEvent::MouseButtonPress, QPoint(400, 20), Qt::LeftButton, Qt::LeftButton);
+		send(QEvent::MouseMove, QPoint(350, 20), Qt::NoButton, Qt::LeftButton);
+		send(QEvent::MouseMove, QPoint(250, 20), Qt::NoButton, Qt::LeftButton);
+		send(QEvent::MouseButtonRelease, QPoint(250, 20), Qt::LeftButton, Qt::NoButton);
+	};
+
+	const pv::util::Timestamp drag_start = trace_view->offset();
+	drag_view();
+	BOOST_CHECK_CLOSE((trace_view->offset() - drag_start).convert_to<double>(),
+		150 * trace_view->scale(), 1e-6);
+
+	global_settings.setValue(pv::GlobalSettings::Key_View_DragToScroll, false);
+	const pv::util::Timestamp locked = trace_view->offset();
+	drag_view();
+	BOOST_CHECK(trace_view->offset() == locked);
+	global_settings.setValue(pv::GlobalSettings::Key_View_DragToScroll, true);
 	const double before = trace_view->scale();
 	const pv::util::Timestamp period = trace_view->tick_period();
 	trace_view->set_time_per_division(period * 10);

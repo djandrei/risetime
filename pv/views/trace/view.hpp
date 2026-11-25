@@ -258,6 +258,10 @@ public:
 
 	void set_time_per_division(const pv::util::Timestamp &period);
 
+	void scroll_page(int direction);
+
+	bool save_screenshot(const QString &file_name);
+
 	void zoom(double steps);
 	void zoom(double steps, int offset);
 
@@ -528,6 +532,7 @@ private:
 	QShortcut *zoom_in_shortcut_, *zoom_in_shortcut_2_;
 	QShortcut *zoom_out_shortcut_, *zoom_out_shortcut_2_;
 	QShortcut *home_shortcut_, *end_shortcut_;
+	QShortcut *page_up_shortcut_, *page_down_shortcut_;
 	QShortcut *next_edge_shortcut_, *previous_edge_shortcut_;
 	QShortcut *grab_ruler_left_shortcut_, *grab_ruler_right_shortcut_;
 	QShortcut *cancel_grab_shortcut_;

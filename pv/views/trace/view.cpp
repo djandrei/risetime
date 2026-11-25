@@ -240,6 +240,15 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 		SLOT(on_scroll_to_end_shortcut_triggered()), nullptr, Qt::WidgetWithChildrenShortcut);
 	end_shortcut_->setAutoRepeat(false);
 
+	page_up_shortcut_ = new QShortcut(QKeySequence(Qt::Key_PageUp), this,
+		nullptr, nullptr, Qt::WidgetWithChildrenShortcut);
+	connect(page_up_shortcut_, &QShortcut::activated,
+		this, [this]() { scroll_page(-1); });
+	page_down_shortcut_ = new QShortcut(QKeySequence(Qt::Key_PageDown), this,
+		nullptr, nullptr, Qt::WidgetWithChildrenShortcut);
+	connect(page_down_shortcut_, &QShortcut::activated,
+		this, [this]() { scroll_page(1); });
+
 	next_edge_shortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Right), this,
 		SLOT(on_next_edge_shortcut_triggered()), nullptr, Qt::WidgetWithChildrenShortcut);
 	previous_edge_shortcut_ = new QShortcut(QKeySequence(Qt::CTRL | Qt::Key_Left), this,
@@ -1807,6 +1816,17 @@ void View::on_zoom_out_shortcut_triggered()
 	zoom(-1);
 }
 
+void View::scroll_page(int direction)
+{
+	set_scale_offset(scale_,
+		offset_ + Timestamp(direction * viewport_->width()) * scale_);
+}
+
+bool View::save_screenshot(const QString &file_name)
+{
+	return grab().save(file_name);
+}
+
 void View::on_scroll_to_start_shortcut_triggered()
 {
 	set_h_offset(0);
@@ -2140,7 +2160,8 @@ void View::capture_state_updated(int state)
 		// Enable sticky scrolling if the setting is enabled
 		sticky_scrolling_ = !restoring_state_ &&
 			(settings.value(GlobalSettings::Key_View_StickyScrolling).toBool() ||
-			(session_.collect_mode() == Session::CollectLoop));
+			((session_.collect_mode() == Session::CollectLoop) &&
+			settings.value(GlobalSettings::Key_View_AutoScrollInLoopMode, true).toBool()));
 
 		// Reset all traces to segment 0
 		current_segment_ = 0;

@@ -18,6 +18,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <QFileDialog>
 #include <QAction>
 #include <QMessageBox>
 
@@ -157,6 +158,14 @@ void StandardBar::add_toolbar_widgets()
 	connect(time_per_division_, SIGNAL(editingFinished()),
 		this, SLOT(on_time_per_division_edited()));
 	on_tick_period_changed();
+
+	QAction *const screenshot = new QAction(
+		QIcon::fromTheme("camera-photo"), tr("Save a screenshot of the view..."),
+		this);
+	screenshot->setIconText(tr("Screenshot"));
+	connect(screenshot, SIGNAL(triggered(bool)),
+		this, SLOT(on_screenshot_triggered()));
+	addAction(screenshot);
 	multi_segment_actions_.push_back(addSeparator());
 	multi_segment_actions_.push_back(addWidget(segment_display_mode_selector_));
 	multi_segment_actions_.push_back(addWidget(segment_selector_));
@@ -199,6 +208,19 @@ void StandardBar::on_tick_period_changed()
 {
 	time_per_division_->setText(pv::util::format_time_si(view_->tick_period(),
 		pv::util::SIPrefix::unspecified, 3, "s", false));
+}
+
+void StandardBar::on_screenshot_triggered()
+{
+	const QString file_name = QFileDialog::getSaveFileName(this,
+		tr("Save Screenshot"), QString(), tr("PNG Files (*.png)"));
+	if (file_name.isEmpty())
+		return;
+
+	if (!view_->save_screenshot(file_name.endsWith(".png", Qt::CaseInsensitive) ?
+		file_name : (file_name + ".png")))
+		QMessageBox::warning(this, tr("Screenshot"),
+			tr("The file %1 could not be written.").arg(file_name));
 }
 
 void StandardBar::on_time_per_division_edited()

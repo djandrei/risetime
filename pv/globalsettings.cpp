@@ -50,6 +50,9 @@ const vector< pair<QString, QString> > Themes {
 
 const QString GlobalSettings::Key_General_Language = "General_Language";
 const QString GlobalSettings::Key_General_Theme = "General_Theme";
+const QString GlobalSettings::Key_General_FontSize = "General_FontSize";
+const QString GlobalSettings::Key_View_DragToScroll = "View_DragToScroll";
+const QString GlobalSettings::Key_View_AutoScrollInLoopMode = "View_AutoScrollInLoopMode";
 const QString GlobalSettings::Key_General_Style = "General_Style";
 const QString GlobalSettings::Key_General_SaveWithSetup = "General_SaveWithSetup";
 const QString GlobalSettings::Key_General_StartAllSessions = "General_StartAllSessions";
@@ -118,6 +121,13 @@ void GlobalSettings::set_defaults_where_needed()
 		setValue(Key_General_Theme, 0);
 	if (!contains(Key_General_Style))
 		setValue(Key_General_Style, "");
+
+	if (!contains(Key_General_FontSize))
+		setValue(Key_General_FontSize, 0);
+	if (!contains(Key_View_DragToScroll))
+		setValue(Key_View_DragToScroll, true);
+	if (!contains(Key_View_AutoScrollInLoopMode))
+		setValue(Key_View_AutoScrollInLoopMode, true);
 
 	// Save setup with .sr files by default
 	if (!contains(Key_General_SaveWithSetup))
@@ -208,6 +218,18 @@ void GlobalSettings::set_dark_theme_default_colors()
 bool GlobalSettings::current_theme_is_dark()
 {
 	return is_dark_theme_;
+}
+
+void GlobalSettings::apply_font_size()
+{
+	static const QFont system_font = QApplication::font();
+
+	const int size = value(Key_General_FontSize).toInt();
+
+	QFont font = system_font;
+	if (size > 0)
+		font.setPointSize(size);
+	QApplication::setFont(font);
 }
 
 void GlobalSettings::apply_theme()
