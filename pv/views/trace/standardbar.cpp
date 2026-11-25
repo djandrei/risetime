@@ -151,7 +151,8 @@ void StandardBar::add_toolbar_widgets()
 	addAction(action_view_show_cursors_);
 
 	time_per_division_->setToolTip(tr("Time per division, for example 2 ms"));
-	time_per_division_->setMaximumWidth(90);
+	time_per_division_->setMaximumWidth(120);
+	time_per_division_->setMinimumWidth(100);
 	addWidget(time_per_division_);
 	connect(view_, SIGNAL(tick_period_changed()),
 		this, SLOT(on_tick_period_changed()));
