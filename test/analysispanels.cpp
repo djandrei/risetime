@@ -15,6 +15,8 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <thread>
+#include <chrono>
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
@@ -25,6 +27,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QMainWindow>
 #include <QFile>
 #include <QSettings>
 
@@ -36,6 +39,8 @@
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/subwindows/measure/subwindow.hpp>
+#include <pv/globalsettings.hpp>
+#include <pv/subwindows/trigger/subwindow.hpp>
 #include <pv/views/spectrum/view.hpp>
 #include <pv/views/xy/view.hpp>
 #include <pv/subwindows/search/subwindow.hpp>
@@ -438,6 +443,117 @@ BOOST_AUTO_TEST_CASE(AnalysisViews)
 			xy_points[100].x(), 1e-6);
 	}
 	QFile::remove(path);
+}
+
+BOOST_AUTO_TEST_CASE(Screenshots)
+{
+	const QByteArray target = qgetenv("RISETIME_SCREENSHOT_DIR");
+	if (target.isEmpty())
+		return;
+	const QString dir = QString::fromLocal8Bit(target);
+
+	pv::GlobalSettings settings;
+	settings.setValue(pv::GlobalSettings::Key_View_DefaultDivHeight, 40);
+	settings.setValue(pv::GlobalSettings::Key_View_DefaultLogicHeight, 30);
+
+	window->remove_session(session);
+	session = window->add_session();
+	session->set_device(device);
+	session->start_capture([](QString) {});
+	session->stop_capture();
+	QApplication::processEvents();
+	view = dynamic_pointer_cast<pv::views::trace::View>(session->main_view());
+
+	window->resize(1280, 520);
+	window->show();
+	QApplication::processEvents();
+
+	view->add_flag(pv::util::Timestamp(0.002));
+	view->add_flag(pv::util::Timestamp(0.006));
+	pv::util::Timestamp first(0.003), second(0.005);
+	view->set_cursors(first, second);
+	view->show_cursors(true);
+	const auto settle = [](int milliseconds) {
+		for (int i = 0; i < milliseconds / 10; i++) {
+			QApplication::processEvents();
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+	};
+	settle(400);
+	view->zoom_fit(false);
+	settle(300);
+	BOOST_TEST_MESSAGE("signals in view: " << view->signals().size());
+	BOOST_CHECK(window->grab().save(dir + "/main_window.png"));
+
+	session->measure_setup().marker_distances.push_back({"1", "2"});
+	session->measure_setup().edge_statistics.push_back({"D1", "1", "2"});
+	pv::subwindows::measure::SubWindow measure(*session);
+	measure.resize(580, 760);
+	measure.show();
+	QMetaObject::invokeMethod(&measure, "rebuild_tables");
+	QApplication::processEvents();
+	BOOST_CHECK(measure.grab().save(dir + "/measure_panel.png"));
+
+	pv::subwindows::search::SubWindow search(*session);
+	search.resize(520, 420);
+	search.show();
+	QApplication::processEvents();
+	BOOST_CHECK(search.grab().save(dir + "/search_panel.png"));
+
+	session->trigger_setup().kind = pv::TriggerSetupPulse;
+	pv::subwindows::trigger::SubWindow trigger(*session);
+	trigger.resize(560, 460);
+	trigger.show();
+	QApplication::processEvents();
+	BOOST_CHECK(trigger.grab().save(dir + "/trigger_panel.png"));
+	session->trigger_setup().kind = pv::TriggerSetupSimple;
+
+	shared_ptr<FakeDevice> mso;
+	for (const shared_ptr<Device> &d : manager->devices())
+		if (d->full_name() == "Fake MSO")
+			mso = dynamic_pointer_cast<FakeDevice>(d);
+	BOOST_REQUIRE(mso);
+	vector< shared_ptr<Channel> > analog_channels;
+	for (const shared_ptr<Channel> &channel : mso->channels())
+		if (channel->type() == ChannelType::Analog)
+			analog_channels.push_back(channel);
+	const size_t count = 8192;
+	vector<float> analog(2 * count);
+	for (size_t i = 0; i < count; i++) {
+		analog[i * 2] = 2.0f * std::sin(2 * 3.14159265 * 100 * i / 4096.0) +
+			0.5f * std::sin(2 * 3.14159265 * 700 * i / 4096.0);
+		analog[i * 2 + 1] = 2.0f * std::cos(2 * 3.14159265 * 100 * i / 4096.0);
+	}
+	mso->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(4096000);
+		sink.feed_analog(analog_channels, analog.data(), count);
+		sink.feed_end();
+	};
+	pv::Session analog_session(*manager, "Analog");
+	analog_session.set_device(mso);
+	analog_session.start_capture([](QString) {});
+	analog_session.stop_capture();
+
+	QMainWindow spectrum_window;
+	pv::views::spectrum::View spectrum(analog_session, false, &spectrum_window);
+	spectrum_window.setCentralWidget(&spectrum);
+	spectrum.set_source("A0");
+	spectrum_window.resize(760, 420);
+	spectrum_window.show();
+	QApplication::processEvents();
+	BOOST_CHECK(spectrum_window.grab().save(dir + "/spectrum_view.png"));
+	spectrum.setParent(nullptr);
+
+	QMainWindow xy_window;
+	pv::views::xy::View xy(analog_session, false, &xy_window);
+	xy_window.setCentralWidget(&xy);
+	xy.set_sources("A0", "A1");
+	xy_window.resize(480, 420);
+	xy_window.show();
+	QApplication::processEvents();
+	BOOST_CHECK(xy_window.grab().save(dir + "/xy_view.png"));
+	xy.setParent(nullptr);
 }
 
 BOOST_AUTO_TEST_CASE(EdgeJump)

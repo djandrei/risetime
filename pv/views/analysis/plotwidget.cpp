@@ -17,6 +17,7 @@
 
 #include "plotwidget.hpp"
 
+#include <cmath>
 #include <algorithm>
 
 #include <QApplication>
@@ -36,10 +37,27 @@ namespace views {
 namespace analysis {
 
 static const int MarginLeft = 70;
-static const int MarginRight = 15;
+static const int MarginRight = 45;
 static const int MarginTop = 15;
 static const int MarginBottom = 30;
 static const int GridLines = 5;
+
+static QString axis_label(double value, const QString &unit)
+{
+	static const struct { double factor; const char *prefix; } prefixes[] = {
+		{1e9, "G"}, {1e6, "M"}, {1e3, "k"}, {1, ""}, {1e-3, "m"}, {1e-6, "\u00b5"}};
+
+	const double magnitude = std::abs(value);
+	if ((magnitude == 0) || (unit == "dBV"))
+		return QString("%1 %2").arg(value, 0, 'g', 4).arg(unit);
+
+	for (const auto &entry : prefixes)
+		if (magnitude >= entry.factor)
+			return QString("%1 %2%3").arg(value / entry.factor, 0, 'g', 4)
+				.arg(QString::fromUtf8(entry.prefix), unit);
+
+	return QString("%1 %2").arg(value, 0, 'g', 4).arg(unit);
+}
 
 PlotWidget::PlotWidget(QWidget *parent) :
 	QWidget(parent),
@@ -115,12 +133,10 @@ void PlotWidget::paintEvent(QPaintEvent *event)
 		p.setPen(text_color);
 		p.drawText(QRectF(x - 50, area.bottom() + 4, 100, MarginBottom - 4),
 			Qt::AlignHCenter | Qt::AlignTop,
-			QString("%1 %2").arg(x_min_ + fraction * (x_max_ - x_min_), 0, 'g', 4)
-				.arg(x_unit_));
+			axis_label(x_min_ + fraction * (x_max_ - x_min_), x_unit_));
 		p.drawText(QRectF(0, y - 10, MarginLeft - 6, 20),
 			Qt::AlignRight | Qt::AlignVCenter,
-			QString("%1 %2").arg(y_min_ + fraction * (y_max_ - y_min_), 0, 'g', 4)
-				.arg(y_unit_));
+			axis_label(y_min_ + fraction * (y_max_ - y_min_), y_unit_));
 	}
 
 	if (points_.empty())

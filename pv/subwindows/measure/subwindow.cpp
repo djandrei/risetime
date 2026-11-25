@@ -22,6 +22,7 @@
 #include <cmath>
 #include <algorithm>
 
+#include <QScrollArea>
 #include <QCoreApplication>
 #include <QPlainTextEdit>
 #include <QGroupBox>
@@ -72,8 +73,11 @@ static QTableWidget* create_table(const QStringList &headers, QWidget *parent)
 {
 	QTableWidget *const table = new QTableWidget(0, headers.size(), parent);
 	table->setHorizontalHeaderLabels(headers);
+	table->horizontalHeader()->setSectionResizeMode(0,
+		QHeaderView::ResizeToContents);
 	table->horizontalHeader()->setStretchLastSection(true);
 	table->verticalHeader()->hide();
+	table->setMinimumHeight(110);
 	table->setEditTriggers(QAbstractItemView::NoEditTriggers);
 	table->setSelectionBehavior(QAbstractItemView::SelectRows);
 	table->setSelectionMode(QAbstractItemView::SingleSelection);
@@ -101,7 +105,16 @@ static QString edge_type_name(int type)
 SubWindow::SubWindow(Session &session, QWidget *parent) :
 	SubWindowBase(session, parent)
 {
-	QVBoxLayout *const layout = new QVBoxLayout(this);
+	QVBoxLayout *const outer_layout = new QVBoxLayout(this);
+	outer_layout->setContentsMargins(0, 0, 0, 0);
+	QScrollArea *const scroll_area = new QScrollArea(this);
+	scroll_area->setWidgetResizable(true);
+	scroll_area->setFrameShape(QFrame::NoFrame);
+	QWidget *const content = new QWidget(scroll_area);
+	scroll_area->setWidget(content);
+	outer_layout->addWidget(scroll_area);
+
+	QVBoxLayout *const layout = new QVBoxLayout(content);
 
 	QGroupBox *const distance_box = new QGroupBox(tr("Marker distances"), this);
 	QVBoxLayout *const distance_layout = new QVBoxLayout(distance_box);
@@ -186,6 +199,7 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	QVBoxLayout *const range_layout = new QVBoxLayout(range_box);
 	range_table_ = create_table({tr("Channel"), tr("Values")}, range_box);
 	range_table_->setWordWrap(true);
+	range_table_->setMinimumHeight(220);
 	range_layout->addWidget(range_table_);
 	layout->addWidget(range_box);
 
