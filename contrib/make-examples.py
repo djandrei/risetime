@@ -178,6 +178,35 @@ def can_example():
     return capture
 
 
+def i2s_example():
+    import math
+    capture = Capture(3, 0b000)
+    sck, ws, sd = 0, 1, 2
+    half = 4
+    bits = 16
+
+    words = []
+    for n in range(48):
+        left = int(12000 * math.sin(2 * math.pi * n / 24)) & 0xFFFF
+        right = int(6000 * math.sin(2 * math.pi * n / 12)) & 0xFFFF
+        words.append((0, left))
+        words.append((1, right))
+
+    capture.hold(200)
+    for index, (channel, word) in enumerate(words):
+        following = words[index + 1][0] if index + 1 < len(words) else 0
+        for bit in range(bits):
+            capture.set(sck, 0)
+            capture.set(ws, channel if bit < bits - 1 else following)
+            capture.set(sd, (word >> (bits - 1 - bit)) & 1)
+            capture.hold(half)
+            capture.set(sck, 1)
+            capture.hold(half)
+    capture.set(sck, 0)
+    capture.hold(200)
+    return capture
+
+
 def main():
     target = sys.argv[1]
     examples = {
@@ -185,6 +214,7 @@ def main():
         'i2c-eeprom': i2c_example(),
         'spi-flash': spi_example(),
         'can-frames': can_example(),
+        'i2s-audio': i2s_example(),
     }
 
     for name, capture in examples.items():

@@ -581,10 +581,11 @@ BOOST_AUTO_TEST_CASE(ExampleCaptures)
 {
 	qputenv("RISETIME_EXAMPLE_DIR", TEST_EXAMPLE_DIR);
 	const QStringList files = pv::util::example_capture_files();
-	BOOST_REQUIRE_EQUAL(files.size(), 4);
+	BOOST_REQUIRE_EQUAL(files.size(), 5);
 
 	const std::map<QString, unsigned int> channel_counts = {
-		{"can-frames", 1}, {"i2c-eeprom", 2}, {"spi-flash", 4}, {"uart-hello", 2}};
+		{"can-frames", 1}, {"i2c-eeprom", 2}, {"i2s-audio", 3},
+		{"spi-flash", 4}, {"uart-hello", 2}};
 
 	const shared_ptr<Backend> backend = sigrok::create_backend();
 	for (const QString &file : files) {
