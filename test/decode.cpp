@@ -284,8 +284,19 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 		return false;
 	};
 
+	const auto wait_until_decoded = [&](uint64_t count) {
+		for (int i = 0; i < 500; i++) {
+			QApplication::processEvents();
+			if (signal->get_decoded_sample_count(0, false) >= (int64_t)count)
+				return true;
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		return false;
+	};
+
 	signal->begin_decode();
 	BOOST_REQUIRE(wait_for(20));
+	BOOST_REQUIRE(wait_until_decoded(total));
 
 	auto all = data_annotations();
 	BOOST_CHECK_EQUAL(all.front().first, 1010u);
@@ -355,9 +366,12 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 	signal->set_decode_region(true, 3950, 2950);
 	BOOST_CHECK_EQUAL(signal->decode_region().first, 2950u);
 	BOOST_CHECK_EQUAL(signal->decode_region().second, 3950u);
+	BOOST_REQUIRE(wait_for(5));
+	BOOST_REQUIRE(wait_until_decoded(1000));
 
 	signal->set_decode_region(false, 0, 0);
 	BOOST_REQUIRE(wait_for(20));
+	BOOST_REQUIRE(wait_until_decoded(total));
 }
 
 BOOST_AUTO_TEST_CASE(AnnotationSearch)

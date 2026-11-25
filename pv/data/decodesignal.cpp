@@ -19,6 +19,7 @@
 
 #include "config.h"
 
+#include <chrono>
 #include <cstring>
 #include <forward_list>
 #include <limits>
@@ -52,6 +53,8 @@ namespace pv {
 namespace data {
 
 const double DecodeSignal::DecodeMargin = 1.0;
+
+static const std::chrono::milliseconds InterruptPollInterval(100);
 const double DecodeSignal::DecodeThreshold = 0.2;
 const int64_t DecodeSignal::DecodeChunkLength = 256 * 1024;
 
@@ -1296,7 +1299,7 @@ void DecodeSignal::logic_mux_proc()
 		if (input_segment_count == 0) {
 			// Wait for input data
 			unique_lock<mutex> logic_mux_lock(logic_mux_mutex_);
-			logic_mux_cond_.wait(logic_mux_lock);
+			logic_mux_cond_.wait_for(logic_mux_lock, InterruptPollInterval);
 		}
 	} while ((!logic_mux_interrupt_) && (input_segment_count == 0));
 
@@ -1368,12 +1371,12 @@ void DecodeSignal::logic_mux_proc()
 				} else {
 					// Wait for more input data if we're processing the currently last segment
 					unique_lock<mutex> logic_mux_lock(logic_mux_mutex_);
-					logic_mux_cond_.wait(logic_mux_lock);
+					logic_mux_cond_.wait_for(logic_mux_lock, InterruptPollInterval);
 				}
 			} else {
 				// Input segments aren't all complete yet but samples_to_process is 0, wait for more input data
 				unique_lock<mutex> logic_mux_lock(logic_mux_mutex_);
-				logic_mux_cond_.wait(logic_mux_lock);
+				logic_mux_cond_.wait_for(logic_mux_lock, InterruptPollInterval);
 			}
 		}
 	} while (!logic_mux_interrupt_);
@@ -1447,7 +1450,7 @@ void DecodeSignal::decode_proc()
 		if (logic_mux_data_->logic_segments().size() == 0) {
 			// Wait for input data
 			unique_lock<mutex> input_wait_lock(input_mutex_);
-			decode_input_cond_.wait(input_wait_lock);
+			decode_input_cond_.wait_for(input_wait_lock, InterruptPollInterval);
 		}
 	} while ((!decode_interrupt_) && (logic_mux_data_->logic_segments().size() == 0));
 
@@ -1536,12 +1539,12 @@ void DecodeSignal::decode_proc()
 
 					// Wait for more input data
 					unique_lock<mutex> input_wait_lock(input_mutex_);
-					decode_input_cond_.wait(input_wait_lock);
+					decode_input_cond_.wait_for(input_wait_lock, InterruptPollInterval);
 				}
 			} else {
 				// Input segment isn't complete yet but samples_to_process is 0, wait for more input data
 				unique_lock<mutex> input_wait_lock(input_mutex_);
-				decode_input_cond_.wait(input_wait_lock);
+				decode_input_cond_.wait_for(input_wait_lock, InterruptPollInterval);
 			}
 
 		}

@@ -50,7 +50,8 @@ ViewBase::ViewBase(Session &session, bool is_main_view, QMainWindow *parent) :
 	// Note: Place defaults in ViewBase::reset_view_state(), not here
 	QWidget(parent),
 	session_(session),
-	is_main_view_(is_main_view)
+	is_main_view_(is_main_view),
+	current_segment_(0)
 {
 	(void)parent;
 
