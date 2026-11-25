@@ -875,6 +875,12 @@ set(CPACK_RESOURCE_FILE_LICENSE ${CMAKE_CURRENT_SOURCE_DIR}/COPYING)
 set(CPACK_SOURCE_IGNORE_FILES ${CMAKE_CURRENT_BINARY_DIR} ".gitignore" ".git")
 set(CPACK_SOURCE_PACKAGE_FILE_NAME "${CMAKE_PROJECT_NAME}-${PV_VERSION_STRING}")
 set(CPACK_SOURCE_GENERATOR "TGZ")
+set(CPACK_PACKAGE_NAME "risetime")
+set(CPACK_PACKAGE_DESCRIPTION_SUMMARY "Logic analyzer and oscilloscope software")
+set(CPACK_PACKAGE_CONTACT "Risetime developers")
+set(CPACK_DEBIAN_PACKAGE_SECTION "electronics")
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "libsigrokcxx4t64 | libsigrokcxx4, libsigrokdecode4, sigrok-firmware-fx2lafw")
+set(CPACK_DEBIAN_FILE_NAME DEB-DEFAULT)
 
 include(CPack)
 
