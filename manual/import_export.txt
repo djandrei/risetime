@@ -8,12 +8,12 @@ very specific. For a list and details, make sure to check https://sigrok.org/wik
 
 The first step to importing data from a file is to know what format the data in the file is
 encoded in. There are common, not-so-common and outright exotic ways to represent data and sigrok
-tries to suit as many needs as it can. To see which formats your version of PulseView supports,
+tries to suit as many needs as it can. To see which formats your version of Risetime supports,
 just click on the small arrow next to the _Open_ button:
 
 image::pv_import.png[]
 
-After choosing the format that you want to use, PulseView will ask for the file name to open.
+After choosing the format that you want to use, Risetime will ask for the file name to open.
 Once you picked the file, you may be asked to specify the details of the format, if the input
 module requires them.
 

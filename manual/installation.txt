@@ -1,100 +1,48 @@
-[[installation,Installation]]
 == Installation
 
-PulseView can be run on Linux, Windows, Mac OS X or Android. For some platforms, we provide binary
-packages, for others we provide installers and for others we provide AppImage containers that
-you can run without the need to install anything. Check the https://sigrok.org/wiki/Downloads[sigrok download page]
-to see which option is available for your platform.
+Risetime is built from source. There are no binary packages yet.
 
-=== Linux
+=== Requirements
 
-On Linux, the usual way to install PulseView is to install the packages provided by your distro's
-package manager. However, sometimes only outdated packages are made available to you. In that case,
-you have two options:
+* libsigrok and its C++ bindings (0.5.2 or later), libsigrokdecode (0.5.2 or later)
+* Qt 6.2 or later (or Qt 5.3 or later) with the Svg module
+* glibmm, Boost, FFTW3, libzip, Python 3 with its development files
+* CMake and a C++17 compiler
 
-. https://sigrok.org/wiki/Downloads[Download] and use the AppImage which contains all required files and needs no installation:
-+
---
-[listing, subs="normal"]
-chmod u+x PulseView-NIGHTLY-x86_64.AppImage
-./PulseView-NIGHTLY-x86_64.AppImage
+=== Building
 
-Please be aware, however, that the AppImages are built every night, so they always contain
-the latest development changes. While we do try to keep the code base in a working state, it is sometimes
-unavoidable to introduce bugs that show up in the nightly builds. If you encounter something that is
-odd to you, please download and install the latest nightly and check if the issue still exists. If it
-does, feel free to https://sigrok.org/bugzilla/[file a bug].
+	cmake -B build
+	cmake --build build
+	cmake --install build
 
-No system files are changed, so if you decide that you no longer want to use PulseView, simply
-delete the AppImage. If you also want the stored settings gone, delete ~/.config/sigrok as well.
---
+Options that can be given to the first command:
 
-. Uninstall any sigrok packages from your package manager and build PulseView from source:
-+
---
-[listing, subs="normal"]
-_[install dependencies https://sigrok.org/wiki/Linux#Building[as listed on the wiki]]_
-mkdir ~/sr
-cd ~/sr
-wget -O sigrok-cross-linux "'https://sigrok.org/gitweb/?p=sigrok-util.git;a=blob_plain;f=cross-compile/linux/sigrok-cross-linux'"
-chmod u+x sigrok-cross-linux
-./sigrok-cross-linux
-export LD_LIBRARY_PATH=~/sr/lib
-~/sr/bin/pulseview
+[options="header",cols="1,3"]
+|===
+|Option|Effect
+|`-DENABLE_DSL=ON`|Build the backend for DreamSourceLab devices. Linux only.
+|`-DENABLE_AUTOMATION=ON`|Build the automation server. Needs Qt 6.4 or later with the Qt HttpServer module.
+|`-DENABLE_DECODE=OFF`|Build without protocol decoders and extensions.
+|`-DENABLE_TESTS=ON`|Build the test program.
+|===
 
-No system files are changed, so if you decide that you no longer want to use PulseView, simply
-delete the ~/sr directory. If you also want the stored settings gone, delete ~/.config/sigrok
-as well.
---
+The installation places the program, its protocol decoders, the example captures and the bundled
+extensions under the chosen prefix.
 
-[WARNING]
---
-If you don't install the PulseView distro packages (as is the case when using the AppImage or building
-from source), PulseView will not be able to access USB and serial port devices unless it's run as root.
-Since programs shouldn't be run as root unless absolutely necessary, we provide udev configuration files
-that allows PulseView access to those devices without being root.
+=== Access to devices on Linux
 
-Here's how you install them:
-[listing, subs="normal"]
-sudo bash
-cd /etc/udev/rules.d/
-wget -O 60-libsigrok.rules "'https://sigrok.org/gitweb/?p=libsigrok.git;a=blob_plain;f=contrib/60-libsigrok.rules'"
-wget -O 61-libsigrok-plugdev.rules "'https://sigrok.org/gitweb/?p=libsigrok.git;a=blob_plain;f=contrib/61-libsigrok-plugdev.rules'"
-wget -O 61-libsigrok-uaccess.rules "'https://sigrok.org/gitweb/?p=libsigrok.git;a=blob_plain;f=contrib/61-libsigrok-uaccess.rules'"
-sudo udevadm control --reload-rules
---
+A program that is not run as root can only use USB and serial devices if the system allows it.
+libsigrok ships udev rules for the devices it supports. For DreamSourceLab devices, Risetime
+installs the file `60-risetime-dreamsourcelab.rules`; copy it to `/etc/udev/rules.d` if you
+installed to a prefix that udev does not read, then reconnect the device.
 
-=== Windows
+=== Firmware for DreamSourceLab devices
 
-We offer installers for PulseView that contain everything you need to get started. Simply download
-them from the https://sigrok.org/wiki/Downloads[sigrok download page] and run them as any other Windows
-installer.
-Please be aware, however, that the Windows installers are built every night, so they always contain
-the latest development changes. While we do try to keep the code base in a working state, it is sometimes
-unavoidable to introduce bugs that show up in the nightly builds. If you encounter something that is
-odd to you, please download and install the latest nightly and check if the issue still exists. If it
-does, feel free to https://sigrok.org/bugzilla/[file a bug].
+DreamSourceLab devices need firmware and FPGA files that are not part of Risetime. Place them in
+`share/risetime/dsl-firmware` under the installation prefix, or name another directory in the
+environment variable `RISETIME_DSL_FIRMWARE_DIR`.
 
-After installation, you will find a program called Zadig in the start menu. By default, certain devices
-recognized by Windows will have drivers installed for them that PulseView cannot use. The purpose of
-Zadig is to let you change the driver Windows uses for a particular device - for most devices you'll need
-to choose WinUSB to use them with PulseView or the original proprietary Windows driver to use it with whatever
-other software you access the device with. More details are available https://sigrok.org/wiki/Windows[in the wiki].
+=== Uninstalling
 
-In case your device doesn't show up in PulseView and you can't find it with a scan either (see next
-chapter), check with Zadig whether the correct driver is assigned for the device.
-
-=== Mac OS X
-
-We offer DMG installers for PulseView that contain everything you need to get started. Simply download
-them from the https://sigrok.org/wiki/Downloads[sigrok download page] and run them.
-
-Please be aware, however, that the DMG installers are built every night, so they always contain
-the latest development changes. While we do try to keep the code base in a working state, it is sometimes
-unavoidable to introduce bugs that show up in the nightly builds. If you encounter something that is
-odd to you, please download and install the latest nightly and check if the issue still exists. If it
-does, feel free to https://sigrok.org/bugzilla/[file a bug].
-
-No system files are changed, so if you decide that you no longer want to use PulseView, simply
-delete the DMG file. If you also want the stored settings gone, delete
-~/Library/Preferences/pulseview.plist as well.
+Remove the installed files. Settings are kept in the directory `Risetime` of your configuration
+directory, and extensions you installed in the directory `Risetime` of your data directory.

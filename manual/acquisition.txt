@@ -1,20 +1,20 @@
 == Data Acquisition
 
-Working with PulseView follows a pattern:
+Working with Risetime follows a pattern:
 
 image::pv_nodevice.png[]
 <1> Open a new session
 <2> Select the device you want to work with:
 <3> Click "Run" to acquire signal data (waiting for a trigger first if you set one)
 
-When you start PulseView and no sessions are restored from the last time you used it, it will
+When you start Risetime and no sessions are restored from the last time you used it, it will
 come up with a session that has the demo device selected. That way, you can get to know the
 program even when you don't have any hardware to use it with.
 
 === Device Selection
 
 The device selector offers two methods to choose the device to use. If you click on the small
-arrow on the side, you see a list of devices PulseView has recognized. If the device you want
+arrow on the side, you see a list of devices Risetime has recognized. If the device you want
 to use is listed, you can just select it here.
 
 image::device_selector_dropdown.png[]
@@ -42,7 +42,7 @@ industry standard which is mainly used in professional equipment and the device 
 likely let you know that it supports VXI. If your device however is more of a hobbyist grade
 device, it's more likely that using raw TCP will be the correct choice.
 
-After you selected the appropriate options, clicking the scan button will make PulseView try
+After you selected the appropriate options, clicking the scan button will make Risetime try
 to connect to the device with the given settings. If successful, any device(s) found will be
 shown in the list box.
 
@@ -54,13 +54,13 @@ devices, such as ones that connect via serial port or Ethernet.
 [NOTE]
 To avoid having to manually enter the device configuration for a serial port or Ethernet
 device every time you want to use it and then having to scan for it, you can also use the
-command line parameter -d to have PulseView scan for it on startup.
+command line parameter -d to have Risetime scan for it on startup.
 
 You may then change the device configuration and/or start the data acquisition by clicking
 the "Run" button on the top left.
 
 When you run the acquisition, you'll notice that the newly captured data goes off-screen.
-This is to improve performance and let PulseView acquire the data without bogging down your
+This is to improve performance and let Risetime acquire the data without bogging down your
 CPU too much. If you find this inconvenient because you'd like to see what kind of data is
 coming in, you have three options:
 
@@ -72,7 +72,7 @@ Which method suits you best is up for you to decide.
 
 === Device Configuration
 
-In PulseView, the device configuration is done using these buttons:
+In Risetime, the device configuration is done using these buttons:
 
 image::pv_device_config.png[]
 <1> Device-specific settings
@@ -114,14 +114,14 @@ that the only triggers available to you are:
 Once you choose a trigger, the icon for the type you chose becomes visible on the right side of the
 trace view.
 
-When you click "Run" with a trigger configured, PulseView will wait for the device to trigger and
+When you click "Run" with a trigger configured, Risetime will wait for the device to trigger and
 send data before it can show anything. There is currently no frame limit, so if the device driver
-supports it, PulseView will continue arming the trigger and collecting data until you either click
+supports it, Risetime will continue arming the trigger and collecting data until you either click
 "Stop" or it runs out of memory.
 
 === Channel Groups
 
-Some devices share certain settings between a group of channels, which is why PulseView may show
+Some devices share certain settings between a group of channels, which is why Risetime may show
 the channels your device offers in groups. You can see which channels are grouped by looking at the
 dark gray bar on the left. If there is none, no channels are grouped.
 

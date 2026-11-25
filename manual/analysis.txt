@@ -17,7 +17,7 @@ scroll wheel of your mouse or the pinch/expand gestures on your touch panel.
 
 [NOTE]
 When a data capture is ongoing, the Zoom-to-Fit button stays active if you click it,
-meaning that PulseView automatically fits all data to the views until either the
+meaning that Risetime automatically fits all data to the views until either the
 capture is finished or the Zoom-to-Fit button is clicked again.
 If you want this feature but don't want to always have to click the button, you
 can enable the "Always Zoom-to-Fit" option in the settings.
@@ -50,7 +50,7 @@ the ruler or a signal trace.
 You can click on its label and you'll have the option to change its name, or
 drag it to reposition it.
 
-When you have multiple markers, you can have PulseView show you the time difference
+When you have multiple markers, you can have Risetime show you the time difference
 between the markers by hovering over one of them, like so:
 
 image::pv_marker_deltas.png[]
@@ -101,14 +101,14 @@ You can create multiple views by clicking on the "New View" button on the very
 left of the toolbar. These can be rearranged as you wish.
 
 ==== Session Saving/Restoring
-When closing PulseView, it automatically saves the sessions you currently have
+When closing Risetime, it automatically saves the sessions you currently have
 open, including the signal configuration and any protocol decoders you might
 have added. The next time you start it again, it'll be restored to its
 previous state.
 
 This metadata is also saved with every .sr file you save so that the next time
 you open the .sr file, your signal configurations, views and decoders are
-restored. These metadata files have the ending .pvs (PulseView Setup) and can
+restored. These metadata files have the ending .pvs (Risetime setup) and can
 be edited in any text editor if you wish to change something manually.
 
 Additionally, you can save or load this metadata at any time using the

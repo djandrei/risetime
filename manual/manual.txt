@@ -1,6 +1,6 @@
-PulseView User Manual
-=====================
-unreleased pulseview development snapshot, manual last changed 2020-02-29
+Risetime User Manual
+====================
+Risetime 0.1.0, manual last changed 2026-11-25
 :doctype: book
 :imagesdir: ./images
 :sectnums:
