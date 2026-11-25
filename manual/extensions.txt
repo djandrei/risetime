@@ -1,0 +1,41 @@
+== Extensions
+
+Extensions add measurements and protocol decoders. The _Extensions_ page of the settings lists
+them and can install an extension from a directory or a zip file, create one from a template,
+switch a measurement extension on or off, and remove an extension you installed.
+
+An extension is a directory with a file named `extension.json`:
+
+	{
+		"name": "Clock statistics",
+		"type": "measurement",
+		"input": "digital",
+		"entry": "measure.py",
+		"version": "1.0",
+		"description": "Frequency, period spread and duty cycle of a clock signal."
+	}
+
+`type` is `measurement` or `decoder`. For a measurement, `input` is `digital` or `analog` and
+`entry` names the Python file.
+
+=== Measurement extensions
+
+The entry file defines a function
+
+	def measure(data, samplerate):
+
+`data` holds the samples of the measured range: volts for an analog channel, 0 or 1 for a logic
+channel. At most one million samples are passed. The function returns a dictionary that maps
+names to numbers. The key `rules` may hold a list of dictionaries with `type` (`horizontal` or
+`vertical`), `value` and an optional `label`; they are listed with the result.
+
+Measurement extensions are added in the Measure panel and run in the background.
+
+=== Decoder extensions
+
+A decoder extension is a libsigrokdecode protocol decoder (`__init__.py` and `pd.py`) with an
+`extension.json` next to them. Decoder extensions are loaded when Risetime starts.
+
+=== Safety
+
+An extension is a program that runs with your rights. Install only extensions you trust.

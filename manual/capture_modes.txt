@@ -1,0 +1,50 @@
+== Capture Modes and Triggers
+
+=== Collect modes
+
+The tool bar offers three collect modes for hardware devices:
+
+* _Single_ captures once.
+* _Repetitive_ starts a new capture after each one has ended, with the chosen interval between
+  them. Each capture becomes a segment.
+* _Loop_ captures without an end and keeps only the newest samples. It is offered for devices
+  that can capture without a sample limit.
+
+_Instant_ (key `i`) captures once and ignores the trigger.
+
+=== Memory buffer and trimming
+
+_Buffer_ limits the memory a capture may use. In Loop mode and while a software trigger is
+waited for, the oldest samples are discarded when the limit is reached. In the other modes the
+capture stops with a message.
+
+_Keep last_ shortens a Loop capture to its most recent part when it ends.
+
+=== Glitch filter
+
+Each logic channel has a _Glitch filter_ width in its popup. Pulses shorter than the width are
+removed while the capture runs. The setting applies to the next capture; the removed pulses are
+not kept, so it cannot be undone afterwards.
+
+=== Trigger panel
+
+The Trigger panel (key `t`) offers, depending on the device:
+
+* _Simple trigger_: a condition per channel, set in the channel popups.
+* _Stage trigger_ and _Serial trigger_ on DreamSourceLab logic analyzers.
+* _Pulse trigger_: a high or low pulse on one channel with a minimum and/or maximum width,
+  optionally with other channels at given levels during the pulse.
+* _Protocol trigger_: the first annotation of a decoder that contains a text.
+
+Pulse and protocol triggers are evaluated by Risetime, not by the device. They need a device that
+can capture without a sample limit. The capture runs until the trigger fires, continues for the
+_after_ duration and is then cut to the _before_ and _after_ durations. The device's own trigger
+is not used at the same time.
+
+If a decoder cannot keep up with a Loop capture or a protocol trigger, the capture is stopped with
+a message.
+
+=== Device modes
+
+DreamSourceLab devices with several work modes show a mode selector: logic analyzer,
+oscilloscope and data acquisition. Changing the mode replaces the channels of the session.

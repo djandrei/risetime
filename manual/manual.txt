@@ -19,9 +19,15 @@ include::installation.txt[]
 
 include::acquisition.txt[]
 
+include::capture_modes.txt[]
+
 include::analysis.txt[]
 
+include::measurement.txt[]
+
 include::decoders.txt[]
+
+include::extensions.txt[]
 
 include::import_export.txt[]
 
