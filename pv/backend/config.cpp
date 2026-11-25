@@ -119,5 +119,48 @@ Glib::VariantContainerBase Configurable::config_list(ConfigId id) const
 	return require_item(*this, id)->list();
 }
 
+bool numeric_value(const Glib::VariantBase &value, double &number)
+{
+	GVariant *const v = const_cast<GVariant*>(value.gobj());
+	if (!v)
+		return false;
+
+	const GVariantClass type = g_variant_classify(v);
+	switch (type) {
+	case G_VARIANT_CLASS_BYTE: number = g_variant_get_byte(v); return true;
+	case G_VARIANT_CLASS_INT16: number = g_variant_get_int16(v); return true;
+	case G_VARIANT_CLASS_UINT16: number = g_variant_get_uint16(v); return true;
+	case G_VARIANT_CLASS_INT32: number = g_variant_get_int32(v); return true;
+	case G_VARIANT_CLASS_UINT32: number = g_variant_get_uint32(v); return true;
+	case G_VARIANT_CLASS_INT64: number = (double)g_variant_get_int64(v); return true;
+	case G_VARIANT_CLASS_UINT64: number = (double)g_variant_get_uint64(v); return true;
+	case G_VARIANT_CLASS_DOUBLE: number = g_variant_get_double(v); return true;
+	default: return false;
+	}
+}
+
+Glib::VariantBase numeric_variant_like(const Glib::VariantBase &current,
+	double number)
+{
+	GVariant *const v = const_cast<GVariant*>(current.gobj());
+	if (!v)
+		throw Error("The option has no value to take the type from");
+
+	GVariant *result = nullptr;
+	switch (g_variant_classify(v)) {
+	case G_VARIANT_CLASS_BYTE: result = g_variant_new_byte((guint8)number); break;
+	case G_VARIANT_CLASS_INT16: result = g_variant_new_int16((gint16)number); break;
+	case G_VARIANT_CLASS_UINT16: result = g_variant_new_uint16((guint16)number); break;
+	case G_VARIANT_CLASS_INT32: result = g_variant_new_int32((gint32)number); break;
+	case G_VARIANT_CLASS_UINT32: result = g_variant_new_uint32((guint32)number); break;
+	case G_VARIANT_CLASS_INT64: result = g_variant_new_int64((gint64)number); break;
+	case G_VARIANT_CLASS_UINT64: result = g_variant_new_uint64((guint64)number); break;
+	case G_VARIANT_CLASS_DOUBLE: result = g_variant_new_double(number); break;
+	default: throw Error("The option is not a number");
+	}
+
+	return Glib::VariantBase(result, false);
+}
+
 } // namespace backend
 } // namespace pv

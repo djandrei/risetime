@@ -27,6 +27,16 @@ using std::shared_ptr;
 namespace pv {
 namespace backend {
 
+std::vector<DeviceAction> Device::actions() const
+{
+	return std::vector<DeviceAction>();
+}
+
+void Device::run_action(const std::string &id)
+{
+	throw Error("The device has no action named " + id);
+}
+
 uint64_t Device::read_config(ConfigId id, uint64_t default_value) const
 {
 	const shared_ptr<ConfigItem> item = config_item(id);

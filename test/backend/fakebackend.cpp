@@ -212,6 +212,22 @@ void FakeDevice::start()
 	start_count++;
 }
 
+vector<backend::DeviceAction> FakeDevice::actions() const
+{
+	return action_list;
+}
+
+void FakeDevice::run_action(const string &id)
+{
+	for (const backend::DeviceAction &action : action_list)
+		if (action.id == id) {
+			actions_run.push_back(id);
+			return;
+		}
+
+	throw Error("The device has no action named " + id);
+}
+
 vector<DeviceMode> FakeDevice::modes() const
 {
 	return vector<DeviceMode>();

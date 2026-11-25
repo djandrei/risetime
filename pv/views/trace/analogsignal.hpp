@@ -113,6 +113,11 @@ private:
 
 	void paint_y_cursors(QPainter &p, int y, int left, int right);
 
+public:
+	bool trigger_level_volts(double &volts) const;
+
+private:
+
 	void paint_trace(QPainter &p,
 		const shared_ptr<pv::data::AnalogSegment> &segment,
 		int y, int left, const int64_t start, const int64_t end,

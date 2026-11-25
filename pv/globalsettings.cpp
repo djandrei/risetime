@@ -52,6 +52,7 @@ const QString GlobalSettings::Key_General_Language = "General_Language";
 const QString GlobalSettings::Key_General_Theme = "General_Theme";
 const QString GlobalSettings::Key_General_FontSize = "General_FontSize";
 const QString GlobalSettings::Key_View_DragToScroll = "View_DragToScroll";
+const QString GlobalSettings::Key_View_ScopeTriggerCentred = "View_ScopeTriggerCentred";
 const QString GlobalSettings::Key_View_AutoScrollInLoopMode = "View_AutoScrollInLoopMode";
 const QString GlobalSettings::Key_General_Style = "General_Style";
 const QString GlobalSettings::Key_General_SaveWithSetup = "General_SaveWithSetup";
@@ -126,6 +127,8 @@ void GlobalSettings::set_defaults_where_needed()
 		setValue(Key_General_FontSize, 0);
 	if (!contains(Key_View_DragToScroll))
 		setValue(Key_View_DragToScroll, true);
+	if (!contains(Key_View_ScopeTriggerCentred))
+		setValue(Key_View_ScopeTriggerCentred, false);
 	if (!contains(Key_View_AutoScrollInLoopMode))
 		setValue(Key_View_AutoScrollInLoopMode, true);
 

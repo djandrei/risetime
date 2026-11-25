@@ -430,6 +430,7 @@ set(pulseview_SOURCES
 	pv/data/mathsignal.cpp
 	pv/data/signalbase.cpp
 	pv/data/signaldata.cpp
+	pv/data/autoset.cpp
 	pv/data/glitchfilter.cpp
 	pv/extensions/extension.cpp
 	pv/data/softtrigger.cpp
@@ -447,6 +448,7 @@ set(pulseview_SOURCES
 	pv/dialogs/connect.cpp
 	pv/dialogs/inputoutputoptions.cpp
 	pv/dialogs/settings.cpp
+	pv/dialogs/calibration.cpp
 	pv/dialogs/storeprogress.cpp
 	pv/popups/deviceoptions.cpp
 	pv/popups/channels.cpp
@@ -497,6 +499,7 @@ set(pulseview_SOURCES
 	pv/widgets/exportmenu.cpp
 	pv/widgets/flowlayout.cpp
 	pv/widgets/importmenu.cpp
+	pv/widgets/configeditor.cpp
 	pv/widgets/popup.cpp
 	pv/widgets/popuptoolbutton.cpp
 	pv/widgets/sweeptimingwidget.cpp
@@ -523,6 +526,7 @@ set(pulseview_HEADERS
 	pv/dialogs/connect.hpp
 	pv/dialogs/inputoutputoptions.hpp
 	pv/dialogs/settings.hpp
+	pv/dialogs/calibration.hpp
 	pv/dialogs/storeprogress.hpp
 	pv/popups/channels.hpp
 	pv/popups/deviceoptions.hpp

@@ -36,6 +36,9 @@
 #include "util.hpp"
 
 #include "data/analog.hpp"
+#include "backend/config.hpp"
+#include "data/analogmeasure.hpp"
+#include "data/autoset.hpp"
 #include "data/analogsegment.hpp"
 #include "data/decode/decoder.hpp"
 #include "data/logic.hpp"
@@ -957,6 +960,18 @@ void Session::start_capture(function<void (const QString)> error_handler,
 
 	stop_capture();
 
+	if (GlobalSettings().value(
+		GlobalSettings::Key_View_ScopeTriggerCentred, false).toBool()) {
+		const shared_ptr<backend::ConfigItem> position =
+			find_option("horiz_triggerpos");
+		try {
+			if (position && position->can_set())
+				position->set(backend::numeric_variant_like(position->get(), 50));
+		} catch (Error &e) {
+			qWarning() << "Centring the trigger position failed:" << e.what();
+		}
+	}
+
 	// Check that at least one channel is enabled
 	if (device_->is_valid()) {
 		const auto channels = device_->channels();
@@ -1754,6 +1769,153 @@ uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample)
 	return kept_start;
 }
 
+shared_ptr<backend::ConfigItem> Session::find_option(const string &identifier,
+	const shared_ptr<Channel> &channel) const
+{
+	if (!device_ || !device_->is_valid())
+		return nullptr;
+
+	if (!channel) {
+		for (const shared_ptr<backend::ConfigItem> &item : device_->config_items())
+			if (item->identifier() == identifier)
+				return item;
+		return nullptr;
+	}
+
+	for (const shared_ptr<backend::ChannelGroup> &group : device_->channel_groups()) {
+		const auto channels = group->channels();
+		if (std::find(channels.begin(), channels.end(), channel) == channels.end())
+			continue;
+		for (const shared_ptr<backend::ConfigItem> &item : group->config_items())
+			if (item->identifier() == identifier)
+				return item;
+	}
+
+	return nullptr;
+}
+
+bool Session::capture_frame(QString &error)
+{
+	const CollectMode saved_mode = collect_mode_;
+	collect_mode_ = CollectSingle;
+
+	QString capture_error;
+	start_capture([&](QString message) { capture_error = message; });
+	if (sampling_thread_.joinable())
+		sampling_thread_.join();
+
+	collect_mode_ = saved_mode;
+
+	if (!capture_error.isEmpty()) {
+		error = capture_error;
+		return false;
+	}
+
+	return true;
+}
+
+bool Session::auto_set(QString &error)
+{
+	if (!device_ || !device_->is_valid() ||
+		!device_->capabilities().count(backend::Capability::AnalogTrigger)) {
+		error = tr("The device has no oscilloscope settings to adjust.");
+		return false;
+	}
+
+	struct Entry
+	{
+		shared_ptr<data::SignalBase> signal;
+		shared_ptr<backend::ConfigItem> vdiv;
+		vector<uint64_t> values;
+		double units_per_volt;
+	};
+
+	vector<Entry> entries;
+	for (const shared_ptr<data::SignalBase> &base : signalbases_) {
+		if ((base->type() != data::SignalBase::AnalogChannel) ||
+			!base->enabled() || !base->channel())
+			continue;
+
+		const shared_ptr<backend::ConfigItem> vdiv =
+			find_option("vdiv", base->channel());
+		if (!vdiv || !vdiv->can_set())
+			continue;
+
+		Entry entry = {base, vdiv, {}, 1000.0};
+		for (const auto &value : vdiv->named_values()) {
+			double number = 0;
+			if (backend::numeric_value(value.first, number))
+				entry.values.push_back((uint64_t)number);
+		}
+		if (entry.values.empty())
+			continue;
+
+		const shared_ptr<backend::ConfigItem> factor =
+			find_option("probe_factor", base->channel());
+		double factor_value = 1;
+		if (factor && backend::numeric_value(factor->get(), factor_value) &&
+			(factor_value > 0))
+			entry.units_per_volt = 1000.0 / factor_value;
+
+		entries.push_back(entry);
+	}
+
+	if (entries.empty()) {
+		error = tr("No enabled channel has a vertical scale to adjust.");
+		return false;
+	}
+
+	try {
+		for (const Entry &entry : entries)
+			entry.vdiv->set(backend::numeric_variant_like(entry.vdiv->get(),
+				*std::max_element(entry.values.begin(), entry.values.end())));
+
+		if (!capture_frame(error))
+			return false;
+
+		double shortest_period = 0;
+		for (const Entry &entry : entries) {
+			const auto &segments = entry.signal->analog_data()->analog_segments();
+			if (segments.empty())
+				continue;
+
+			const shared_ptr<data::AnalogSegment> segment = segments.back();
+			const uint64_t count = segment->get_sample_count();
+			if (count == 0)
+				continue;
+
+			vector<float> samples(count);
+			segment->get_samples(0, count, samples.data());
+			const data::analogmeasure::Measurements m =
+				data::analogmeasure::measure(samples.data(), samples.size(),
+					segment->samplerate());
+			if (!m.valid)
+				continue;
+
+			entry.vdiv->set(backend::numeric_variant_like(entry.vdiv->get(),
+				data::autoset::choose_vdiv(entry.values, m.v_peak_to_peak,
+					entry.units_per_volt)));
+
+			if (m.has_period && ((shortest_period == 0) ||
+				(m.period < shortest_period)))
+				shortest_period = m.period;
+		}
+
+		const shared_ptr<backend::ConfigItem> timebase = find_option("timebase");
+		if (timebase && timebase->can_set() && (shortest_period > 0))
+			timebase->set(backend::numeric_variant_like(timebase->get(),
+				data::autoset::choose_timebase(shortest_period, 10,
+					10000000000ULL)));
+	} catch (Error &e) {
+		error = e.what();
+		return false;
+	}
+
+	device_changed();
+
+	return capture_frame(error);
+}
+
 bool Session::delete_samples(DeleteMode mode, const util::Timestamp &first,
 	const util::Timestamp &second)
 {
@@ -2003,6 +2165,19 @@ void Session::feed_trigger()
 
 void Session::feed_frame_begin()
 {
+	if ((loop_capacity_ > 0) && (highest_segment_id_ >= 0)) {
+		lock_guard<recursive_mutex> lock(data_mutex_);
+
+		cur_logic_segment_.reset();
+		cur_analog_segments_.clear();
+		for (shared_ptr<data::SignalBase> sb : signalbases_)
+			sb->clear_sample_data();
+
+		highest_segment_id_ = -1;
+		segment_sample_count_.clear();
+		trigger_list_.clear();
+	}
+
 	frame_began_ = true;
 }
 

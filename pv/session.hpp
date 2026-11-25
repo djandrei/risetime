@@ -95,6 +95,7 @@ class SignalGroup;
 
 namespace backend {
 class Channel;
+class ConfigItem;
 class Device;
 class FileFormat;
 }
@@ -183,6 +184,11 @@ public:
 	void set_default_device();
 
 	void set_device_mode(int mode);
+
+	std::shared_ptr<backend::ConfigItem> find_option(const std::string &identifier,
+		const std::shared_ptr<backend::Channel> &channel = nullptr) const;
+
+	bool auto_set(QString &error);
 	bool using_file_device() const;
 
 	void load_init_file(const string &file_name, const string &format,
@@ -259,6 +265,7 @@ private:
 	void free_unused_memory();
 
 	uint64_t keep_sample_range(uint64_t start_sample, uint64_t end_sample);
+	bool capture_frame(QString &error);
 	void finish_software_capture(bool file_device);
 
 	void signal_new_segment();

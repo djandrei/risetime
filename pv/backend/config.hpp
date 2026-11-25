@@ -105,6 +105,11 @@ public:
 	Glib::VariantContainerBase config_list(ConfigId id) const;
 };
 
+bool numeric_value(const Glib::VariantBase &value, double &number);
+
+Glib::VariantBase numeric_variant_like(const Glib::VariantBase &current,
+	double number);
+
 } // namespace backend
 } // namespace pv
 

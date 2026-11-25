@@ -122,9 +122,15 @@ public:
 
 	bool set_continuous(bool enable) override;
 
+	std::vector<backend::DeviceAction> actions() const override;
+	void run_action(const std::string &id) override;
+
 	std::vector<backend::DeviceMode> modes() const override;
 	int mode() const override;
 	void set_mode(int id) override;
+
+	std::vector<backend::DeviceAction> action_list;
+	std::vector<std::string> actions_run;
 
 	bool is_open;
 	bool continuous;

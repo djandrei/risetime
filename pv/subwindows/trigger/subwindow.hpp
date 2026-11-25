@@ -29,6 +29,8 @@
 #include <pv/analysissetup.hpp>
 #include <pv/subwindows/subwindowbase.hpp>
 
+class QGroupBox;
+
 namespace pv {
 namespace subwindows {
 namespace trigger {
@@ -43,10 +45,12 @@ public:
 	int minimum_width() const override;
 
 	void store_setup();
+	void rebuild_scope_trigger();
 	void load_setup();
 
 private Q_SLOTS:
 	void on_kind_changed(int index);
+	void on_device_changed();
 	void on_stage_count_changed(int count);
 	void on_apply();
 
@@ -70,6 +74,7 @@ private:
 	QSpinBox *protocol_holdoff_;
 	QWidget *software_box_;
 	QSpinBox *software_before_, *software_after_;
+	QGroupBox *scope_box_;
 	QLabel *status_;
 };
 

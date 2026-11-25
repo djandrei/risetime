@@ -369,6 +369,10 @@ QWidget *Settings::get_view_settings_form(QWidget *parent) const
 		SLOT(on_view_dragToScroll_changed(int)));
 	trace_view_layout->addRow(tr("&Drag the view area to scroll"), cb);
 
+	cb = create_checkbox(GlobalSettings::Key_View_ScopeTriggerCentred,
+		SLOT(on_view_scopeTriggerCentred_changed(int)));
+	trace_view_layout->addRow(tr("Put the trigger in the &middle of oscilloscope captures"), cb);
+
 	cb = create_checkbox(GlobalSettings::Key_View_AllowVerticalDragging,
 		SLOT(on_view_allowVerticalDragging_changed(int)));
 	trace_view_layout->addRow(tr("Allow &vertical dragging in the view area"), cb);
@@ -949,6 +953,13 @@ void Settings::on_general_font_size_changed(int size)
 	settings.setValue(GlobalSettings::Key_General_FontSize,
 		((size > 0) && (size < 6)) ? 6 : size);
 	settings.apply_font_size();
+}
+
+void Settings::on_view_scopeTriggerCentred_changed(int state)
+{
+	GlobalSettings settings;
+	settings.setValue(GlobalSettings::Key_View_ScopeTriggerCentred,
+		state ? true : false);
 }
 
 void Settings::on_view_dragToScroll_changed(int state)

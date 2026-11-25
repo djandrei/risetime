@@ -19,6 +19,7 @@
 
 #include <QCheckBox>
 #include <QFormLayout>
+#include <QGroupBox>
 #include <QHeaderView>
 #include <QPushButton>
 #include <QVBoxLayout>
@@ -26,6 +27,8 @@
 #include <pv/session.hpp>
 #include <pv/backend/error.hpp>
 #include <pv/data/signalbase.hpp>
+#include <pv/backend/config.hpp>
+#include <pv/widgets/configeditor.hpp>
 
 namespace pv {
 namespace subwindows {
@@ -157,6 +160,11 @@ SubWindow::SubWindow(Session &session, QWidget *parent) :
 	software_form->addRow(tr("Record after the trigger"), software_after_);
 	layout->addWidget(software_box_);
 
+	scope_box_ = new QGroupBox(tr("Oscilloscope trigger (kept in the device)"), this);
+	new QFormLayout(scope_box_);
+	layout->addWidget(scope_box_);
+	connect(&session_, SIGNAL(device_changed()), this, SLOT(on_device_changed()));
+
 	QPushButton *const apply = new QPushButton(tr("Apply"), this);
 	layout->addWidget(apply);
 
@@ -266,6 +274,8 @@ void SubWindow::load_setup()
 	kind_->setCurrentIndex(setup.kind);
 	pages_->setCurrentIndex(setup.kind);
 	software_box_->setVisible(setup.kind >= TriggerSetupPulse);
+
+	rebuild_scope_trigger();
 }
 
 void SubWindow::store_setup()
@@ -295,6 +305,42 @@ void SubWindow::store_setup()
 	setup.protocol_holdoff_ms = protocol_holdoff_->value();
 	setup.software_before_ms = software_before_->value();
 	setup.software_after_ms = software_after_->value();
+}
+
+void SubWindow::on_device_changed()
+{
+	rebuild_scope_trigger();
+}
+
+void SubWindow::rebuild_scope_trigger()
+{
+	QFormLayout *const form = qobject_cast<QFormLayout*>(scope_box_->layout());
+	while (QLayoutItem *const entry = form->takeAt(0)) {
+		delete entry->widget();
+		delete entry;
+	}
+
+	int rows = 0;
+	const auto add = [&](const QString &label,
+		const std::shared_ptr<backend::ConfigItem> &item) {
+		if (!item)
+			return;
+		form->addRow(label, widgets::create_config_editor(item, scope_box_));
+		rows++;
+	};
+
+	add(tr("Source"), session_.find_option("trigger_source"));
+	add(tr("Slope"), session_.find_option("trigger_slope"));
+	add(tr("Position (%)"), session_.find_option("horiz_triggerpos"));
+	add(tr("Hold-off"), session_.find_option("trigger_holdoff"));
+	add(tr("Noise margin"), session_.find_option("trigger_margin"));
+
+	for (const std::shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if ((base->type() == data::SignalBase::AnalogChannel) && base->channel())
+			add(tr("Level of %1 (V)").arg(base->name()),
+				session_.find_option("trigger_level", base->channel()));
+
+	scope_box_->setVisible(rows > 0);
 }
 
 void SubWindow::on_kind_changed(int index)

@@ -60,6 +60,7 @@ public:
 	static const QString Key_General_StartAllSessions;
 	static const QString Key_General_FontSize;
 	static const QString Key_View_DragToScroll;
+	static const QString Key_View_ScopeTriggerCentred;
 	static const QString Key_View_AutoScrollInLoopMode;
 	static const QString Key_View_ZoomToFitDuringAcq;
 	static const QString Key_View_ZoomToFitAfterAcq;

@@ -56,6 +56,12 @@ enum class DeviceKind {
 	InputFile
 };
 
+struct DeviceAction
+{
+	std::string id;
+	std::string name;
+};
+
 struct DeviceMode
 {
 	int id;
@@ -98,6 +104,9 @@ public:
 	virtual void set_data_sink(DataSink *sink) = 0;
 
 	virtual bool set_continuous(bool enable) = 0;
+
+	virtual std::vector<DeviceAction> actions() const;
+	virtual void run_action(const std::string &id);
 
 	virtual std::vector<DeviceMode> modes() const = 0;
 	virtual int mode() const = 0;

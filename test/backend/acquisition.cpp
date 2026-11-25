@@ -26,6 +26,8 @@
 #include <boost/test/unit_test.hpp>
 
 #include <QApplication>
+#include <QDoubleSpinBox>
+#include <QPushButton>
 #include <QDir>
 #include <QFile>
 #include <QImage>
@@ -34,6 +36,9 @@
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/backend/config.hpp>
+#include <pv/widgets/configeditor.hpp>
+#include <pv/dialogs/calibration.hpp>
 #include <pv/views/trace/viewport.hpp>
 #include <pv/globalsettings.hpp>
 #include <pv/backend/device.hpp>
@@ -747,6 +752,53 @@ BOOST_AUTO_TEST_CASE(DeleteData)
 			BOOST_CHECK(flag->color() == QColor("#123456"));
 		}
 	BOOST_CHECK(found);
+}
+
+BOOST_AUTO_TEST_CASE(CalibrationDialogAndEditors)
+{
+	device->action_list = {{"calibration_auto", "Automatic calibration"},
+		{"calibration_save", "Save"}};
+
+	pv::dialogs::Calibration dialog(device);
+	QPushButton *const automatic =
+		dialog.findChild<QPushButton*>("calibration_auto");
+	QPushButton *const save = dialog.findChild<QPushButton*>("calibration_save");
+	BOOST_REQUIRE(automatic);
+	BOOST_REQUIRE(save);
+
+	automatic->click();
+	BOOST_CHECK(dialog.status().contains("Run a capture"));
+	save->click();
+	BOOST_CHECK(dialog.status() == "Done.");
+	BOOST_REQUIRE_EQUAL(device->actions_run.size(), 2u);
+	BOOST_CHECK_EQUAL(device->actions_run[0], "calibration_auto");
+	BOOST_CHECK_EQUAL(device->actions_run[1], "calibration_save");
+
+	BOOST_CHECK(!dialog.run("calibration_explode"));
+	BOOST_CHECK(dialog.status().startsWith("Failed"));
+	BOOST_CHECK_EQUAL(device->actions_run.size(), 2u);
+
+	const auto samplerate = session->find_option("samplerate");
+	BOOST_REQUIRE(samplerate);
+	QWidget parent;
+	QWidget *const editor =
+		pv::widgets::create_config_editor(samplerate, &parent);
+	QDoubleSpinBox *const spin = qobject_cast<QDoubleSpinBox*>(editor);
+	BOOST_REQUIRE(spin);
+	BOOST_CHECK(spin->objectName() == "samplerate");
+	BOOST_CHECK_EQUAL(spin->value(), 1000000.0);
+	spin->setValue(4000000);
+	BOOST_CHECK_EQUAL(device->read_config(ConfigId::Samplerate), 4000000u);
+	spin->setValue(1000000);
+
+	double number = 0;
+	BOOST_CHECK(numeric_value(Glib::Variant<guint16>::create(7), number));
+	BOOST_CHECK_EQUAL(number, 7.0);
+	BOOST_CHECK(!numeric_value(Glib::Variant<Glib::ustring>::create("x"), number));
+	BOOST_CHECK(numeric_variant_like(Glib::Variant<guint8>::create(1), 50)
+		.is_of_type(Glib::VariantType("y")));
+	BOOST_CHECK_THROW(numeric_variant_like(
+		Glib::Variant<bool>::create(true), 1), Error);
 }
 
 BOOST_AUTO_TEST_CASE(InstantCaptureIgnoresTrigger)

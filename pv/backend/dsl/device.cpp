@@ -17,6 +17,7 @@
 
 #include "internal.hpp"
 
+#include <cmath>
 #include <algorithm>
 #include <cassert>
 
@@ -73,6 +74,121 @@ const struct sr_channel* DslConfigItem::channel() const
 	}
 
 	return nullptr;
+}
+
+static void read_reference_range(unsigned int &ref_min, unsigned int &ref_max)
+{
+	ref_min = 1;
+	ref_max = 255;
+
+	GVariant *data = nullptr;
+	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_REF_MIN,
+		&data) == SR_OK) && data) {
+		ref_min = g_variant_get_uint32(data);
+		g_variant_unref(data);
+	}
+	data = nullptr;
+	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_REF_MAX,
+		&data) == SR_OK) && data) {
+		ref_max = g_variant_get_uint32(data);
+		g_variant_unref(data);
+	}
+}
+
+static bool readable_flag(int key)
+{
+	GVariant *data = nullptr;
+	if ((ds_get_actived_device_config(nullptr, nullptr, key, &data) != SR_OK) ||
+		!data)
+		return false;
+
+	g_variant_unref(data);
+	return true;
+}
+
+DslTriggerLevelItem::DslTriggerLevelItem(const DslDevice *device,
+	int channel_index, bool can_set) :
+	device_(device),
+	channel_index_(channel_index),
+	can_set_(can_set)
+{
+}
+
+ConfigId DslTriggerLevelItem::id() const
+{
+	return ConfigId::BackendSpecific;
+}
+
+string DslTriggerLevelItem::identifier() const
+{
+	return "trigger_level";
+}
+
+string DslTriggerLevelItem::description() const
+{
+	return "Trigger level (V)";
+}
+
+bool DslTriggerLevelItem::can_get() const
+{
+	return true;
+}
+
+bool DslTriggerLevelItem::can_set() const
+{
+	return can_set_;
+}
+
+bool DslTriggerLevelItem::can_list() const
+{
+	return false;
+}
+
+Glib::VariantBase DslTriggerLevelItem::get() const
+{
+	AnalogScale scale;
+	const struct sr_channel *channel = nullptr;
+	if (!device_->channel_scale(channel_index_, scale, &channel))
+		throw Error("The device is not open");
+
+	GVariant *data = nullptr;
+	if (ds_get_actived_device_config(channel, nullptr, SR_CONF_TRIGGER_VALUE,
+		&data) != SR_OK || !data)
+		throw Error("Reading the trigger level failed");
+	const unsigned int raw = g_variant_get_byte(data);
+	g_variant_unref(data);
+
+	return Glib::Variant<double>::create(scale.zero_value +
+		(scale.zero_count - raw) * scale.units_per_count);
+}
+
+void DslTriggerLevelItem::set(const Glib::VariantBase &value)
+{
+	if (!can_set_)
+		throw Error("The trigger level cannot be changed");
+	if (!value.is_of_type(Glib::VariantType("d")))
+		throw Error("The trigger level must be a number of volts");
+
+	AnalogScale scale;
+	const struct sr_channel *channel = nullptr;
+	if (!device_->channel_scale(channel_index_, scale, &channel) ||
+		(scale.units_per_count == 0))
+		throw Error("The device is not open");
+
+	const double volts =
+		Glib::VariantBase::cast_dynamic<Glib::Variant<double>>(value).get();
+	const double raw = scale.zero_count -
+		(volts - scale.zero_value) / scale.units_per_count;
+	const guint8 clamped = (guint8)std::min(std::max(std::lround(raw), 0L), 255L);
+
+	if (ds_set_actived_device_config(channel, nullptr, SR_CONF_TRIGGER_VALUE,
+		g_variant_new_byte(clamped)) != SR_OK)
+		throw Error("Setting the trigger level failed");
+}
+
+Glib::VariantContainerBase DslTriggerLevelItem::list() const
+{
+	throw Error("The trigger level has no value list");
 }
 
 ConfigId DslConfigItem::id() const
@@ -163,6 +279,27 @@ vector<pair<Glib::VariantBase, string>> DslConfigItem::named_values() const
 	if (key_ == SR_CONF_PROBE_COUPLING) {
 		result.emplace_back(Glib::Variant<guint8>::create(SR_DC_COUPLING), "DC");
 		result.emplace_back(Glib::Variant<guint8>::create(SR_AC_COUPLING), "AC");
+		return result;
+	}
+
+	if (key_ == SR_CONF_TRIGGER_SLOPE) {
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_RISING),
+			"Rising");
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_FALLING),
+			"Falling");
+		return result;
+	}
+
+	if (key_ == SR_CONF_TRIGGER_SOURCE) {
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_AUTO), "Auto");
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_CH0),
+			"Channel 0");
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_CH1),
+			"Channel 1");
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_CH0A1),
+			"Channel 0 and 1");
+		result.emplace_back(Glib::Variant<guint8>::create(DSO_TRIGGER_CH0O1),
+			"Channel 0 or 1");
 		return result;
 	}
 
@@ -491,20 +628,7 @@ void DslDevice::start()
 	stop_wanted_ = false;
 	end_sent_ = false;
 
-	ref_min_ = 1;
-	ref_max_ = 255;
-	GVariant *data = nullptr;
-	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_REF_MIN,
-		&data) == SR_OK) && data) {
-		ref_min_ = g_variant_get_uint32(data);
-		g_variant_unref(data);
-	}
-	data = nullptr;
-	if ((ds_get_actived_device_config(nullptr, nullptr, SR_CONF_REF_MAX,
-		&data) == SR_OK) && data) {
-		ref_max_ = g_variant_get_uint32(data);
-		g_variant_unref(data);
-	}
+	read_reference_range(ref_min_, ref_max_);
 }
 
 void DslDevice::run()
@@ -576,6 +700,13 @@ set<Capability> DslDevice::capabilities() const
 
 	if (modes().size() > 1)
 		result.insert(Capability::MultiMode);
+
+	if (scope_mode()) {
+		result.insert(Capability::AnalogTrigger);
+		result.insert(Capability::ContinuousCapture);
+		if (readable_flag(SR_CONF_ZERO))
+			result.insert(Capability::Calibration);
+	}
 
 	if (driver_name_ != "DSLogic")
 		return result;
@@ -702,7 +833,7 @@ void DslDevice::emit_analog(GSList *probes, const uint8_t *raw,
 		return;
 
 	if (scope_frame) {
-		if (frames_emitted_ > 0)
+		if ((frames_emitted_ > 0) && !continuous_)
 			return;
 
 		convert_analog_samples(raw, num_samples, scales, analog_buffer_);
@@ -712,7 +843,7 @@ void DslDevice::emit_analog(GSList *probes, const uint8_t *raw,
 		sink_->feed_frame_end();
 
 		frames_emitted_++;
-		if (!is_file_)
+		if (!is_file_ && !continuous_)
 			request_stop();
 		return;
 	}
@@ -738,12 +869,91 @@ bool DslDevice::set_continuous(bool enable)
 	if (enable && !capabilities().count(Capability::ContinuousCapture))
 		return false;
 
+	if (scope_mode()) {
+		continuous_ = enable;
+		return true;
+	}
+
 	if (ds_set_actived_device_config(nullptr, nullptr, SR_CONF_LOOP_MODE,
 		g_variant_new_boolean(enable)) != SR_OK)
 		return !enable;
 
 	continuous_ = enable;
 	return true;
+}
+
+bool DslDevice::scope_mode() const
+{
+	if (!active_)
+		return false;
+
+	for (GSList *l = ds_get_actived_device_channels(); l; l = l->next)
+		if (((const struct sr_channel*)l->data)->type == SR_CHANNEL_DSO)
+			return true;
+
+	return false;
+}
+
+bool DslDevice::channel_scale(int channel_index, AnalogScale &scale,
+	const struct sr_channel **channel) const
+{
+	if (!active_)
+		return false;
+
+	unsigned int ref_min = 1, ref_max = 255;
+	read_reference_range(ref_min, ref_max);
+
+	for (GSList *l = ds_get_actived_device_channels(); l; l = l->next) {
+		const struct sr_channel *const ch = (const struct sr_channel*)l->data;
+		if (ch->index != channel_index)
+			continue;
+
+		scale = scope_scale(ch->hw_offset, ch->vdiv, ch->vfactor, ref_min, ref_max);
+		*channel = ch;
+		return true;
+	}
+
+	return false;
+}
+
+static const std::pair<const char*, int> CalibrationActions[] = {
+	{"calibration_auto", SR_CONF_ZERO},
+	{"calibration_save", SR_CONF_ZERO_SET},
+	{"calibration_load", SR_CONF_ZERO_LOAD},
+	{"calibration_defaults", SR_CONF_ZERO_DEFAULT}
+};
+
+vector<DeviceAction> DslDevice::actions() const
+{
+	vector<DeviceAction> result;
+
+	if (!active_ || is_file_ || !scope_mode() || !readable_flag(SR_CONF_ZERO))
+		return result;
+
+	result.push_back({"calibration_auto", "Automatic calibration"});
+	result.push_back({"calibration_save", "Save the calibration in the device"});
+	result.push_back({"calibration_load", "Reload the saved calibration"});
+	result.push_back({"calibration_defaults", "Restore the factory calibration"});
+
+	return result;
+}
+
+void DslDevice::run_action(const string &id)
+{
+	if (!active_ || is_file_)
+		throw Error("The device is not open");
+
+	for (const std::pair<const char*, int> &action : CalibrationActions) {
+		if (id != action.first)
+			continue;
+
+		if (ds_set_actived_device_config(nullptr, nullptr, action.second,
+			g_variant_new_boolean(TRUE)) != SR_OK)
+			throw Error("The device refused the action " + id);
+		return;
+	}
+
+	throw Error("The device has no action named " + id);
 }
 
 void DslDevice::load_channels()
@@ -769,6 +979,8 @@ void DslDevice::load_channels()
 			{SR_CONF_PROBE_MAP_UNIT, "map_unit"},
 			{SR_CONF_PROBE_MAP_MIN, "map_min"},
 			{SR_CONF_PROBE_MAP_MAX, "map_max"},
+			{SR_CONF_PROBE_VGAIN, "calibration_gain"},
+			{SR_CONF_PROBE_PREOFF, "calibration_offset"},
 		};
 
 		vector<shared_ptr<ConfigItem>> items;
@@ -790,6 +1002,16 @@ void DslDevice::load_channels()
 			items.push_back(make_shared<DslConfigItem>(this,
 				ConfigId::BackendSpecific, option.first, option.second,
 				!is_file_, ch->index));
+		}
+
+		if (ch->type == SR_CHANNEL_DSO) {
+			GVariant *level = nullptr;
+			if ((ds_get_actived_device_config(ch, nullptr, SR_CONF_TRIGGER_VALUE,
+				&level) == SR_OK) && level) {
+				g_variant_unref(level);
+				items.push_back(make_shared<DslTriggerLevelItem>(this, ch->index,
+					!is_file_));
+			}
 		}
 
 		if (!items.empty())

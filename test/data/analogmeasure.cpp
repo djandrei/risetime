@@ -21,6 +21,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include <pv/data/analogmeasure.hpp>
+#include <pv/data/autoset.hpp>
 
 using std::vector;
 
@@ -245,6 +246,29 @@ BOOST_AUTO_TEST_CASE(UnitMappingValues)
 
 	mapping.input_max = 0;
 	BOOST_CHECK_CLOSE(mapping.map(3), 3.0, 1e-9);
+}
+
+BOOST_AUTO_TEST_CASE(AutoSetChoices)
+{
+	using pv::data::autoset::choose_timebase;
+	using pv::data::autoset::choose_vdiv;
+
+	const std::vector<uint64_t> vdivs = {2000, 10, 20, 50, 100, 200, 500, 1000};
+
+	BOOST_CHECK_EQUAL(choose_vdiv(vdivs, 3.0, 1000), 500u);
+	BOOST_CHECK_EQUAL(choose_vdiv(vdivs, 3.01, 1000), 1000u);
+	BOOST_CHECK_EQUAL(choose_vdiv(vdivs, 0.001, 1000), 10u);
+	BOOST_CHECK_EQUAL(choose_vdiv(vdivs, 500.0, 1000), 2000u);
+	BOOST_CHECK_EQUAL(choose_vdiv(vdivs, 0.0, 1000), 10u);
+	BOOST_CHECK_EQUAL(choose_vdiv({}, 1.0, 1000), 0u);
+	BOOST_CHECK_EQUAL(choose_vdiv(vdivs, 3000.0, 1), 500u);
+
+	BOOST_CHECK_EQUAL(choose_timebase(1e-3, 10, 1000000000), 500000u);
+	BOOST_CHECK_EQUAL(choose_timebase(1e-6, 10, 1000000000), 500u);
+	BOOST_CHECK_EQUAL(choose_timebase(3.4e-6, 10, 1000000000), 2000u);
+	BOOST_CHECK_EQUAL(choose_timebase(1e-12, 10, 1000000000), 10u);
+	BOOST_CHECK_EQUAL(choose_timebase(100.0, 10, 1000000000), 1000000000u);
+	BOOST_CHECK_EQUAL(choose_timebase(1e-3, 5000, 100000), 100000u);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

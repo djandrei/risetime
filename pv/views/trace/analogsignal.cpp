@@ -37,6 +37,9 @@
 #include <QString>
 
 #include "analogsignal.hpp"
+#include "pv/backend/config.hpp"
+#include "pv/backend/error.hpp"
+#include "pv/session.hpp"
 #include "logicsignal.hpp"
 #include "view.hpp"
 
@@ -357,6 +360,14 @@ void AnalogSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 		if (y_cursors_enabled_)
 			paint_y_cursors(p, y, pp.left(), pp.right());
 
+		double trigger_level = 0;
+		if (trigger_level_volts(trigger_level)) {
+			const float level_y = y - trigger_level * scale_;
+			p.setPen(QPen(base_->color(), 1, Qt::DotLine));
+			p.drawLine(QLineF(pp.left(), level_y, pp.right(), level_y));
+			p.drawText(QPointF(pp.right() - 16, level_y - 3), "T");
+		}
+
 		p.setPen(base_->color());
 		p.setFont(QApplication::font());
 
@@ -373,6 +384,23 @@ void AnalogSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 
 	if ((display_type_ == DisplayConverted) || (display_type_ == DisplayBoth))
 		LogicSignal::paint_fore(p, pp);
+}
+
+bool AnalogSignal::trigger_level_volts(double &volts) const
+{
+	if (!base_->channel())
+		return false;
+
+	const shared_ptr<pv::backend::ConfigItem> item =
+		session_.find_option("trigger_level", base_->channel());
+	if (!item)
+		return false;
+
+	try {
+		return pv::backend::numeric_value(item->get(), volts);
+	} catch (pv::backend::Error&) {
+		return false;
+	}
 }
 
 void AnalogSignal::paint_y_cursors(QPainter &p, int y, int left, int right)

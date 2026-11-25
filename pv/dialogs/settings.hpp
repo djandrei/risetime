@@ -74,6 +74,7 @@ private Q_SLOTS:
 	void on_general_save_with_setup_changed(int state);
 	void on_general_font_size_changed(int size);
 	void on_view_dragToScroll_changed(int state);
+	void on_view_scopeTriggerCentred_changed(int state);
 	void on_view_autoScrollInLoopMode_changed(int state);
 	void on_general_start_all_sessions_changed(int state);
 	void on_view_zoomToFitDuringAcq_changed(int state);

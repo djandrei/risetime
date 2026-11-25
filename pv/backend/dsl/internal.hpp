@@ -115,6 +115,29 @@ private:
 	bool enabled_;
 };
 
+class DslTriggerLevelItem : public ConfigItem
+{
+public:
+	DslTriggerLevelItem(const DslDevice *device, int channel_index, bool can_set);
+
+	ConfigId id() const override;
+	std::string identifier() const override;
+	std::string description() const override;
+
+	bool can_get() const override;
+	bool can_set() const override;
+	bool can_list() const override;
+
+	Glib::VariantBase get() const override;
+	void set(const Glib::VariantBase &value) override;
+	Glib::VariantContainerBase list() const override;
+
+private:
+	const DslDevice *device_;
+	int channel_index_;
+	bool can_set_;
+};
+
 class DslDevice : public Device
 {
 public:
@@ -159,6 +182,13 @@ public:
 	void set_data_sink(DataSink *sink) override;
 
 	bool set_continuous(bool enable) override;
+
+	std::vector<DeviceAction> actions() const override;
+	void run_action(const std::string &id) override;
+
+	bool scope_mode() const;
+	bool channel_scale(int channel_index, AnalogScale &scale,
+		const struct sr_channel **channel) const;
 
 	std::vector<DeviceMode> modes() const override;
 	int mode() const override;

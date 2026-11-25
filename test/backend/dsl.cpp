@@ -15,6 +15,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <cstdlib>
@@ -26,11 +27,18 @@
 #include <boost/test/unit_test.hpp>
 
 #include <QApplication>
+#include <QGroupBox>
+#include <QDoubleSpinBox>
+#include <QComboBox>
 #include <QDir>
 #include <QProcess>
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/views/trace/view.hpp>
+#include <pv/subwindows/trigger/subwindow.hpp>
+#include <pv/backend/config.hpp>
+#include <pv/globalsettings.hpp>
 #include <pv/storesession.hpp>
 #include <pv/backend/backend.hpp>
 #include <pv/backend/device.hpp>
@@ -661,6 +669,50 @@ BOOST_AUTO_TEST_CASE(DemoDeviceModes)
 		BOOST_CHECK_EQUAL(sink.samples[1].size(), 10000u);
 	}
 
+	BOOST_CHECK(device->capabilities().count(Capability::AnalogTrigger));
+	BOOST_CHECK(device->capabilities().count(Capability::ContinuousCapture));
+
+	shared_ptr<ConfigItem> level;
+	for (const auto &item : device->channel_groups()[0]->config_items())
+		if (item->identifier() == "trigger_level")
+			level = item;
+	BOOST_TEST_MESSAGE("trigger level item present: " << (level ? 1 : 0)
+		<< ", actions: " << device->actions().size());
+	if (level) {
+		const double before = Glib::VariantBase::cast_dynamic<
+			Glib::Variant<double>>(level->get()).get();
+		level->set(Glib::Variant<double>::create(before + 500.0));
+		const double after = Glib::VariantBase::cast_dynamic<
+			Glib::Variant<double>>(level->get()).get();
+		BOOST_CHECK_CLOSE(after, before + 500.0, 5.0);
+		level->set(Glib::Variant<double>::create(1e9));
+		BOOST_CHECK_GT(Glib::VariantBase::cast_dynamic<
+			Glib::Variant<double>>(level->get()).get(), after);
+		BOOST_CHECK_THROW(level->set(Glib::Variant<guint64>::create(1)), Error);
+		level->set(Glib::Variant<double>::create(before));
+	}
+
+	BOOST_CHECK_THROW(device->run_action("no_such_action"), Error);
+	for (const DeviceAction &action : device->actions())
+		BOOST_CHECK(!action.name.empty());
+
+	{
+		AnalogCollector sink;
+		device->set_data_sink(&sink);
+		BOOST_REQUIRE(device->set_continuous(true));
+		device->start();
+		std::thread runner([&]() { device->run(); });
+		std::this_thread::sleep_for(std::chrono::milliseconds(700));
+		device->stop();
+		runner.join();
+		device->set_continuous(false);
+		device->set_data_sink(nullptr);
+
+		BOOST_CHECK_GT(sink.frame_begins, 1);
+		BOOST_CHECK_EQUAL(sink.frame_begins, sink.frame_ends);
+		BOOST_CHECK_EQUAL(sink.ends, 1);
+	}
+
 	device->set_mode(2);
 	BOOST_CHECK_EQUAL(device->mode(), 2);
 	BOOST_REQUIRE_EQUAL(device->channels().size(), 2u);
@@ -718,8 +770,113 @@ BOOST_AUTO_TEST_CASE(SessionModeSwitch)
 	BOOST_CHECK_EQUAL(segments.front()->get_sample_count(), 10000u);
 	BOOST_CHECK(segments.front()->is_complete());
 
+	QString error;
+	BOOST_REQUIRE_MESSAGE(session.auto_set(error), error.toStdString());
+	for (const auto &base : session.signalbases()) {
+		const auto &frames = base->analog_data()->analog_segments();
+		BOOST_REQUIRE_EQUAL(frames.size(), 1u);
+		std::vector<float> samples(frames.back()->get_sample_count());
+		frames.back()->get_samples(0, samples.size(), samples.data());
+		const auto measured = pv::data::analogmeasure::measure(samples.data(),
+			samples.size(), frames.back()->samplerate());
+
+		const auto vdiv = session.find_option("vdiv", base->channel());
+		const auto factor = session.find_option("probe_factor", base->channel());
+		BOOST_REQUIRE(vdiv);
+		std::vector<uint64_t> values;
+		for (const auto &value : vdiv->named_values()) {
+			double number = 0;
+			BOOST_REQUIRE(numeric_value(value.first, number));
+			values.push_back((uint64_t)number);
+		}
+		double chosen = 0, factor_value = 1;
+		BOOST_REQUIRE(numeric_value(vdiv->get(), chosen));
+		if (factor)
+			numeric_value(factor->get(), factor_value);
+		BOOST_CHECK_GE(chosen * 10 * factor_value / 1000.0,
+			measured.v_peak_to_peak);
+		BOOST_CHECK_LT(chosen, (double)*std::max_element(values.begin(), values.end()));
+	}
+	BOOST_CHECK(!session.find_option("no_such_option"));
+
+	{
+		pv::subwindows::trigger::SubWindow panel(session);
+		QComboBox *const slope = panel.findChild<QComboBox*>("trigger_slope");
+		QDoubleSpinBox *const level =
+			panel.findChild<QDoubleSpinBox*>("trigger_level");
+		BOOST_REQUIRE(level);
+		BOOST_CHECK(!panel.findChild<QGroupBox*>()->isHidden());
+
+		QStringList editors;
+		for (const char *const name : {"trigger_source", "trigger_slope",
+			"horiz_triggerpos", "trigger_holdoff", "trigger_margin"})
+			if (panel.findChild<QWidget*>(name))
+				editors << name;
+		BOOST_TEST_MESSAGE("scope trigger editors: " <<
+			editors.join(",").toStdString());
+		BOOST_CHECK(editors.contains("horiz_triggerpos"));
+		BOOST_CHECK_EQUAL(slope != nullptr,
+			session.find_option("trigger_slope") != nullptr);
+		if (slope) {
+			BOOST_CHECK_EQUAL(slope->count(), 2);
+			BOOST_CHECK(slope->itemText(1) == "Falling");
+			Q_EMIT slope->activated(1);
+		}
+
+		const auto level_item = session.find_option("trigger_level",
+			session.signalbases().front()->channel());
+		level->setValue(level->value() + 800.0);
+		double stored = 0;
+		BOOST_REQUIRE(numeric_value(level_item->get(), stored));
+		BOOST_CHECK_CLOSE(stored, level->value(), 5.0);
+
+		const auto view = make_shared<pv::views::trace::View>(session, true);
+		session.register_view(view);
+		view->resize(800, 300);
+		view->show();
+		QApplication::processEvents();
+		BOOST_CHECK(!view->grab().isNull());
+		session.deregister_view(view);
+	}
+
+	session.set_collect_mode(pv::Session::CollectLoop);
+	error.clear();
+	session.start_capture([&](QString message) { error = message; });
+	std::this_thread::sleep_for(std::chrono::milliseconds(800));
+	const bool still_running =
+		(session.get_capture_state() != pv::Session::Stopped);
+	session.stop_capture();
+	BOOST_CHECK(error.isEmpty());
+	BOOST_CHECK(still_running);
+	BOOST_REQUIRE_EQUAL(session.signalbases().front()->analog_data()
+		->analog_segments().size(), 1u);
+	BOOST_CHECK_GT(session.signalbases().front()->analog_data()
+		->analog_segments().front()->get_sample_count(), 0u);
+	session.set_collect_mode(pv::Session::CollectSingle);
+
+	const auto position = session.find_option("horiz_triggerpos");
+	if (position) {
+		position->set(numeric_variant_like(position->get(), 20));
+		pv::GlobalSettings().setValue(
+			pv::GlobalSettings::Key_View_ScopeTriggerCentred, true);
+		session.start_capture([](QString) {});
+		std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		session.stop_capture();
+		double value = 0;
+		BOOST_REQUIRE(numeric_value(position->get(), value));
+		BOOST_CHECK_EQUAL(value, 50.0);
+		pv::GlobalSettings().setValue(
+			pv::GlobalSettings::Key_View_ScopeTriggerCentred, false);
+	}
+	BOOST_TEST_MESSAGE("trigger position option present: " << (position ? 1 : 0));
+
 	session.set_device_mode(0);
 	BOOST_CHECK_EQUAL(session.signalbases().size(), 16u);
+	BOOST_CHECK(!session.auto_set(error));
+	{
+		pv::subwindows::trigger::SubWindow panel(session);
+		BOOST_CHECK(!panel.findChild<QComboBox*>("trigger_slope"));
+	}
 }
 
 BOOST_AUTO_TEST_CASE(SessionLoadsDslAndSavesSr)

@@ -152,6 +152,8 @@ private Q_SLOTS:
 	void on_memory_limit_changed(int megabytes);
 	void on_trim_after_stop_changed(double seconds);
 	void on_instant_clicked();
+	void on_auto_set_clicked();
+	void on_calibration_clicked();
 	void on_duration_clicked();
 	void on_trigger_clicked();
 	void on_search_clicked();
@@ -202,6 +204,8 @@ private:
 	QToolButton *measure_button_;
 	QToolButton *trigger_button_;
 	QToolButton *instant_button_;
+	QToolButton *auto_set_button_, *calibration_button_;
+	QAction *auto_set_action_, *calibration_action_;
 	QToolButton *duration_button_;
 	QComboBox *collect_mode_;
 	QComboBox *device_mode_;

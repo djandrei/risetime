@@ -39,6 +39,7 @@
 
 #include <pv/data/mathsignal.hpp>
 #include <pv/devicemanager.hpp>
+#include <pv/dialogs/calibration.hpp>
 #include <pv/dialogs/connect.hpp>
 #include <pv/dialogs/inputoutputoptions.hpp>
 #include <pv/dialogs/storeprogress.hpp>
@@ -118,6 +119,8 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	measure_button_(new QToolButton()),
 	trigger_button_(new QToolButton()),
 	instant_button_(new QToolButton()),
+	auto_set_button_(new QToolButton()),
+	calibration_button_(new QToolButton()),
 	duration_button_(new QToolButton()),
 	collect_mode_(new QComboBox()),
 	device_mode_(new QComboBox()),
@@ -302,6 +305,16 @@ MainBar::MainBar(Session &session, QWidget *parent, pv::views::trace::View *view
 	instant_button_->setToolTip(tr("Capture now, ignoring the trigger"));
 	instant_button_->setShortcut(QKeySequence(Qt::Key_I));
 	connect(instant_button_, SIGNAL(clicked()), this, SLOT(on_instant_clicked()));
+
+	auto_set_button_->setText(tr("Auto"));
+	auto_set_button_->setToolTip(tr("Choose the vertical scales and the time "
+		"base from the signal"));
+	connect(auto_set_button_, SIGNAL(clicked()), this, SLOT(on_auto_set_clicked()));
+
+	calibration_button_->setText(tr("Calibrate"));
+	calibration_button_->setToolTip(tr("Calibration of the oscilloscope inputs"));
+	connect(calibration_button_, SIGNAL(clicked()),
+		this, SLOT(on_calibration_clicked()));
 
 	duration_button_->setToolTip(tr("Capture duration; click to enter a duration"));
 	connect(duration_button_, SIGNAL(clicked()), this, SLOT(on_duration_clicked()));
@@ -1058,6 +1071,8 @@ void MainBar::add_toolbar_widgets()
 	memory_limit_action_ = addWidget(memory_limit_);
 	trim_after_stop_action_ = addWidget(trim_after_stop_);
 	instant_action_ = addWidget(instant_button_);
+	auto_set_action_ = addWidget(auto_set_button_);
+	calibration_action_ = addWidget(calibration_button_);
 	trigger_action_ = addWidget(trigger_button_);
 #ifdef ENABLE_DECODE
 	addSeparator();
@@ -1089,9 +1104,13 @@ void MainBar::update_capture_mode_widgets()
 	device_mode_action_->setVisible(modes.size() > 1);
 
 	bool can_loop = false, has_trigger = false, advanced_trigger = false;
+	bool scope = false, calibration = false;
 	if (hardware && device->is_valid()) {
 		try {
 			const auto capabilities = device->capabilities();
+			scope = capabilities.count(backend::Capability::AnalogTrigger) > 0;
+			calibration = (capabilities.count(backend::Capability::Calibration) > 0) ||
+				!device->actions().empty();
 			can_loop = capabilities.count(backend::Capability::ContinuousCapture) > 0;
 			advanced_trigger =
 				(capabilities.count(backend::Capability::StageTrigger) > 0) ||
@@ -1122,7 +1141,9 @@ void MainBar::update_capture_mode_widgets()
 	trim_after_stop_action_->setVisible(hardware && can_loop);
 
 	instant_action_->setVisible(hardware && has_trigger);
-	trigger_action_->setVisible(hardware && (advanced_trigger || can_loop));
+	auto_set_action_->setVisible(hardware && scope);
+	calibration_action_->setVisible(hardware && calibration);
+	trigger_action_->setVisible(hardware && (advanced_trigger || can_loop || scope));
 
 	update_duration_button();
 }
@@ -1164,6 +1185,22 @@ void MainBar::on_memory_limit_changed(int megabytes)
 void MainBar::on_trim_after_stop_changed(double seconds)
 {
 	session_.set_trim_after_stop((int)(seconds * 1000 + 0.5));
+}
+
+void MainBar::on_auto_set_clicked()
+{
+	QString error;
+	if (!session_.auto_set(error))
+		QMessageBox::warning(this, tr("Auto"), error);
+}
+
+void MainBar::on_calibration_clicked()
+{
+	if (!session_.device())
+		return;
+
+	dialogs::Calibration dialog(session_.device(), this);
+	dialog.exec();
 }
 
 void MainBar::on_instant_clicked()
