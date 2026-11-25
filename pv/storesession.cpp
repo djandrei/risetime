@@ -17,6 +17,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cstring>
 #include <cassert>
 
 #include "storesession.hpp"
@@ -73,6 +74,27 @@ StoreSession::StoreSession(const string &file_name,
 StoreSession::~StoreSession()
 {
 	wait();
+}
+
+void StoreSession::set_decimation(uint64_t ratio)
+{
+	decimation_ = std::max(ratio, (uint64_t)1);
+}
+
+uint64_t StoreSession::decimate(uint8_t *data, uint64_t sample_count,
+	unsigned int unit_size, uint64_t first_index, uint64_t ratio)
+{
+	if (ratio <= 1)
+		return sample_count;
+
+	uint64_t kept = 0;
+	for (uint64_t i = 0; i < sample_count; i++)
+		if ((first_index + i) % ratio == 0) {
+			memmove(data + kept * unit_size, data + i * unit_size, unit_size);
+			kept++;
+		}
+
+	return kept;
 }
 
 pair<int, int> StoreSession::progress() const
@@ -175,7 +197,8 @@ bool StoreSession::start()
 	try {
 		writer_ = session_.device_manager().file_backend().create_writer(
 			output_format_, file_name_, session_.device(), options_,
-			any_segment->samplerate(), session_.get_acquisition_start_time());
+			any_segment->samplerate() / decimation_,
+			session_.get_acquisition_start_time());
 	} catch (Error& error) {
 		error_ = tr("Error while saving: ") + error.what();
 		return false;
@@ -242,6 +265,8 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 	const unsigned int samples_per_block =
 		min(asamples_per_block, lsamples_per_block);
 
+	const uint64_t first_stored_sample = start_sample_;
+
 	while (!interrupt_ && sample_count_) {
 		progress_updated();
 
@@ -256,7 +281,10 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 				float *adata = new float[packet_len];
 				asegment->get_samples(start_sample_, start_sample_ + packet_len, adata);
 
-				writer_->send_analog(achannel, adata, packet_len);
+				const uint64_t kept = decimate((uint8_t*)adata, packet_len,
+					sizeof(float), start_sample_ - first_stored_sample, decimation_);
+				if (kept > 0)
+					writer_->send_analog(achannel, adata, kept);
 				delete[] adata;
 			}
 
@@ -265,7 +293,10 @@ void StoreSession::store_proc(vector< shared_ptr<data::SignalBase> > achannel_li
 				uint8_t* ldata = new uint8_t[data_size];
 				lsegment->get_samples(start_sample_, start_sample_ + packet_len, ldata);
 
-				writer_->send_logic(ldata, data_size, lunit_size);
+				const uint64_t kept = decimate(ldata, packet_len, lunit_size,
+					start_sample_ - first_stored_sample, decimation_);
+				if (kept > 0)
+					writer_->send_logic(ldata, kept * lunit_size, lunit_size);
 				delete[] ldata;
 			}
 		} catch (Error& error) {

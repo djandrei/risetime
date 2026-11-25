@@ -100,7 +100,22 @@ bool CustomFilterProxyModel::filterAcceptsRow(int sourceRow,
 		result = !entirely_outside_of_range;
 	}
 
+	if (result && !text_filter_.isEmpty()) {
+		result = false;
+		for (int column = 2; column <= 5; column++)
+			if (sourceModel()->data(sourceModel()->index(sourceRow, column),
+				Qt::DisplayRole).toString().contains(text_filter_,
+					Qt::CaseInsensitive))
+				result = true;
+	}
+
 	return result;
+}
+
+void CustomFilterProxyModel::set_text_filter(const QString &text)
+{
+	text_filter_ = text;
+	invalidateFilter();
 }
 
 void CustomFilterProxyModel::set_sample_range(uint64_t start_sample,
@@ -181,6 +196,17 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 	toolbar->addWidget(view_mode_selector_);
 	toolbar->addSeparator();
 	toolbar->addWidget(hide_hidden_cb_);
+	toolbar->addSeparator();
+
+	filter_edit_ = new QLineEdit(toolbar);
+	filter_edit_->setPlaceholderText(tr("Filter"));
+	filter_edit_->setClearButtonEnabled(true);
+	toolbar->addWidget(filter_edit_);
+	connect(filter_edit_, SIGNAL(textChanged(const QString&)),
+		this, SLOT(on_filter_changed(const QString&)));
+
+	iso_time_cb_ = new QCheckBox(tr("ISO 8601 times in export"), toolbar);
+	toolbar->addWidget(iso_time_cb_);
 	toolbar->addSeparator();
 
 	search_edit_ = new QLineEdit(toolbar);
@@ -379,6 +405,81 @@ void View::update_data()
 	model_->set_signal_and_segment(signal_, current_segment_);
 }
 
+void View::set_text_filter(const QString &text)
+{
+	filter_edit_->setText(text);
+}
+
+void View::on_filter_changed(const QString &text)
+{
+	filter_proxy_model_->set_text_filter(text);
+}
+
+void View::write_csv(QTextStream &out_stream, unsigned int save_type,
+	bool iso_time) const
+{
+	const bool save_all = !table_view_->selectionModel()->hasSelection();
+
+	if (save_all)
+		table_view_->selectAll();
+
+	// Write out header columns in visual order, not logical order
+	for (int i = 0; i < table_view_->horizontalHeader()->count(); i++) {
+		int column = table_view_->horizontalHeader()->logicalIndex(i);
+
+		if (table_view_->horizontalHeader()->isSectionHidden(column))
+			continue;
+
+		const QString title = filter_proxy_model_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString();
+
+		if (save_type == SaveTypeCSVEscaped)
+			out_stream << title;
+		else
+			out_stream << '"' << title << '"';
+
+		if (i < (table_view_->horizontalHeader()->count() - 1))
+			out_stream << ",";
+	}
+	out_stream << '\r' << '\n';
+
+
+	QModelIndexList selected_rows = table_view_->selectionModel()->selectedRows();
+
+	for (int i = 0; i < selected_rows.size(); i++) {
+		const int row = selected_rows.at(i).row();
+
+		// Write out columns in visual order, not logical order
+		for (int c = 0; c < table_view_->horizontalHeader()->count(); c++) {
+			const int column = table_view_->horizontalHeader()->logicalIndex(c);
+
+			if (table_view_->horizontalHeader()->isSectionHidden(column))
+				continue;
+
+			const QModelIndex idx = filter_proxy_model_->index(row, column);
+			QString s = filter_proxy_model_->data(idx, Qt::DisplayRole).toString();
+			if (iso_time && (column == 1))
+				s = pv::util::format_iso8601(
+					session_.acquisition_start_microseconds(),
+					pv::util::Timestamp(filter_proxy_model_->data(
+						filter_proxy_model_->index(row, 0),
+						Qt::DisplayRole).toULongLong()) / session_.get_samplerate());
+
+			if (save_type == SaveTypeCSVEscaped)
+				out_stream << s.replace(",", "\\,");
+			else
+				out_stream << '"' << s.replace("\"", "\"\"") << '"';
+
+			if (c < (table_view_->horizontalHeader()->count() - 1))
+				out_stream << ",";
+		}
+
+		out_stream << '\r' << '\n';
+	}
+
+	if (save_all)
+		table_view_->clearSelection();
+}
+
 void View::save_data_as_csv(unsigned int save_type) const
 {
 	// Note: We try to follow RFC 4180 (https://tools.ietf.org/html/rfc4180)
@@ -388,8 +489,6 @@ void View::save_data_as_csv(unsigned int save_type) const
 
 	if (!signal_)
 		return;
-
-	const bool save_all = !table_view_->selectionModel()->hasSelection();
 
 	GlobalSettings settings;
 	const QString dir = settings.value("MainWindow/SaveDirectory").toString();
@@ -404,62 +503,10 @@ void View::save_data_as_csv(unsigned int save_type) const
 	if (file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 		QTextStream out_stream(&file);
 
-		if (save_all)
-			table_view_->selectAll();
+		write_csv(out_stream, save_type, iso_time_cb_->isChecked());
 
-		// Write out header columns in visual order, not logical order
-		for (int i = 0; i < table_view_->horizontalHeader()->count(); i++) {
-			int column = table_view_->horizontalHeader()->logicalIndex(i);
-
-			if (table_view_->horizontalHeader()->isSectionHidden(column))
-				continue;
-
-			const QString title = filter_proxy_model_->headerData(column, Qt::Horizontal, Qt::DisplayRole).toString();
-
-			if (save_type == SaveTypeCSVEscaped)
-				out_stream << title;
-			else
-				out_stream << '"' << title << '"';
-
-			if (i < (table_view_->horizontalHeader()->count() - 1))
-				out_stream << ",";
-		}
-		out_stream << '\r' << '\n';
-
-
-		QModelIndexList selected_rows = table_view_->selectionModel()->selectedRows();
-
-		for (int i = 0; i < selected_rows.size(); i++) {
-			const int row = selected_rows.at(i).row();
-
-			// Write out columns in visual order, not logical order
-			for (int c = 0; c < table_view_->horizontalHeader()->count(); c++) {
-				const int column = table_view_->horizontalHeader()->logicalIndex(c);
-
-				if (table_view_->horizontalHeader()->isSectionHidden(column))
-					continue;
-
-				const QModelIndex idx = filter_proxy_model_->index(row, column);
-				QString s = filter_proxy_model_->data(idx, Qt::DisplayRole).toString();
-
-				if (save_type == SaveTypeCSVEscaped)
-					out_stream << s.replace(",", "\\,");
-				else
-					out_stream << '"' << s.replace("\"", "\"\"") << '"';
-
-				if (c < (table_view_->horizontalHeader()->count() - 1))
-					out_stream << ",";
-			}
-
-			out_stream << '\r' << '\n';
-		}
-
-		if (out_stream.status() == QTextStream::Ok) {
-			if (save_all)
-				table_view_->clearSelection();
-
+		if (out_stream.status() == QTextStream::Ok)
 			return;
-		}
 	}
 
 	QMessageBox msg(parent_);

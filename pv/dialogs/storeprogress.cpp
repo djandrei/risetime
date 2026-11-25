@@ -40,12 +40,14 @@ StoreProgress::StoreProgress(const QString &file_name,
 	const shared_ptr<backend::FileFormat> output_format,
 	const map<string, VariantBase> &options,
 	const pair<uint64_t, uint64_t> sample_range,
-	const Session &session, QWidget *parent) :
+	const Session &session, QWidget *parent, uint64_t decimation) :
 	QProgressDialog(tr("Saving..."), tr("Cancel"), 0, 0, parent),
 	session_(file_name.toStdString(), output_format, options, sample_range,
 		session),
 	showing_error_(false)
 {
+	session_.set_decimation(decimation);
+
 	connect(&session_, SIGNAL(progress_updated()),
 		this, SLOT(on_progress_updated()));
 	connect(&session_, SIGNAL(store_successful()),

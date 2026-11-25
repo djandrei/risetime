@@ -36,6 +36,8 @@
 #include "pv/views/viewbase.hpp"
 #include "pv/data/decodesignal.hpp"
 
+class QTextStream;
+
 namespace pv {
 class Session;
 
@@ -121,12 +123,15 @@ public:
 
 	void enable_range_filtering(bool value);
 
+	void set_text_filter(const QString &text);
+
 protected:
 	bool filterAcceptsRow(int sourceRow, const QModelIndex &sourceParent) const override;
 
 private:
 	uint64_t range_start_sample_, range_end_sample_;
 	bool range_filtering_enabled_;
+	QString text_filter_;
 };
 
 
@@ -172,6 +177,10 @@ public:
 	virtual void save_settings(QSettings &settings) const;
 	virtual void restore_settings(QSettings &settings);
 
+	void set_text_filter(const QString &text);
+	void write_csv(QTextStream &out_stream, unsigned int save_type,
+		bool iso_time) const;
+
 private:
 	void reset_data();
 	void update_data();
@@ -183,6 +192,7 @@ private:
 private Q_SLOTS:
 	void on_selected_decoder_changed(int index);
 	void on_hide_hidden_changed(bool checked);
+	void on_filter_changed(const QString &text);
 	void on_search_next();
 	void on_search_previous();
 	void on_view_mode_changed(int index);
@@ -213,6 +223,8 @@ private:
 	QComboBox* decoder_selector_;
 	QCheckBox* hide_hidden_cb_;
 	QLineEdit* search_edit_;
+	QLineEdit* filter_edit_;
+	QCheckBox* iso_time_cb_;
 	QLabel* search_status_;
 	QComboBox* view_mode_selector_;
 

@@ -785,8 +785,22 @@ void MainBar::export_file(shared_ptr<FileFormat> format, bool selection_only, QS
 			session_.set_save_path("");
 	}
 
+	int decimation = 1;
+	bool has_analog = false;
+	for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+		if (base->type() == data::SignalBase::AnalogChannel)
+			has_analog = true;
+	if (has_analog && (format != session_.device_manager().output_format("srzip"))) {
+		bool accepted = false;
+		decimation = QInputDialog::getInt(this, tr("Export"),
+			tr("Downsample ratio (1 keeps every sample)"), 1, 1, 1000000, 1,
+			&accepted);
+		if (!accepted)
+			return;
+	}
+
 	StoreProgress *dlg = new StoreProgress(file_name, format, options,
-		sample_range, session_, this);
+		sample_range, session_, this, decimation);
 	dlg->run();
 }
 

@@ -71,6 +71,11 @@ public:
 
 	~StoreSession();
 
+	void set_decimation(uint64_t ratio);
+
+	static uint64_t decimate(uint8_t *data, uint64_t sample_count,
+		unsigned int unit_size, uint64_t first_index, uint64_t ratio);
+
 	pair<int, int> progress() const;
 
 	const QString& error() const;
@@ -97,6 +102,7 @@ private:
 	const map<string, Glib::VariantBase> options_;
 	const pair<uint64_t, uint64_t> sample_range_;
 	const Session &session_;
+	uint64_t decimation_ = 1;
 
 	shared_ptr<backend::FileWriter> writer_;
 

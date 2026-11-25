@@ -492,6 +492,30 @@ BOOST_AUTO_TEST_CASE(SessionLoadsAndSavesSessionFile)
 		BOOST_CHECK(store.error().isEmpty());
 	}
 
+	const string decimated_path = (dir + "/decimated.bin").toStdString();
+	{
+		pv::StoreSession store(decimated_path, manager.output_format("binary"),
+			{}, {10, 510}, session);
+		store.set_decimation(4);
+		BOOST_REQUIRE(store.start());
+		store.wait();
+		BOOST_CHECK(store.error().isEmpty());
+	}
+	QFile decimated_file(QString::fromStdString(decimated_path));
+	BOOST_REQUIRE(decimated_file.open(QIODevice::ReadOnly));
+	const QByteArray decimated = decimated_file.readAll();
+	BOOST_REQUIRE_EQUAL(decimated.size(), 125);
+	for (int i = 0; i < decimated.size(); i++)
+		BOOST_REQUIRE_EQUAL((uint8_t)decimated[i], (uint8_t)((10 + i * 4) % 256));
+
+	uint8_t block[] = {0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11};
+	BOOST_CHECK_EQUAL(pv::StoreSession::decimate(block, 6, 2, 3, 3), 2u);
+	BOOST_CHECK_EQUAL(block[0], 0);
+	BOOST_CHECK_EQUAL(block[1], 1);
+	BOOST_CHECK_EQUAL(block[2], 6);
+	BOOST_CHECK_EQUAL(block[3], 7);
+	BOOST_CHECK_EQUAL(pv::StoreSession::decimate(block, 12, 1, 0, 1), 12u);
+
 	QFile binary_file(QString::fromStdString(binary_path));
 	BOOST_REQUIRE(binary_file.open(QIODevice::ReadOnly));
 	const QByteArray binary = binary_file.readAll();

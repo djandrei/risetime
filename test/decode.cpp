@@ -29,10 +29,13 @@
 #include <boost/test/unit_test.hpp>
 
 #include <QApplication>
+#include <QMainWindow>
 #include <QProcess>
+#include <QTextStream>
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/util.hpp>
 #include <pv/data/decodesignal.hpp>
 #include <pv/data/decode/annotation.hpp>
 #include <pv/data/decode/decoder.hpp>
@@ -287,6 +290,41 @@ BOOST_AUTO_TEST_CASE(RegionDecode)
 	BOOST_CHECK_EQUAL(all.front().first, 1010u);
 	BOOST_CHECK(all.front().second == "41");
 	BOOST_CHECK(all.back().second == "54");
+
+	{
+		QMainWindow window;
+		pv::views::tabular_decoder::View table(session, false, &window);
+		table.add_decode_signal(signal);
+		for (int i = 0; i < 20; i++) {
+			QApplication::processEvents();
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+
+		const auto csv = [&](bool iso) {
+			QString text;
+			QTextStream stream(&text);
+			table.write_csv(stream, 0, iso);
+			return text.split("\r\n", Qt::SkipEmptyParts);
+		};
+
+		const QStringList everything = csv(false);
+		BOOST_REQUIRE_GT(everything.size(), 21);
+		BOOST_CHECK(everything.front().contains("Sample"));
+
+		table.set_text_filter("4b");
+		QApplication::processEvents();
+		const QStringList data_rows = csv(true);
+		BOOST_REQUIRE_EQUAL(data_rows.size(), 2);
+		BOOST_CHECK(data_rows[1].startsWith("3010,"));
+		BOOST_CHECK(data_rows[1].contains(pv::util::format_iso8601(
+			session.acquisition_start_microseconds(),
+			pv::util::Timestamp(3010) / 1000000)));
+		BOOST_CHECK(data_rows[1].contains(",RX data,4B"));
+
+		table.set_text_filter("no such annotation");
+		QApplication::processEvents();
+		BOOST_CHECK_EQUAL(csv(false).size(), 1);
+	}
 
 	signal->set_decode_region(true, 2950, 3950);
 	BOOST_CHECK(signal->decode_region_enabled());
