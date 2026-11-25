@@ -15,6 +15,7 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <cmath>
 #include <algorithm>
 #include <chrono>
 #include <cstdint>
@@ -27,6 +28,7 @@
 #include <boost/test/unit_test.hpp>
 
 #include <QApplication>
+#include <QMouseEvent>
 #include <QGroupBox>
 #include <QDoubleSpinBox>
 #include <QComboBox>
@@ -35,6 +37,8 @@
 
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
+#include <pv/views/trace/analogsignal.hpp>
+#include <pv/views/trace/viewport.hpp>
 #include <pv/views/trace/view.hpp>
 #include <pv/subwindows/trigger/subwindow.hpp>
 #include <pv/backend/config.hpp>
@@ -830,12 +834,74 @@ BOOST_AUTO_TEST_CASE(SessionModeSwitch)
 		BOOST_REQUIRE(numeric_value(level_item->get(), stored));
 		BOOST_CHECK_CLOSE(stored, level->value(), 5.0);
 
+		pv::GlobalSettings().setValue(
+			pv::GlobalSettings::Key_View_DefaultDivHeight, 40);
 		const auto view = make_shared<pv::views::trace::View>(session, true);
 		session.register_view(view);
-		view->resize(800, 300);
+		view->resize(800, 500);
 		view->show();
 		QApplication::processEvents();
 		BOOST_CHECK(!view->grab().isNull());
+
+		shared_ptr<pv::views::trace::AnalogSignal> analog;
+		for (const auto &signal : view->signals())
+			if (signal->base() == session.signalbases().front())
+				analog = dynamic_pointer_cast<pv::views::trace::AnalogSignal>(signal);
+		BOOST_REQUIRE(analog);
+
+		QWidget *const viewport = view->viewport();
+		const auto send = [&](QEvent::Type type, const QPoint &position,
+			Qt::MouseButton button, Qt::MouseButtons buttons,
+			Qt::KeyboardModifiers modifiers) {
+			QMouseEvent event(type, QPointF(position),
+				QPointF(viewport->mapToGlobal(position)), button, buttons, modifiers);
+			QApplication::sendEvent(viewport, &event);
+		};
+
+		level_item->set(Glib::Variant<double>::create(0.0));
+		double level_now = 1;
+		BOOST_REQUIRE(analog->trigger_level_volts(level_now));
+		const int line_y = (int)std::lround(
+			viewport->height() / 2.0 - 0);
+		int center_y = -1;
+		for (int y = 0; y < viewport->height(); y++)
+			if (analog->handle_at(QPoint(100, y)) ==
+				pv::views::trace::AnalogSignal::TriggerLevelHandle) {
+				center_y = y + 4;
+				break;
+			}
+		(void)line_y;
+		BOOST_REQUIRE_GE(center_y, 0);
+
+		send(QEvent::MouseButtonPress, QPoint(100, center_y), Qt::LeftButton,
+			Qt::LeftButton, Qt::NoModifier);
+		send(QEvent::MouseMove, QPoint(100, center_y - 160), Qt::NoButton,
+			Qt::LeftButton, Qt::NoModifier);
+		send(QEvent::MouseButtonRelease, QPoint(100, center_y - 160), Qt::LeftButton,
+			Qt::NoButton, Qt::NoModifier);
+
+		const double wanted = analog->volts_at_y(center_y - 160);
+		double dragged = 0;
+		BOOST_REQUIRE(numeric_value(level_item->get(), dragged));
+		BOOST_CHECK_GT(wanted, 0.0);
+		BOOST_CHECK_SMALL(dragged - wanted, 25.0);
+		BOOST_CHECK_GT(dragged, 30.0);
+		BOOST_TEST_MESSAGE("level dragged to " << dragged << ", wanted " << wanted);
+
+		const double old_scale = view->scale();
+		const pv::util::Timestamp old_offset = view->offset();
+		const float old_resolution = analog->resolution();
+		send(QEvent::MouseButtonPress, QPoint(200, center_y - 3), Qt::LeftButton,
+			Qt::LeftButton, Qt::AltModifier);
+		send(QEvent::MouseMove, QPoint(400, center_y + 3), Qt::NoButton,
+			Qt::LeftButton, Qt::AltModifier);
+		send(QEvent::MouseButtonRelease, QPoint(400, center_y + 3), Qt::LeftButton,
+			Qt::NoButton, Qt::AltModifier);
+		BOOST_CHECK_CLOSE(view->scale(), old_scale * 200 / viewport->width(), 1.0);
+		BOOST_CHECK_CLOSE((view->offset() - old_offset).convert_to<double>(),
+			200 * old_scale, 1e-6);
+		BOOST_CHECK_LE(analog->resolution(), old_resolution);
+
 		session.deregister_view(view);
 	}
 

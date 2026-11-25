@@ -42,6 +42,7 @@ namespace pv {
 namespace views {
 namespace trace {
 
+class AnalogSignal;
 class View;
 
 class Viewport : public ViewWidget, public GlobalSettingsInterface
@@ -98,6 +99,9 @@ private:
 	void paintEvent(QPaintEvent *event);
 
 	void mouseDoubleClickEvent(QMouseEvent *event);
+	void mousePressEvent(QMouseEvent *event);
+	void mouseMoveEvent(QMouseEvent *event);
+	void mouseReleaseEvent(QMouseEvent *event);
 
 	void wheelEvent(QWheelEvent *event);
 
@@ -107,6 +111,11 @@ private:
 	boost::optional<pv::util::Timestamp> drag_offset_;
 	int drag_v_offset_;
 	bool allow_vertical_dragging_;
+
+	shared_ptr<AnalogSignal> handle_signal_;
+	int handle_;
+	bool marquee_active_;
+	QPoint marquee_start_, marquee_end_;
 
 	double pinch_offset0_;
 	double pinch_offset1_;

@@ -405,6 +405,103 @@ bool AnalogSignal::trigger_level_volts(double &volts) const
 	}
 }
 
+bool AnalogSignal::covers_y(int y) const
+{
+	const int center = get_visual_y();
+	return (y >= center - pos_vdivs_ * div_height_) &&
+		(y <= center + neg_vdivs_ * div_height_);
+}
+
+double AnalogSignal::volts_at_y(int y) const
+{
+	return (scale_ != 0) ? ((get_visual_y() - y) / scale_) : 0;
+}
+
+AnalogSignal::Handle AnalogSignal::handle_at(const QPoint &pos) const
+{
+	static const int GrabDistance = 4;
+
+	if (!base_->enabled() || !covers_y(pos.y()))
+		return NoHandle;
+
+	const auto near = [&](double volts) {
+		return std::abs((get_visual_y() - volts * scale_) - pos.y()) <= GrabDistance;
+	};
+
+	if (y_cursors_enabled_ && near(y_cursor_[0]))
+		return YCursor1Handle;
+	if (y_cursors_enabled_ && near(y_cursor_[1]))
+		return YCursor2Handle;
+
+	double level = 0;
+	if (trigger_level_volts(level) && near(level))
+		return TriggerLevelHandle;
+
+	return NoHandle;
+}
+
+double AnalogSignal::handle_value(Handle handle) const
+{
+	double level = 0;
+
+	switch (handle) {
+	case YCursor1Handle: return y_cursor_[0];
+	case YCursor2Handle: return y_cursor_[1];
+	case TriggerLevelHandle: trigger_level_volts(level); return level;
+	default: return 0;
+	}
+}
+
+void AnalogSignal::move_handle(Handle handle, int y)
+{
+	const double volts = volts_at_y(y);
+
+	if (handle == YCursor1Handle)
+		y_cursor_[0] = volts;
+	else if (handle == YCursor2Handle)
+		y_cursor_[1] = volts;
+	else if ((handle == TriggerLevelHandle) && base_->channel()) {
+		const shared_ptr<pv::backend::ConfigItem> item =
+			session_.find_option("trigger_level", base_->channel());
+		try {
+			if (item && item->can_set())
+				item->set(Glib::Variant<double>::create(volts));
+		} catch (pv::backend::Error &e) {
+			qWarning() << "Setting the trigger level failed:" << e.what();
+		}
+	}
+
+	if (owner_)
+		owner_->row_item_appearance_changed(false, true);
+}
+
+void AnalogSignal::fit_vertical(double max_abs_volts)
+{
+	if (max_abs_volts <= 0)
+		return;
+
+	const int divisions = max(max(pos_vdivs_, neg_vdivs_), 1);
+
+	int index = MaxScaleIndex - 1;
+	for (int i = MinScaleIndex; i < MaxScaleIndex; i++)
+		if (get_resolution(i) * divisions >= max_abs_volts) {
+			index = i;
+			break;
+		}
+
+	autoranging_ = false;
+	scale_index_ = index;
+	update_scale();
+
+	if (owner_)
+		owner_->row_item_appearance_changed(false, true);
+}
+
+float AnalogSignal::resolution() const
+{
+	return resolution_;
+}
+
 void AnalogSignal::paint_y_cursors(QPainter &p, int y, int left, int right)
 {
 	const data::analogmeasure::UnitMapping &mapping = base_->unit_mapping();

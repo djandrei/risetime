@@ -23,12 +23,14 @@
 #include <limits>
 
 #include "signal.hpp"
+#include "analogsignal.hpp"
 #include "view.hpp"
 #include "viewitempaintparams.hpp"
 #include "viewport.hpp"
 
 #include <pv/session.hpp>
 
+#include <QApplication>
 #include <QMouseEvent>
 #include <QScreen>
 #include <QWindow>
@@ -50,6 +52,8 @@ namespace trace {
 
 Viewport::Viewport(View &parent) :
 	ViewWidget(parent),
+	handle_(0),
+	marquee_active_(false),
 	pinch_zoom_active_(false)
 {
 	setAutoFillBackground(true);
@@ -244,7 +248,98 @@ void Viewport::paintEvent(QPaintEvent*)
 			(r.get()->*(*paint_func))(p, row_pp);
 	}
 
+	if (marquee_active_) {
+		p.setRenderHint(QPainter::Antialiasing, false);
+		p.setPen(QPen(palette().color(QPalette::Highlight), 1, Qt::DashLine));
+		p.setBrush(Qt::NoBrush);
+		p.drawRect(QRect(marquee_start_, marquee_end_).normalized());
+	}
+
 	p.end();
+}
+
+void Viewport::mousePressEvent(QMouseEvent *event)
+{
+	if ((event->button() == Qt::LeftButton) &&
+		(event->modifiers() & Qt::AltModifier)) {
+		marquee_active_ = true;
+		marquee_start_ = marquee_end_ = event->pos();
+		return;
+	}
+
+	if ((event->button() == Qt::LeftButton) &&
+		!(event->modifiers() & Qt::ShiftModifier))
+		for (const shared_ptr<Signal> &signal : view_.signals()) {
+			const shared_ptr<AnalogSignal> analog =
+				dynamic_pointer_cast<AnalogSignal>(signal);
+			if (!analog)
+				continue;
+
+			const int handle = analog->handle_at(event->pos());
+			if (handle != AnalogSignal::NoHandle) {
+				handle_signal_ = analog;
+				handle_ = handle;
+				return;
+			}
+		}
+
+	ViewWidget::mousePressEvent(event);
+}
+
+void Viewport::mouseMoveEvent(QMouseEvent *event)
+{
+	if (marquee_active_) {
+		marquee_end_ = event->pos();
+		update();
+		return;
+	}
+
+	if (handle_signal_) {
+		handle_signal_->move_handle((AnalogSignal::Handle)handle_, event->pos().y());
+		update();
+		return;
+	}
+
+	ViewWidget::mouseMoveEvent(event);
+}
+
+void Viewport::mouseReleaseEvent(QMouseEvent *event)
+{
+	if (marquee_active_) {
+		marquee_active_ = false;
+		const QRect area = QRect(marquee_start_, event->pos()).normalized();
+
+		if ((area.width() > QApplication::startDragDistance()) && (width() > 0)) {
+			const pv::util::Timestamp start =
+				view_.offset() + pv::util::Timestamp(area.left()) * view_.scale();
+			const double scale = view_.scale() * area.width() / width();
+
+			for (const shared_ptr<Signal> &signal : view_.signals()) {
+				const shared_ptr<AnalogSignal> analog =
+					dynamic_pointer_cast<AnalogSignal>(signal);
+				if (analog && analog->base()->enabled() &&
+					analog->covers_y(marquee_start_.y())) {
+					analog->fit_vertical(std::max(
+						std::abs(analog->volts_at_y(area.top())),
+						std::abs(analog->volts_at_y(area.bottom()))));
+					break;
+				}
+			}
+
+			view_.set_scale_offset(scale, start);
+		}
+
+		update();
+		return;
+	}
+
+	if (handle_signal_) {
+		handle_signal_.reset();
+		handle_ = 0;
+		return;
+	}
+
+	ViewWidget::mouseReleaseEvent(event);
 }
 
 void Viewport::mouseDoubleClickEvent(QMouseEvent *event)

@@ -114,7 +114,22 @@ private:
 	void paint_y_cursors(QPainter &p, int y, int left, int right);
 
 public:
+	enum Handle {
+		NoHandle,
+		YCursor1Handle,
+		YCursor2Handle,
+		TriggerLevelHandle
+	};
+
 	bool trigger_level_volts(double &volts) const;
+
+	bool covers_y(int y) const;
+	double volts_at_y(int y) const;
+	Handle handle_at(const QPoint &pos) const;
+	void move_handle(Handle handle, int y);
+	double handle_value(Handle handle) const;
+	void fit_vertical(double max_abs_volts);
+	float resolution() const;
 
 private:
 
