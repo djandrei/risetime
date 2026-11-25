@@ -309,6 +309,8 @@ void LogicSignal::paint_mid(QPainter &p, ViewItemPaintParams &pp)
 void LogicSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 {
 	if (base_->enabled()) {
+		paint_rule_lines(p, pp, get_visual_y(), 0);
+
 		if (trigger_match_) {
 			// Draw the trigger marker
 			const int y = get_visual_y();

@@ -53,6 +53,7 @@
 #include <pv/subwindows/measure/subwindow.hpp>
 #include <pv/views/tabular_decoder/view.hpp>
 #include <pv/views/terminal/view.hpp>
+#include <pv/views/trace/view.hpp>
 
 #include "backend/fakebackend.hpp"
 
@@ -498,6 +499,49 @@ BOOST_AUTO_TEST_CASE(MeasurementExtensions)
 		}
 		BOOST_CHECK_MESSAGE(shown.contains("Mean frequency (Hz): 100000"),
 			shown.toStdString());
+
+		QTemporaryDir source;
+		QDir().mkpath(source.path() + "/ruler");
+		{
+			QFile description(source.path() + "/ruler/extension.json");
+			BOOST_REQUIRE(description.open(QIODevice::WriteOnly));
+			description.write("{\"name\": \"Ruler\", \"type\": \"measurement\", "
+				"\"entry\": \"m.py\"}");
+			QFile code(source.path() + "/ruler/m.py");
+			BOOST_REQUIRE(code.open(QIODevice::WriteOnly));
+			code.write("def measure(data, samplerate):\n"
+				"    return {'n': len(data), 'rules': ["
+				"{'type': 'vertical', 'value': 0.001, 'label': 'first'}, "
+				"{'type': 'horizontal', 'value': 0.5}]}\n");
+		}
+		QString install_error;
+		BOOST_REQUIRE_MESSAGE(install_directory(source.path() + "/ruler",
+			user_root(), "", install_error), install_error.toStdString());
+
+		session.measure_setup().extension_measurements = {{"ruler", "D0"}};
+		QMetaObject::invokeMethod(&panel, "rebuild_tables");
+		const auto d0 = session.signalbases().front();
+		for (int i = 0; i < 300 && d0->rule_lines().empty(); i++) {
+			QMetaObject::invokeMethod(&panel, "refresh");
+			QApplication::processEvents();
+			std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		}
+		BOOST_REQUIRE_EQUAL(d0->rule_lines().size(), 2u);
+		BOOST_CHECK(!d0->rule_lines()[0].horizontal);
+		BOOST_CHECK_CLOSE(d0->rule_lines()[0].value, 0.001, 1e-6);
+		BOOST_CHECK(d0->rule_lines()[0].label == "first");
+		BOOST_CHECK(d0->rule_lines()[1].horizontal);
+
+		const auto view = make_shared<pv::views::trace::View>(session, true);
+		session.register_view(view);
+		view->resize(800, 300);
+		view->show();
+		QApplication::processEvents();
+		BOOST_CHECK(!view->grab().isNull());
+		session.deregister_view(view);
+
+		QString remove_error;
+		BOOST_CHECK(pv::extensions::remove("ruler", user_root(), remove_error));
 	}
 
 	QTemporaryDir temp;

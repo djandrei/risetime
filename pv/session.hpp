@@ -124,7 +124,8 @@ public:
 	enum DeleteMode {
 		DeleteBefore,
 		DeleteAfter,
-		DeleteOutside
+		DeleteOutside,
+		DeleteInside
 	};
 
 	enum CollectMode {
@@ -264,7 +265,8 @@ private:
 
 	void free_unused_memory();
 
-	uint64_t keep_sample_range(uint64_t start_sample, uint64_t end_sample);
+	uint64_t keep_sample_range(uint64_t start_sample, uint64_t end_sample,
+		uint64_t second_start = 0, uint64_t second_end = 0);
 	bool capture_frame(QString &error);
 	void finish_software_capture(bool file_device);
 
@@ -298,6 +300,7 @@ private:
 Q_SIGNALS:
 	void capture_state_changed(int state);
 	void samples_deleted(pv::util::Timestamp removed_before);
+	void samples_cut(pv::util::Timestamp cut_start, pv::util::Timestamp cut_length);
 	void analysis_setup_restored();
 	void device_changed();
 

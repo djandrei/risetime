@@ -737,16 +737,27 @@ void SubWindow::rebuild_tables()
 			if (extension.id.isEmpty()) {
 				row.text = tr("The extension is not installed");
 				row.state = last_state_key_;
-			} else if (!extension_samples(channel, analog, digital, samplerate) ||
+			} else if (!extension_samples(channel, analog, digital, samplerate,
+				&row.range_start) ||
 				((extension.input == "analog") ? analog.empty() : digital.empty())) {
 				row.text = tr("No data");
 				row.state = last_state_key_;
 			} else {
 				row.pending_state = last_state_key_;
+				row.channel = channel;
+				const double range_start = row.range_start;
 				row.pending = std::async(std::launch::async,
-					[extension, analog, digital, samplerate]() {
-						return extension_result_text(extensions::run_measurement(
-							extension, analog, digital, samplerate));
+					[extension, analog, digital, samplerate, range_start]() {
+						const extensions::MeasurementResult result =
+							extensions::run_measurement(extension, analog, digital,
+								samplerate);
+						vector<data::SignalBase::RuleLine> lines;
+						for (const extensions::MeasurementRule &rule : result.rules)
+							lines.push_back({rule.type == "horizontal",
+								(rule.type == "horizontal") ?
+									rule.value : (range_start + rule.value),
+								rule.label});
+						return std::make_pair(extension_result_text(result), lines);
 					});
 			}
 		}
@@ -772,8 +783,14 @@ void SubWindow::refresh()
 		ExtensionRow &row = entry.second;
 		if (row.pending.valid() && (row.pending.wait_for(
 			std::chrono::seconds(0)) == std::future_status::ready)) {
-			row.text = row.pending.get();
+			const auto outcome = row.pending.get();
+			row.text = outcome.first;
 			row.state = row.pending_state;
+			for (const shared_ptr<data::SignalBase> &base : session_.signalbases())
+				if (base->internal_name() == row.channel)
+					base->set_rule_lines(outcome.second);
+			if (trace_view())
+				trace_view()->time_item_appearance_changed(false, true);
 			results_arrived = true;
 		}
 	}
@@ -806,7 +823,7 @@ void SubWindow::on_remove_extension_measurement()
 
 #ifdef ENABLE_DECODE
 bool SubWindow::extension_samples(const QString &channel, vector<float> &analog,
-	vector<uint8_t> &digital, double &samplerate) const
+	vector<uint8_t> &digital, double &samplerate, double *range_start_seconds) const
 {
 	const shared_ptr<views::trace::View> view = trace_view();
 	const uint32_t segment_id = view ? view->current_segment() : 0;
@@ -846,6 +863,8 @@ bool SubWindow::extension_samples(const QString &channel, vector<float> &analog,
 			analog.resize(last - first);
 			segment->get_samples(first, last, analog.data());
 			samplerate = segment->samplerate();
+			if (range_start_seconds)
+				*range_start_seconds = first / samplerate;
 			return true;
 		}
 
@@ -868,6 +887,8 @@ bool SubWindow::extension_samples(const QString &channel, vector<float> &analog,
 		for (uint64_t i = 0; i < last - first; i++)
 			digital[i] = (raw[i * unit_size + index / 8] >> (index % 8)) & 1;
 		samplerate = segment->samplerate();
+		if (range_start_seconds)
+			*range_start_seconds = first / samplerate;
 		return true;
 	} catch (data::DiscardedSamples&) {
 		return false;

@@ -132,6 +132,13 @@ QMenu *CursorPair::create_header_context_menu(QWidget *parent)
 		view_.delete_data(Session::DeleteOutside, first_->time(), second_->time());
 	});
 	menu->addAction(delete_outside);
+
+	QAction *const delete_inside =
+		new QAction(tr("Delete data between the cursors"), this);
+	connect(delete_inside, &QAction::triggered, this, [this]() {
+		view_.delete_data(Session::DeleteInside, first_->time(), second_->time());
+	});
+	menu->addAction(delete_inside);
 	menu->addSeparator();
 
 	QAction *displayIntervalAction = new QAction(tr("Display interval"), this);

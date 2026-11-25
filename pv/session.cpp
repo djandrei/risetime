@@ -1704,7 +1704,8 @@ void Session::finish_software_capture(bool file_device)
 	}
 }
 
-uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample)
+uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample,
+	uint64_t second_start, uint64_t second_end)
 {
 	static const uint64_t CopyBlock = 1 << 20;
 
@@ -1727,6 +1728,12 @@ uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample)
 		vector<uint8_t> block(CopyBlock * old->unit_size());
 		for (uint64_t i = first; i < last; i += CopyBlock) {
 			const uint64_t count = std::min(CopyBlock, last - i);
+			old->get_samples(i, i + count, block.data());
+			kept->append_payload(block.data(), count * old->unit_size());
+		}
+		const uint64_t second_last = std::min(second_end, old->get_sample_count());
+		for (uint64_t i = max(second_start, last); i < second_last; i += CopyBlock) {
+			const uint64_t count = std::min(CopyBlock, second_last - i);
 			old->get_samples(i, i + count, block.data());
 			kept->append_payload(block.data(), count * old->unit_size());
 		}
@@ -1756,6 +1763,12 @@ uint64_t Session::keep_sample_range(uint64_t start_sample, uint64_t end_sample)
 		vector<float> block(CopyBlock);
 		for (uint64_t i = first; i < last; i += CopyBlock) {
 			const uint64_t count = std::min(CopyBlock, last - i);
+			old->get_samples(i, i + count, block.data());
+			kept->append_interleaved_samples(block.data(), count, 1);
+		}
+		const uint64_t second_last = std::min(second_end, old->get_sample_count());
+		for (uint64_t i = max(second_start, last); i < second_last; i += CopyBlock) {
+			const uint64_t count = std::min(CopyBlock, second_last - i);
 			old->get_samples(i, i + count, block.data());
 			kept->append_interleaved_samples(block.data(), count, 1);
 		}
@@ -1943,6 +1956,31 @@ bool Session::delete_samples(DeleteMode mode, const util::Timestamp &first,
 	else {
 		start = std::min(to_sample(first), to_sample(second));
 		end = max(to_sample(first), to_sample(second));
+	}
+
+	if (mode == DeleteInside) {
+		if ((start >= end) || ((start == 0) && (end == sample_count)))
+			return false;
+
+		const uint64_t first_sample = keep_sample_range(0, start, end, sample_count);
+		const util::Timestamp cut_start =
+			util::Timestamp(max(start, first_sample) - first_sample) / samplerate;
+		const util::Timestamp cut_length =
+			util::Timestamp(end - start) / samplerate;
+
+		vector< pair<uint32_t, util::Timestamp> > kept_triggers;
+		for (const pair<uint32_t, util::Timestamp> &entry : trigger_list_) {
+			if (entry.second < cut_start)
+				kept_triggers.push_back(entry);
+			else if (entry.second >= cut_start + cut_length)
+				kept_triggers.emplace_back(entry.first, entry.second - cut_length);
+		}
+		trigger_list_ = kept_triggers;
+
+		data_saved_ = false;
+		samples_cut(cut_start, cut_length);
+
+		return true;
 	}
 
 	if ((start >= end) || ((start == 0) && (end == sample_count)))

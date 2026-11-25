@@ -29,6 +29,7 @@
 #include <QTableWidget>
 #include <QTimer>
 
+#include <pv/data/signalbase.hpp>
 #include <pv/analysissetup.hpp>
 #include <pv/subwindows/subwindowbase.hpp>
 
@@ -70,7 +71,8 @@ public:
 
 #ifdef ENABLE_DECODE
 	bool extension_samples(const QString &channel, std::vector<float> &analog,
-		std::vector<uint8_t> &digital, double &samplerate) const;
+		std::vector<uint8_t> &digital, double &samplerate,
+		double *range_start = nullptr) const;
 	QString run_extension_measurement(const QString &extension_id,
 		const QString &channel) const;
 #endif
@@ -126,7 +128,9 @@ private:
 		QString state;
 		QString text;
 		QString pending_state;
-		std::future<QString> pending;
+		QString channel;
+		double range_start = 0;
+		std::future<std::pair<QString, std::vector<data::SignalBase::RuleLine>>> pending;
 	};
 	std::map<QString, ExtensionRow> extension_rows_;
 

@@ -573,6 +573,16 @@ void SignalBase::set_unit_mapping(const analogmeasure::UnitMapping &mapping)
 	unit_mapping_ = mapping;
 }
 
+const std::vector<SignalBase::RuleLine>& SignalBase::rule_lines() const
+{
+	return rule_lines_;
+}
+
+void SignalBase::set_rule_lines(const std::vector<RuleLine> &lines)
+{
+	rule_lines_ = lines;
+}
+
 double SignalBase::glitch_filter_width() const
 {
 	return glitch_filter_width_;

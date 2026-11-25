@@ -62,6 +62,9 @@ class Signal : public Trace, public ViewItemOwner
 	Q_OBJECT
 
 protected:
+	void paint_rule_lines(QPainter &p, ViewItemPaintParams &pp, int y,
+		float pixels_per_unit);
+
 	Signal(pv::Session &session, shared_ptr<data::SignalBase> signal);
 
 public:

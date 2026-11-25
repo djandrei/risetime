@@ -450,6 +450,8 @@ public:
 
 private Q_SLOTS:
 	void on_samples_deleted(pv::util::Timestamp removed_before);
+	void on_samples_cut(pv::util::Timestamp cut_start,
+		pv::util::Timestamp cut_length);
 
 	void on_signal_name_changed();
 	void on_splitter_moved();

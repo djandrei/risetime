@@ -187,6 +187,9 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 
 	connect(&session_, SIGNAL(samples_deleted(pv::util::Timestamp)),
 		this, SLOT(on_samples_deleted(pv::util::Timestamp)));
+	connect(&session_,
+		SIGNAL(samples_cut(pv::util::Timestamp, pv::util::Timestamp)),
+		this, SLOT(on_samples_cut(pv::util::Timestamp, pv::util::Timestamp)));
 
 	// Set up metadata objects and event handlers
 	if (is_main_view) {
@@ -1072,6 +1075,35 @@ bool View::delete_data(int mode, const pv::util::Timestamp &first,
 		return false;
 
 	return session_.delete_samples((Session::DeleteMode)mode, first, second);
+}
+
+void View::on_samples_cut(pv::util::Timestamp cut_start,
+	pv::util::Timestamp cut_length)
+{
+	const auto moved = [&](const pv::util::Timestamp &time) {
+		if (time >= cut_start + cut_length)
+			return pv::util::Timestamp(time - cut_length);
+		if (time > cut_start)
+			return cut_start;
+		return time;
+	};
+
+	for (const shared_ptr<Flag> &flag : flags_)
+		flag->set_time(moved(flag->time()));
+
+	cursors_->first()->set_time(moved(cursors_->first()->time()));
+	cursors_->second()->set_time(moved(cursors_->second()->time()));
+
+	trigger_markers_.clear();
+	for (const util::Timestamp &trigger : session_.get_triggers(current_segment_))
+		trigger_markers_.push_back(make_shared<TriggerMarker>(*this, trigger));
+
+	if (custom_zero_offset_set_)
+		set_zero_position(moved(-zero_offset_));
+	else
+		reset_zero_position();
+
+	time_item_appearance_changed(true, true);
 }
 
 void View::on_samples_deleted(pv::util::Timestamp removed_before)

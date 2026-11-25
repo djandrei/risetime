@@ -22,6 +22,8 @@
 #include <cassert>
 #include <cmath>
 
+#include <QPen>
+#include <QPainter>
 #include <QApplication>
 #include <QFormLayout>
 #include <QKeyEvent>
@@ -33,6 +35,7 @@
 #include "pv/data/signalbase.hpp"
 
 #include "signal.hpp"
+#include "viewitempaintparams.hpp"
 #include "view.hpp"
 
 using std::shared_ptr;
@@ -209,6 +212,31 @@ void Signal::on_enabled_changed(bool enabled)
 
 	if (owner_)
 		owner_->extents_changed(true, true);
+}
+
+void Signal::paint_rule_lines(QPainter &p, ViewItemPaintParams &pp, int y,
+	float pixels_per_unit)
+{
+	if (base_->rule_lines().empty())
+		return;
+
+	p.setPen(QPen(base_->color().lighter(), 1, Qt::DashDotLine));
+
+	for (const data::SignalBase::RuleLine &line : base_->rule_lines()) {
+		if (line.horizontal) {
+			if (pixels_per_unit == 0)
+				continue;
+			const float line_y = y - line.value * pixels_per_unit;
+			p.drawLine(QLineF(pp.left(), line_y, pp.right(), line_y));
+			p.drawText(QPointF(pp.left() + 60, line_y - 3), line.label);
+		} else {
+			const float x = line.value / pp.scale() - pp.pixels_offset() + pp.left();
+			if ((x < pp.left()) || (x > pp.right()))
+				continue;
+			p.drawLine(QLineF(x, y - 20, x, y + 20));
+			p.drawText(QPointF(x + 3, y - 22), line.label);
+		}
+	}
 }
 
 } // namespace trace

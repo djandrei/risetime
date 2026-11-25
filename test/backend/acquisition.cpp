@@ -724,6 +724,40 @@ BOOST_AUTO_TEST_CASE(DeleteData)
 	BOOST_CHECK(session->get_triggers(0).empty());
 	BOOST_CHECK_CLOSE(in_ms(-view->zero_offset()), 1.0, 1e-6);
 
+	capture();
+	flag_a->set_time(ms(1));
+	flag_b->set_time(ms(4));
+	const auto flag_c = view->add_flag(ms(9));
+	pv::util::Timestamp cut_a = ms(8), cut_b = ms(2.5);
+	view->set_cursors(cut_a, cut_b);
+	view->set_zero_position(ms(7));
+	BOOST_REQUIRE_EQUAL(session->get_triggers(0).size(), 1u);
+
+	BOOST_CHECK(!view->delete_data(pv::Session::DeleteInside, ms(5), ms(5), false));
+	BOOST_REQUIRE(view->delete_data(pv::Session::DeleteInside, ms(6), ms(2), false));
+	{
+		std::vector<uint8_t> expected = slice(0, 2000);
+		const std::vector<uint8_t> tail = slice(6000, 10000);
+		expected.insert(expected.end(), tail.begin(), tail.end());
+		BOOST_CHECK(stored() == expected);
+	}
+	BOOST_CHECK_CLOSE(in_ms(flag_a->time()), 1.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(flag_b->time()), 2.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(flag_c->time()), 5.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(view->cursors()->first()->time()), 4.0, 1e-6);
+	BOOST_CHECK_CLOSE(in_ms(view->cursors()->second()->time()), 2.0, 1e-6);
+	BOOST_CHECK(session->get_triggers(0).empty());
+	BOOST_CHECK_CLOSE(in_ms(-view->zero_offset()), 3.0, 1e-6);
+
+	capture();
+	BOOST_REQUIRE(view->delete_data(pv::Session::DeleteInside, ms(4), ms(5), false));
+	BOOST_REQUIRE_EQUAL(session->get_triggers(0).size(), 1u);
+	BOOST_CHECK_CLOSE(in_ms(session->get_triggers(0).front()), 3.0, 1e-6);
+	capture();
+	BOOST_REQUIRE(view->delete_data(pv::Session::DeleteInside, ms(1), ms(2), false));
+	BOOST_CHECK_CLOSE(in_ms(session->get_triggers(0).front()), 2.0, 1e-6);
+	BOOST_CHECK_EQUAL(stored().size(), 9000u);
+
 	flag_a->set_color(QColor("#123456"));
 	flag_a->set_note("first edge");
 	BOOST_CHECK(flag_a->color() == QColor("#123456"));

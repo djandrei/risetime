@@ -144,6 +144,16 @@ public:
 	const analogmeasure::UnitMapping& unit_mapping() const;
 	void set_unit_mapping(const analogmeasure::UnitMapping &mapping);
 
+	struct RuleLine
+	{
+		bool horizontal;
+		double value;
+		QString label;
+	};
+
+	const std::vector<RuleLine>& rule_lines() const;
+	void set_rule_lines(const std::vector<RuleLine> &lines);
+
 	double glitch_filter_width() const;
 	void set_glitch_filter_width(double seconds);
 
@@ -431,6 +441,7 @@ protected:
 	QString error_message_;
 	analogmeasure::UnitMapping unit_mapping_;
 	double glitch_filter_width_ = 0;
+	std::vector<RuleLine> rule_lines_;
 };
 
 } // namespace data

@@ -360,6 +360,8 @@ void AnalogSignal::paint_fore(QPainter &p, ViewItemPaintParams &pp)
 		if (y_cursors_enabled_)
 			paint_y_cursors(p, y, pp.left(), pp.right());
 
+		paint_rule_lines(p, pp, y, scale_);
+
 		double trigger_level = 0;
 		if (trigger_level_volts(trigger_level)) {
 			const float level_y = y - trigger_level * scale_;
