@@ -400,6 +400,14 @@ shared_ptr<Session> MainWindow::add_session()
 	session_selector_.setCurrentIndex(index);
 	last_focused_session_ = session;
 
+	const std::weak_ptr<Session> weak_session = session;
+	connect(session.get(), &Session::automation_owner_changed, this,
+		[this, weak_session]() {
+			const shared_ptr<Session> owned = weak_session.lock();
+			if (owned)
+				update_tab(owned);
+		});
+
 	window->setDockNestingEnabled(true);
 
 	add_view(views::ViewTypeTrace, *session);
@@ -409,6 +417,8 @@ shared_ptr<Session> MainWindow::add_session()
 
 void MainWindow::remove_session(shared_ptr<Session> session)
 {
+	session_closing(session);
+
 	// Determine the height of the button before it collapses
 	int h = new_session_button_->height();
 
@@ -671,16 +681,56 @@ shared_ptr<Session> MainWindow::get_tab_session(int index) const
 	return nullptr;
 }
 
+void MainWindow::update_tab(shared_ptr<Session> session)
+{
+	const auto entry = session_windows_.find(session);
+	if (entry == session_windows_.end())
+		return;
+
+	const int index = session_selector_.indexOf(entry->second);
+	const QString owner = session->automation_owner();
+	session_selector_.setTabIcon(index, owner.isEmpty() ?
+		QIcon() : QIcon(":/icons/automation.svg"));
+	session_selector_.setTabToolTip(index, owner.isEmpty() ? QString() :
+		tr("Controlled by the automation client \"%1\"").arg(owner));
+}
+
+bool MainWindow::confirm_close(shared_ptr<Session> session)
+{
+	const QString owner = session->automation_owner();
+
+	if (!owner.isEmpty())
+		return QMessageBox::question(this, tr("Confirmation"),
+			tr("This capture is controlled by the automation client \"%1\". "
+				"Closing it ends the capture for that client. Close anyway?")
+				.arg(owner), QMessageBox::Yes | QMessageBox::No) ==
+			QMessageBox::Yes;
+
+	return session->data_saved() || (QMessageBox::question(this,
+		tr("Confirmation"),
+		tr("This session contains unsaved data. Close it anyway?"),
+		QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes);
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
 	bool data_saved = true;
+	int owned = 0;
 
-	for (auto& entry : session_windows_)
+	for (auto& entry : session_windows_) {
 		if (!entry.first->data_saved())
 			data_saved = false;
+		if (!entry.first->automation_owner().isEmpty())
+			owned++;
+	}
 
-	if (!data_saved && (QMessageBox::question(this, tr("Confirmation"),
-		tr("There is unsaved data. Close anyway?"),
+	const QString question = (owned > 0) ?
+		tr("Automation clients control open captures (%1); closing "
+			"Risetime ends them. Close anyway?").arg(owned) :
+		tr("There is unsaved data. Close anyway?");
+
+	if ((!data_saved || (owned > 0)) && (QMessageBox::question(this,
+		tr("Confirmation"), question,
 		QMessageBox::Yes | QMessageBox::No) == QMessageBox::No)) {
 		event->ignore();
 	} else {
@@ -908,9 +958,7 @@ void MainWindow::on_view_close_clicked()
 		// Also destroy the entire session if its main view is closing...
 		if (view == session->main_view()) {
 			// ...but only if data is saved or the user confirms closing
-			if (session->data_saved() || (QMessageBox::question(this, tr("Confirmation"),
-				tr("This session contains unsaved data. Close it anyway?"),
-				QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes))
+			if (confirm_close(session))
 				remove_session(session);
 			break;
 		} else
@@ -934,9 +982,7 @@ void MainWindow::on_tab_close_requested(int index)
 	if (!session)
 		return;
 
-	if (session->data_saved() || (QMessageBox::question(this, tr("Confirmation"),
-		tr("This session contains unsaved data. Close it anyway?"),
-		QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes))
+	if (confirm_close(session))
 		remove_session(session);
 
 	if (sessions_.empty())

@@ -109,6 +109,11 @@ private:
 
 	shared_ptr<Session> get_tab_session(int index) const;
 
+	/// Asks before closing a session that has unsaved data or that an
+	/// automation client controls.
+	bool confirm_close(shared_ptr<Session> session);
+	void update_tab(shared_ptr<Session> session);
+
 	void closeEvent(QCloseEvent *event);
 
 	virtual QMenu* createPopupMenu();
@@ -117,6 +122,9 @@ private:
 
 Q_SIGNALS:
 	void session_error_raised(const QString text, const QString info_text);
+
+	/// Emitted by remove_session() before the session is stopped and removed.
+	void session_closing(shared_ptr<Session> session);
 
 public Q_SLOTS:
 	void on_run_stop_clicked();

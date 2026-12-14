@@ -168,6 +168,14 @@ public:
 	 */
 	bool data_saved() const;
 
+	/// True once stop_capture() was called for the current capture.
+	bool stop_was_requested() const;
+
+	/// Name of the automation token whose client controls this session;
+	/// empty when the user controls it.
+	QString automation_owner() const;
+	void set_automation_owner(const QString &owner);
+
 	void save_setup(QSettings &settings) const;
 	void save_settings(QSettings &settings) const;
 	void restore_setup(QSettings &settings);
@@ -315,6 +323,8 @@ Q_SIGNALS:
 
 	void data_received();
 
+	void automation_owner_changed();
+
 	void add_view(ViewType type, Session *session);
 	void session_error_raised(const QString text, const QString info_text);
 
@@ -390,6 +400,7 @@ private:
 
 	bool out_of_memory_;
 	bool data_saved_;
+	QString automation_owner_;
 	bool frame_began_;
 
 	QElapsedTimer acq_time_;

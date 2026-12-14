@@ -292,6 +292,25 @@ void Session::apply_trigger_setup()
 	device_->set_trigger(spec);
 }
 
+bool Session::stop_was_requested() const
+{
+	return stop_requested_;
+}
+
+QString Session::automation_owner() const
+{
+	return automation_owner_;
+}
+
+void Session::set_automation_owner(const QString &owner)
+{
+	if (owner == automation_owner_)
+		return;
+
+	automation_owner_ = owner;
+	automation_owner_changed();
+}
+
 bool Session::data_saved() const
 {
 	return data_saved_;

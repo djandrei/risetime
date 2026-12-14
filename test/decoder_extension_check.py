@@ -66,6 +66,8 @@ def main():
             assert exported['rows'] > 0, exported
             assert set(values) == {'Rising', 'Falling'}, set(values)
             assert abs(values.count('Rising') - values.count('Falling')) <= 1, values
+            # Closing Risetime asks first while a client's capture is open.
+            client.call('close_capture', capture_id=capture)
             print('decoder extension: OK, %d edges on channel %s'
                   % (exported['rows'], channel))
         finally:

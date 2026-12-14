@@ -19,6 +19,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <fstream>
+#include <set>
 
 #include <QCoreApplication>
 #include <QDir>
@@ -26,7 +28,9 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QSettings>
 #include <QTextStream>
+#include <QUuid>
 #include <QThread>
 
 #include <config.h>
@@ -42,6 +46,7 @@
 #include <pv/data/analog.hpp>
 #include <pv/data/logic.hpp>
 #include <pv/data/signalbase.hpp>
+#include <pv/data/segment.hpp>
 #include <pv/data/signaldata.hpp>
 
 #include "tokenstore.hpp"
@@ -77,7 +82,8 @@ const char *const ErrorLoadFailed = "load_failed";
 const char *const ErrorExportFailed = "export_failed";
 const char *const ErrorForbidden = "forbidden";
 
-static const int DefaultWaitTimeout = 60000;
+static const int DefaultWaitTimeout = 30000;
+static const int TimedWaitMargin = 5000;
 static const int DecodeWaitTimeout = 120000;
 
 static const QStringList TableColumns =
@@ -141,6 +147,21 @@ static bool samplerate_allowed(const Device &device, uint64_t samplerate,
 	return result;
 }
 
+/// The device's sample rate setting; the rate of the captured data when the
+/// device has none (files). Session::get_samplerate() alone gives 1 before
+/// the first data arrives.
+static double configured_samplerate(const Session &session)
+{
+	const shared_ptr<Device> device = session.device();
+	if (device && device->config_can_get(ConfigId::Samplerate)) {
+		const double samplerate = device->read_config(ConfigId::Samplerate);
+		if (samplerate > 0)
+			return samplerate;
+	}
+
+	return session.get_samplerate();
+}
+
 const vector<Command>& Commands::commands()
 {
 	static const Parameter capture_id = {"capture_id", "integer", true,
@@ -169,9 +190,20 @@ const vector<Command>& Commands::commands()
 				"\"polarity\": high|low, \"min_us\": n, \"max_us\": n, "
 				"\"before_ms\": n, \"after_ms\": n}.", {}}}},
 		{"stop_capture", "Stop a running capture.", {capture_id}},
-		{"wait_capture", "Wait until a capture has ended.", {capture_id,
-			{"timeout_ms", "integer", false, "Longest time to wait; "
-				"60000 if not given.", {}}}},
+		{"wait_capture", "Wait until a capture has ended. Returns finished, "
+			"samples, state, end_reason and requested_samples. Many clients "
+			"cancel tool calls after about 60 s: wait in steps of at most "
+			"50000 ms and call capture_status in between.", {capture_id,
+			{"timeout_ms", "integer", false, "Longest time to wait. If not "
+				"given: the time a timed capture still needs plus 5 s, or "
+				"30000 for other captures.", {}}}},
+		{"list_captures", "The captures of this run of Risetime, open and "
+			"closed, with their state, why they ended, sample rate, samples, "
+			"channels, decoders, owner and saved path.", {}},
+		{"capture_status", "State of one capture: running, ended or closed; "
+			"end_reason (completed, stopped_by_client, stopped_in_window, "
+			"closed_in_window, ended_early, device_error, out_of_memory); "
+			"samples, requested_samples and progress.", {capture_id}},
 		{"load_capture", "Open a capture file in a new session.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file.", {capture_id,
@@ -322,17 +354,27 @@ bool Commands::validate(const Command &command, const QJsonObject &parameters,
 	return true;
 }
 
+static const char *const NextCaptureIdKey = "Automation/next_capture_id";
+
 Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	device_manager_(device_manager),
 	host_(host),
-	next_capture_id_(1),
+	instance_id_(QUuid::createUuid().toString(QUuid::WithoutBraces)),
+	first_capture_id_(std::max(1, QSettings().value(NextCaptureIdKey, 1).toInt())),
+	next_capture_id_(first_capture_id_),
 	next_decoder_id_(1)
 {
+	host_.watch_closing(this, [this](shared_ptr<Session> session) {
+		session_closing(session);
+	});
+
 	handlers_["app_info"] = &Commands::app_info;
 	handlers_["list_devices"] = &Commands::list_devices;
 	handlers_["start_capture"] = &Commands::start_capture;
 	handlers_["stop_capture"] = &Commands::stop_capture;
 	handlers_["wait_capture"] = &Commands::wait_capture;
+	handlers_["list_captures"] = &Commands::list_captures;
+	handlers_["capture_status"] = &Commands::capture_status;
 	handlers_["load_capture"] = &Commands::load_capture;
 	handlers_["save_capture"] = &Commands::save_capture;
 	handlers_["close_capture"] = &Commands::close_capture;
@@ -345,7 +387,8 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 Commands::~Commands()
 {
 	for (auto &entry : captures_)
-		entry.second.session->stop_capture();
+		if (entry.second.session)
+			entry.second.session->stop_capture();
 }
 
 Caller Caller::unrestricted()
@@ -368,6 +411,8 @@ QString Commands::scope_of(const QString &name)
 		{"app_info", ScopeRead},
 		{"list_devices", ScopeRead},
 		{"wait_capture", ScopeRead},
+		{"list_captures", ScopeRead},
+		{"capture_status", ScopeRead},
 		{"start_capture", ScopeCapture},
 		{"stop_capture", ScopeCapture},
 		{"close_capture", ScopeCapture},
@@ -526,48 +571,80 @@ uint64_t Commands::sample_count(const Session &session)
 }
 
 Commands::Capture* Commands::find_capture(const QJsonObject &parameters,
-	CommandError &error)
+	CommandError &error, bool allow_closed)
 {
 	const int id = parameters.value("capture_id").toInt();
 	const auto entry = captures_.find(id);
 
-	if (entry == captures_.end()) {
-		QStringList open;
-		for (const auto &capture : captures_)
-			open << QString::number(capture.first);
-		fail(error, ErrorInvalidRequest, open.isEmpty() ?
-			tr("capture_id: there is no capture %1; no capture is open.").arg(id) :
-			tr("capture_id: there is no capture %1; open captures are %2.").arg(id)
-				.arg(open.join(", ")));
+	if ((entry != captures_.end()) && (entry->second.session || allow_closed))
+		return &entry->second;
+
+	if (entry != captures_.end()) {
+		fail(error, ErrorInvalidRequest, tr("capture_id: capture %1 was closed "
+			"%2 at %3.").arg(id).arg(entry->second.summary.value("closed_by")
+				.toString() == "window" ? tr("in the window") : tr("by a client"))
+			.arg(entry->second.closed_at.toLocalTime().toString("HH:mm:ss")));
 		return nullptr;
 	}
 
-	return &entry->second;
+	if ((id > 0) && (id < first_capture_id_)) {
+		fail(error, ErrorInvalidRequest, tr("capture_id: capture %1 belongs to "
+			"an earlier run of Risetime; this run's captures start at %2.")
+			.arg(id).arg(first_capture_id_));
+		return nullptr;
+	}
+
+	QStringList open;
+	for (const auto &capture : captures_)
+		if (capture.second.session)
+			open << QString::number(capture.first);
+	fail(error, ErrorInvalidRequest, open.isEmpty() ?
+		tr("capture_id: there is no capture %1; no capture is open.").arg(id) :
+		tr("capture_id: there is no capture %1; open captures are %2.").arg(id)
+			.arg(open.join(", ")));
+	return nullptr;
 }
 
-int Commands::register_capture(const shared_ptr<Session> &session)
+int Commands::register_capture(const shared_ptr<Session> &session,
+	const QString &mode)
 {
 	Capture capture;
 	capture.session = session;
 	capture.mutex = std::make_shared<std::mutex>();
 	capture.error = std::make_shared<QString>();
-	capture.ended = std::make_shared<bool>(false);
+	capture.end = std::make_shared<EndFacts>();
+	capture.mode = mode;
+	capture.owner = caller_.name;
+	capture.created = QDateTime::currentDateTimeUtc();
 
-	const shared_ptr<bool> ended = capture.ended;
+	const shared_ptr<EndFacts> end = capture.end;
+	const std::weak_ptr<Session> weak_session = session;
 	connect(session.get(), &Session::capture_state_changed, this,
-		[ended](int state) {
-			if (state == Session::Stopped)
-				*ended = true;
+		[end, weak_session](int state) {
+			if (state != Session::Stopped)
+				return;
+			const shared_ptr<Session> stopped = weak_session.lock();
+			end->ended = true;
+			end->ended_at = QDateTime::currentDateTimeUtc();
+			if (stopped) {
+				end->window_stop = stopped->stop_was_requested();
+				end->samples = sample_count(*stopped);
+			}
 		});
 
 	const int id = next_capture_id_++;
+	QSettings().setValue(NextCaptureIdKey, next_capture_id_);
 	captures_[id] = capture;
+
+	if (caller_.restricted)
+		session->set_automation_owner(caller_.name);
+
 	return id;
 }
 
 void Commands::run_capture(Capture &capture)
 {
-	*capture.ended = false;
+	*capture.end = EndFacts();
 	{
 		std::lock_guard<std::mutex> lock(*capture.mutex);
 		capture.error->clear();
@@ -589,7 +666,155 @@ QString Commands::capture_error(const Capture &capture) const
 
 bool Commands::capture_finished(const Capture &capture) const
 {
-	return *capture.ended || !capture_error(capture).isEmpty();
+	return capture.end->ended || !capture_error(capture).isEmpty();
+}
+
+QString Commands::end_reason(const Capture &capture) const
+{
+	const QString message = capture_error(capture);
+	if (!message.isEmpty())
+		return message.contains("memory", Qt::CaseInsensitive) ?
+			"out_of_memory" : "device_error";
+
+	const EndFacts &end = *capture.end;
+	if (end.closed_in_window)
+		return "closed_in_window";
+	if (!end.ended)
+		return "none";
+	if (end.client_stop)
+		return "stopped_by_client";
+	if (end.window_stop)
+		return "stopped_in_window";
+	if ((capture.requested_samples > 0) && (end.samples < capture.requested_samples))
+		return "ended_early";
+	return "completed";
+}
+
+QString Commands::state(const Capture &capture) const
+{
+	if (!capture.session)
+		return "closed";
+	return capture_finished(capture) ? "ended" : "running";
+}
+
+uint64_t Commands::memory_bytes(const Session &session)
+{
+	std::set<const data::SignalData*> counted;
+	uint64_t bytes = 0;
+
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		const shared_ptr<data::SignalData> data = base->data();
+		if (!data || !counted.insert(data.get()).second)
+			continue;
+		for (const shared_ptr<data::Segment> &segment : data->segments())
+			bytes += segment->get_sample_count() * segment->unit_size();
+	}
+
+	return bytes;
+}
+
+QJsonObject Commands::describe(int id, const Capture &capture) const
+{
+	if (!capture.session) {
+		QJsonObject result = capture.summary;
+		result["state"] = "closed";
+		result["end_reason"] = end_reason(capture);
+		result["closed_at"] = capture.closed_at.toString(Qt::ISODateWithMs);
+		result.remove("progress_percent");
+		return result;
+	}
+
+	const Session &session = *capture.session;
+	const uint64_t samples = sample_count(session);
+
+	QJsonArray channels;
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases())
+		if (base->enabled())
+			channels.append(base->name());
+
+	QJsonArray decoders;
+	for (const auto &entry : capture.decoder_settings) {
+		QJsonObject decoder = entry.second;
+		decoder["decoder_id"] = entry.first;
+		decoders.append(decoder);
+	}
+
+	QJsonObject result;
+	result["capture_id"] = id;
+	result["device"] = session.device() ?
+		QString::fromStdString(session.device()->full_name()) : QString();
+	result["mode"] = capture.mode;
+	result["state"] = state(capture);
+	result["end_reason"] = end_reason(capture);
+	const QString message = capture_error(capture);
+	if (!message.isEmpty())
+		result["error"] = message;
+	result["samplerate"] = configured_samplerate(session);
+	result["samples"] = (double)samples;
+	result["requested_samples"] = capture.requested_samples ?
+		QJsonValue((double)capture.requested_samples) : QJsonValue();
+	if ((capture.requested_samples > 0) && (state(capture) == "running"))
+		result["progress_percent"] = std::min(100.0,
+			100.0 * samples / capture.requested_samples);
+	result["channels"] = channels;
+	result["decoders"] = decoders;
+	result["owner"] = capture.owner;
+	result["saved_path"] = capture.saved_path.isEmpty() ?
+		QJsonValue() : QJsonValue(capture.saved_path);
+	result["memory_bytes"] = (double)memory_bytes(session);
+	result["created"] = capture.created.toString(Qt::ISODateWithMs);
+	if (capture.end->ended)
+		result["ended_at"] = capture.end->ended_at.toString(Qt::ISODateWithMs);
+	return result;
+}
+
+void Commands::close_record(int id, Capture &capture, const QString &closed_by)
+{
+	capture.summary = describe(id, capture);
+	capture.summary["closed_by"] = closed_by;
+	capture.closed_at = QDateTime::currentDateTimeUtc();
+	capture.session->set_automation_owner(QString());
+	capture.session.reset();
+	capture.decoders.clear();
+}
+
+void Commands::session_closing(shared_ptr<Session> session)
+{
+	for (auto &entry : captures_) {
+		Capture &capture = entry.second;
+		if (capture.session != session)
+			continue;
+
+		if (!capture_finished(capture))
+			capture.end->closed_in_window = true;
+		close_record(entry.first, capture, "window");
+	}
+}
+
+QJsonValue Commands::list_captures(const QJsonObject &parameters,
+	CommandError &error)
+{
+	(void)parameters;
+	(void)error;
+
+	QJsonArray captures;
+	for (const auto &entry : captures_)
+		captures.append(describe(entry.first, entry.second));
+
+	QJsonObject result;
+	result["captures"] = captures;
+	result["instance_id"] = instance_id_;
+	return result;
+}
+
+QJsonValue Commands::capture_status(const QJsonObject &parameters,
+	CommandError &error)
+{
+	const Capture *const capture = find_capture(parameters, error, true);
+	if (!capture)
+		return QJsonValue();
+
+	return describe(parameters.value("capture_id").toInt(), *capture);
 }
 
 QJsonValue Commands::app_info(const QJsonObject &parameters,
@@ -602,6 +827,8 @@ QJsonValue Commands::app_info(const QJsonObject &parameters,
 	result["application"] = PV_TITLE;
 	result["application_version"] = PV_VERSION_STRING;
 	result["interface_version"] = InterfaceVersion;
+	result["instance_id"] = instance_id_;
+	result["first_capture_id"] = first_capture_id_;
 	return result;
 }
 
@@ -811,6 +1038,7 @@ bool Commands::configure_capture(Capture &capture,
 			tr("The device does not accept a sample count of %1 (%2).")
 				.arg((qulonglong)limit).arg(e.what()));
 	}
+	capture.requested_samples = limit;
 
 	if (mode == "triggered") {
 		const QJsonObject conditions = trigger.value("conditions").toObject();
@@ -847,6 +1075,21 @@ bool Commands::configure_capture(Capture &capture,
 	}
 
 	return true;
+}
+
+/// MemAvailable from /proc/meminfo, in bytes; 0 where it is not known.
+static uint64_t available_memory()
+{
+	std::ifstream meminfo("/proc/meminfo");
+	std::string key;
+	uint64_t value = 0;
+	std::string unit;
+
+	while (meminfo >> key >> value >> unit)
+		if (key == "MemAvailable:")
+			return value * 1024;
+
+	return 0;
 }
 
 QJsonValue Commands::start_capture(const QJsonObject &parameters,
@@ -898,7 +1141,7 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
-	const int id = register_capture(session);
+	const int id = register_capture(session, parameters.value("mode").toString());
 	Capture &capture = captures_[id];
 
 	bool configured = false;
@@ -914,10 +1157,49 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
+	// Estimated memory: the requested samples of every enabled channel, or
+	// the buffer of a capture without a sample limit.
+	int logic_channels = 0, analog_channels = 0;
+	QJsonArray channels;
+	for (const shared_ptr<data::SignalBase> &base : session->signalbases()) {
+		if (!base->enabled())
+			continue;
+		channels.append(base->name());
+		if (base->type() == data::SignalBase::LogicChannel)
+			logic_channels++;
+		else if (base->type() == data::SignalBase::AnalogChannel)
+			analog_channels++;
+	}
+	const uint64_t bytes_per_sample = ((logic_channels + 7) / 8) +
+		analog_channels * sizeof(float);
+	const uint64_t estimate = capture.requested_samples ?
+		capture.requested_samples * bytes_per_sample :
+		(uint64_t)parameters.value("buffer_mb").toInt(0) * 1024 * 1024;
+	const uint64_t available = available_memory();
+
+	if ((available > 0) && (estimate > available)) {
+		captures_.erase(id);
+		host_.close_session(session);
+		fail(error, ErrorOutOfMemory, tr("The capture needs about %1 MB, but "
+			"the system reports only %2 MB available.")
+			.arg(estimate / (1024 * 1024)).arg(available / (1024 * 1024)));
+		return QJsonValue();
+	}
+
 	run_capture(capture);
 
+	const double samplerate = configured_samplerate(*session);
 	QJsonObject result;
 	result["capture_id"] = id;
+	result["samplerate"] = samplerate;
+	result["requested_samples"] = capture.requested_samples ?
+		QJsonValue((double)capture.requested_samples) : QJsonValue();
+	if (capture.requested_samples && (samplerate > 0))
+		result["duration_ms"] = capture.requested_samples / samplerate * 1000;
+	result["channels"] = channels;
+	if (parameters.contains("buffer_mb"))
+		result["buffer_mb"] = parameters.value("buffer_mb");
+	result["estimated_memory_bytes"] = (double)estimate;
 	return result;
 }
 
@@ -928,11 +1210,14 @@ QJsonValue Commands::stop_capture(const QJsonObject &parameters,
 	if (!capture)
 		return QJsonValue();
 
+	capture->end->client_stop = true;
 	capture->session->stop_capture();
 	QCoreApplication::processEvents();
 
 	QJsonObject result;
 	result["samples"] = (double)sample_count(*capture->session);
+	result["state"] = state(*capture);
+	result["end_reason"] = end_reason(*capture);
 	return result;
 }
 
@@ -943,8 +1228,15 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	if (!capture)
 		return QJsonValue();
 
-	const int timeout = parameters.contains("timeout_ms") ?
-		parameters.value("timeout_ms").toInt() : DefaultWaitTimeout;
+	int timeout = DefaultWaitTimeout;
+	const double samplerate = configured_samplerate(*capture->session);
+	const uint64_t samples = sample_count(*capture->session);
+	if (parameters.contains("timeout_ms"))
+		timeout = parameters.value("timeout_ms").toInt();
+	else if ((capture->requested_samples > samples) && (samplerate > 0))
+		timeout = (int)std::min(2147483647.0,
+			(capture->requested_samples - samples) / samplerate * 1000 +
+			TimedWaitMargin);
 	if (timeout < 0) {
 		fail(error, ErrorInvalidRequest,
 			tr("timeout_ms: the value must be 0 or more."));
@@ -965,6 +1257,11 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	QJsonObject result;
 	result["finished"] = finished;
 	result["samples"] = (double)sample_count(*snapshot.session);
+	result["state"] = state(snapshot);
+	result["end_reason"] = end_reason(snapshot);
+	result["requested_samples"] = snapshot.requested_samples ?
+		QJsonValue((double)snapshot.requested_samples) : QJsonValue();
+	result["memory_bytes"] = (double)memory_bytes(*snapshot.session);
 	return result;
 }
 
@@ -1020,7 +1317,7 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
-	const int id = register_capture(session);
+	const int id = register_capture(session, "file");
 	const Capture capture = captures_[id];
 	captures_[id].session->set_name(QFileInfo(path).fileName());
 
@@ -1038,6 +1335,9 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 			tr("The file %1 could not be read: %2").arg(path, message));
 		return QJsonValue();
 	}
+
+	captures_[id].requested_samples = sample_count(*session);
+	captures_[id].saved_path = path;
 
 	QJsonArray channels;
 	for (const shared_ptr<data::SignalBase> &base : session->signalbases())
@@ -1100,6 +1400,7 @@ QJsonValue Commands::save_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	if (!store(*capture->session, device_manager_, path, "srzip", {0, 0}, 1, error))
 		return QJsonValue();
+	capture->saved_path = path;
 
 	QJsonObject result;
 	result["path"] = path;
@@ -1114,8 +1415,11 @@ QJsonValue Commands::close_capture(const QJsonObject &parameters,
 		return QJsonValue();
 
 	const shared_ptr<Session> session = capture->session;
+	if (!capture_finished(*capture))
+		capture->end->client_stop = true;
 	session->stop_capture();
-	captures_.erase(parameters.value("capture_id").toInt());
+	QCoreApplication::processEvents();
+	close_record(parameters.value("capture_id").toInt(), *capture, "client");
 	host_.close_session(session);
 
 	return QJsonObject();
@@ -1343,6 +1647,17 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 
 	signal->begin_decode();
 
+	QJsonObject settings;
+	settings["decoder"] = parameters.value("decoder");
+	settings["channels"] = parameters.value("channels").toObject();
+	settings["options"] = parameters.value("options").toObject();
+	QJsonObject &recorded = capture->decoder_settings[id];
+	QJsonArray stack = recorded.value("stack").toArray();
+	stack.append(settings);
+	recorded["stack"] = stack;
+	if (!recorded.contains("decoder"))
+		recorded["decoder"] = parameters.value("decoder");
+
 	QJsonObject result;
 	result["decoder_id"] = id;
 	return result;
@@ -1372,6 +1687,7 @@ QJsonValue Commands::remove_decoder(const QJsonObject &parameters,
 
 	capture->session->remove_decode_signal(entry->second);
 	capture->decoders.erase(entry);
+	capture->decoder_settings.erase(id);
 
 	return QJsonObject();
 #else

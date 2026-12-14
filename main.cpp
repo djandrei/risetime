@@ -253,6 +253,13 @@ public:
 		window_.remove_session(session);
 	}
 
+	void watch_closing(QObject *context,
+		std::function<void (shared_ptr<pv::Session>)> callback) override
+	{
+		QObject::connect(&window_, &pv::MainWindow::session_closing, context,
+			callback);
+	}
+
 private:
 	pv::MainWindow &window_;
 };
@@ -557,8 +564,8 @@ int main(int argc, char *argv[])
 									"<a href=\"tokens\">no token</a> — agents "
 									"cannot connect").arg(port) :
 								QApplication::tr("Automation on 127.0.0.1:%1 · "
-									"<a href=\"tokens\">%n token(s)</a>", "", count)
-									.arg(port));
+									"<a href=\"tokens\">tokens: %2</a>")
+									.arg(port).arg(count));
 						};
 						update_label();
 						QObject::connect(&pv::automation::TokenStore::global(),

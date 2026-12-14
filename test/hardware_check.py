@@ -35,8 +35,9 @@ try:
         raw = out + '/hw_%d.bin' % rate
         ok('export_raw_data', capture_id=c, path=raw, format='binary')
         data = open(raw, 'rb').read()
-        print('timed %d Hz: finished=%s samples=%d in %.1fs, file=%d bytes, distinct values=%s' % (
-            rate, w['finished'], w['samples'], time.time() - t, len(data), sorted(set(data[:200000]))))
+        print('timed %d Hz: finished=%s samples=%d of %d (%s) in %.1fs, file=%d bytes, distinct values=%s' % (
+            rate, w['finished'], w['samples'], count, w['end_reason'], time.time() - t, len(data),
+            sorted(set(data[:200000]))))
         ok('close_capture', capture_id=c)
 
     r = rpc('start_capture', device_id=la['id'], mode='timed', samplerate=12345, sample_count=100)

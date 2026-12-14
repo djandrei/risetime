@@ -24,6 +24,7 @@
 #include <mutex>
 #include <vector>
 
+#include <QDateTime>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QObject>
@@ -98,6 +99,18 @@ public:
 
 	virtual std::shared_ptr<Session> create_session() = 0;
 	virtual void close_session(std::shared_ptr<Session> session) = 0;
+
+	/**
+	 * Calls callback when the user closes a session, before it is stopped.
+	 * The connection ends when context is destroyed. Hosts without a
+	 * window never call it.
+	 */
+	virtual void watch_closing(QObject *context,
+		std::function<void (std::shared_ptr<Session>)> callback)
+	{
+		(void)context;
+		(void)callback;
+	}
 };
 
 class Commands : public QObject
@@ -123,30 +136,60 @@ public:
 		CommandError &error, const Caller &caller);
 
 private:
+	/// What is known about how a capture ended; shared with the handler of
+	/// the session's state changes.
+	struct EndFacts
+	{
+		bool ended = false;
+		bool client_stop = false;  ///< stop_capture or close_capture
+		bool window_stop = false;  ///< stopped by someone else
+		bool closed_in_window = false;
+		uint64_t samples = 0;
+		QDateTime ended_at;
+	};
+
 	struct Capture
 	{
-		std::shared_ptr<Session> session;
+		std::shared_ptr<Session> session; ///< Null once the capture is closed.
 		std::shared_ptr<std::mutex> mutex;
 		std::shared_ptr<QString> error;
-		std::shared_ptr<bool> ended;
+		std::shared_ptr<EndFacts> end;
 		std::map<int, std::shared_ptr<data::DecodeSignal>> decoders;
+		std::map<int, QJsonObject> decoder_settings;
+		QString mode;
+		QString owner;
+		QString saved_path;
+		uint64_t requested_samples = 0;
+		QDateTime created;
+		QDateTime closed_at;
+		QJsonObject summary; ///< describe() at closing time.
 	};
 
 	typedef QJsonValue (Commands::*Handler)(const QJsonObject&, CommandError&);
 
-	Capture* find_capture(const QJsonObject &parameters, CommandError &error);
-	int register_capture(const std::shared_ptr<Session> &session);
+	Capture* find_capture(const QJsonObject &parameters, CommandError &error,
+		bool allow_closed = false);
+	int register_capture(const std::shared_ptr<Session> &session,
+		const QString &mode);
 	void run_capture(Capture &capture);
 	bool capture_finished(const Capture &capture) const;
 	QString capture_error(const Capture &capture) const;
+	QString end_reason(const Capture &capture) const;
+	QString state(const Capture &capture) const;
+	QJsonObject describe(int id, const Capture &capture) const;
+	void close_record(int id, Capture &capture, const QString &closed_by);
+	void session_closing(std::shared_ptr<Session> session);
 	static bool wait_until(const std::function<bool ()> &condition, int timeout_ms);
 	static uint64_t sample_count(const Session &session);
+	static uint64_t memory_bytes(const Session &session);
 
 	QJsonValue app_info(const QJsonObject &parameters, CommandError &error);
 	QJsonValue list_devices(const QJsonObject &parameters, CommandError &error);
 	QJsonValue start_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue stop_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue wait_capture(const QJsonObject &parameters, CommandError &error);
+	QJsonValue list_captures(const QJsonObject &parameters, CommandError &error);
+	QJsonValue capture_status(const QJsonObject &parameters, CommandError &error);
 	QJsonValue load_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue save_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue close_capture(const QJsonObject &parameters, CommandError &error);
@@ -174,6 +217,8 @@ private:
 	std::map<QString, Handler> handlers_;
 	std::map<int, Capture> captures_;
 	Caller caller_;
+	QString instance_id_;
+	int first_capture_id_;
 	int next_capture_id_;
 	int next_decoder_id_;
 };

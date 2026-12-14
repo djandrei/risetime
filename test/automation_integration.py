@@ -149,6 +149,10 @@ def scenario(client, directory, label):
         channels=['D0', 'D1', 'D2', 'D3', 'D4', 'D5', 'D6', 'D7'])['capture_id']
     waited = client.call('wait_capture', capture_id=capture)
     assert waited['finished'] and waited['samples'] == 20000, waited
+    assert waited['end_reason'] == 'completed', waited
+    assert waited['requested_samples'] == 20000, waited
+    status = client.call('capture_status', capture_id=capture)
+    assert status['state'] == 'ended' and status['owner'].startswith('Token file'), status
 
     decoder = client.call('add_decoder', capture_id=capture, decoder='timing',
                           channels={'data': 'D0'})['decoder_id']
@@ -169,6 +173,11 @@ def scenario(client, directory, label):
     saved = os.path.join(directory, label + '-capture.sr')
     client.call('save_capture', capture_id=capture, path=saved)
     client.call('close_capture', capture_id=capture)
+    closed = [c for c in client.call('list_captures')['captures']
+              if c['capture_id'] == capture][0]
+    assert closed['state'] == 'closed' and closed['closed_by'] == 'client', closed
+    assert closed['saved_path'] == saved, closed
+    assert closed['decoders'][0]['decoder'] == 'timing', closed
 
     loaded = client.call('load_capture', path=saved)
     assert loaded['samples'] == 20000 and loaded['samplerate'] == 1000000, loaded

@@ -45,12 +45,14 @@
 #include <QPushButton>
 #include <QStackedWidget>
 #include <QTableWidget>
+#include <QTabWidget>
 #include <QTimer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
 #include <pv/application.hpp>
 #include <pv/devicemanager.hpp>
+#include <pv/mainwindow.hpp>
 #include <pv/session.hpp>
 #include <pv/util.hpp>
 #include <pv/automation/commands.hpp>
@@ -103,6 +105,25 @@ public:
 			sessions.end());
 		closed++;
 	}
+
+	void watch_closing(QObject *context,
+		std::function<void (shared_ptr<pv::Session>)> callback) override
+	{
+		(void)context;
+		closing.push_back(callback);
+	}
+
+	/// What the window does when the user closes a tab.
+	void close_in_window(shared_ptr<pv::Session> session)
+	{
+		for (const auto &callback : closing)
+			callback(session);
+		session->stop_capture();
+		QApplication::processEvents();
+		close_session(session);
+	}
+
+	vector< std::function<void (shared_ptr<pv::Session>)> > closing;
 
 	vector< shared_ptr<pv::Session> > sessions;
 	int closed = 0;
@@ -196,6 +217,16 @@ struct AutomationFixture
 		return commands->execute(name, parameters, error).toObject();
 	}
 
+	void wait_until_finished(int id)
+	{
+		for (int i = 0; i < 500; i++) {
+			if (run("capture_status", {{"capture_id", id}}).value("state")
+				.toString() != "running")
+				return;
+			QApplication::processEvents(QEventLoop::AllEvents, 10);
+		}
+	}
+
 	int capture()
 	{
 		const QJsonObject result = run("start_capture", {
@@ -283,7 +314,8 @@ BOOST_FIXTURE_TEST_SUITE(AutomationTest, AutomationFixture)
 BOOST_AUTO_TEST_CASE(CommandTable)
 {
 	const QStringList expected = {"app_info", "list_devices", "start_capture",
-		"stop_capture", "wait_capture", "load_capture", "save_capture",
+		"stop_capture", "wait_capture", "list_captures", "capture_status",
+		"load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
 		"export_decoder_table"};
 
@@ -1527,6 +1559,200 @@ BOOST_AUTO_TEST_CASE(SettingsAutomationPage)
 	BOOST_CHECK(pages->currentWidget()->findChild<pv::dialogs::TokenManager*>());
 	settings.resize(900, 560);
 	save_picture(&settings, "settings-automation.png");
+}
+
+BOOST_AUTO_TEST_CASE(CaptureEndReasons)
+{
+	const auto status = [&](int id) {
+		return run("capture_status", {{"capture_id", id}});
+	};
+
+	// Completed.
+	int id = capture();
+	QJsonObject result = status(id);
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("state").toString() == "ended");
+	BOOST_CHECK(result.value("end_reason").toString() == "completed");
+	BOOST_CHECK_EQUAL(result.value("requested_samples").toDouble(), 8000.0);
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 8000.0);
+	BOOST_CHECK_EQUAL(result.value("memory_bytes").toDouble(), 8000.0);
+	BOOST_CHECK(result.value("mode").toString() == "timed");
+	BOOST_CHECK_EQUAL(result.value("channels").toArray().size(), 8);
+	run("close_capture", {{"capture_id", id}});
+
+	// Ended early: the device sends 8000 of 20000 samples.
+	result = run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 20000}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(result.value("requested_samples").toDouble(), 20000.0);
+	BOOST_CHECK_EQUAL(result.value("estimated_memory_bytes").toDouble(), 20000.0);
+	BOOST_CHECK_CLOSE(result.value("duration_ms").toDouble(), 20.0, 1e-6);
+	id = result.value("capture_id").toInt();
+	result = run("wait_capture", {{"capture_id", id}});
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(result.value("end_reason").toString() == "ended_early");
+	BOOST_CHECK(result.value("state").toString() == "ended");
+	run("close_capture", {{"capture_id", id}});
+
+	endless = true;
+
+	// Stopped by the client.
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}}).value("capture_id").toInt();
+	result = status(id);
+	BOOST_CHECK(result.value("state").toString() == "running");
+	BOOST_CHECK(result.value("end_reason").toString() == "none");
+	result = run("stop_capture", {{"capture_id", id}});
+	BOOST_CHECK(result.value("end_reason").toString() == "stopped_by_client");
+	run("close_capture", {{"capture_id", id}});
+
+	// Stopped in the window (Run/Stop button).
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}}).value("capture_id").toInt();
+	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50}});
+	host->sessions.back()->stop_capture();
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 5000}});
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(result.value("end_reason").toString() == "stopped_in_window");
+	run("close_capture", {{"capture_id", id}});
+
+	// Closed in the window while running: the record stays.
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}}).value("capture_id").toInt();
+	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50}});
+	host->close_in_window(host->sessions.back());
+	result = status(id);
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("state").toString() == "closed");
+	BOOST_CHECK(result.value("end_reason").toString() == "closed_in_window");
+	BOOST_CHECK(result.value("closed_by").toString() == "window");
+	BOOST_CHECK_GT(result.value("samples").toDouble(), 0.0);
+	run("stop_capture", {{"capture_id", id}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("closed in the window"));
+
+	// A device error.
+	endless = false;
+	device->script = [](DataSink&) { throw Error("simulated USB failure"); };
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 100}}).value("capture_id").toInt();
+	wait_until_finished(id);
+	result = status(id);
+	BOOST_CHECK(result.value("end_reason").toString() == "device_error");
+	BOOST_CHECK(result.value("error").toString().contains("simulated USB failure"));
+}
+
+BOOST_AUTO_TEST_CASE(CaptureRecordsAndIds)
+{
+	const int first = capture();
+	const int second = capture();
+	BOOST_CHECK_EQUAL(second, first + 1);
+	run("save_capture", {{"capture_id", second},
+		{"path", temp.path() + "/kept.sr"}});
+
+	const QJsonObject info = run("app_info", {});
+	BOOST_CHECK_EQUAL(info.value("first_capture_id").toInt(), first);
+	BOOST_CHECK(!info.value("instance_id").toString().isEmpty());
+
+	run("close_capture", {{"capture_id", first}});
+	QJsonObject result = run("list_captures", {});
+	QJsonArray captures = result.value("captures").toArray();
+	BOOST_REQUIRE_EQUAL(captures.size(), 2);
+	BOOST_CHECK(captures[0].toObject().value("state").toString() == "closed");
+	BOOST_CHECK(captures[0].toObject().value("closed_by").toString() == "client");
+	BOOST_CHECK(captures[0].toObject().value("end_reason").toString() == "completed");
+	BOOST_CHECK(captures[1].toObject().value("state").toString() == "ended");
+	BOOST_CHECK(captures[1].toObject().value("saved_path").toString() ==
+		temp.path() + "/kept.sr");
+	BOOST_CHECK(captures[1].toObject().value("owner").toString() == "in-process");
+
+	run("close_capture", {{"capture_id", first}});
+	BOOST_CHECK(error.message.contains("was closed by a client"));
+
+	// A second run continues the numbering and recognises old ids.
+	Commands next_run(*manager, *host);
+	error = CommandError();
+	const QJsonObject next_info = next_run.execute("app_info", {}, error).toObject();
+	BOOST_CHECK_EQUAL(next_info.value("first_capture_id").toInt(), second + 1);
+	BOOST_CHECK(next_info.value("instance_id") != info.value("instance_id"));
+	next_run.execute("capture_status", {{"capture_id", second}}, error);
+	BOOST_CHECK(error.message.contains("earlier run"));
+	error = CommandError();
+	next_run.execute("capture_status", {{"capture_id", second + 50}}, error);
+	BOOST_CHECK(error.message.contains("there is no capture"));
+}
+
+BOOST_AUTO_TEST_CASE(CaptureOwnerAndMemory)
+{
+	Caller agent;
+	agent.name = "router agent";
+	agent.scopes = TokenStore::all_scopes();
+	agent.folder = temp.path();
+
+	error = CommandError();
+	const int id = commands->execute("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", 8000}}, error, agent).toObject()
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	shared_ptr<pv::Session> session = host->sessions.back();
+	BOOST_CHECK(session->automation_owner() == "router agent");
+	BOOST_CHECK(run("capture_status", {{"capture_id", id}}).value("owner")
+		.toString() == "router agent");
+	run("close_capture", {{"capture_id", id}});
+	BOOST_CHECK(session->automation_owner().isEmpty());
+
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 1e15}});
+	BOOST_CHECK(error.error_class == ErrorOutOfMemory);
+	BOOST_CHECK(error.message.contains("MB"));
+	BOOST_CHECK(host->sessions.empty());
+}
+
+BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)
+{
+	pv::MainWindow window(*manager);
+	const shared_ptr<pv::Session> session = window.add_session();
+	QTabWidget *const tabs = window.findChild<QTabWidget*>();
+	BOOST_REQUIRE(tabs);
+	int index = -1;
+	for (int i = 0; i < tabs->count(); i++)
+		if (tabs->tabText(i) == session->name())
+			index = i;
+	BOOST_REQUIRE_GE(index, 0);
+
+	BOOST_CHECK(tabs->tabIcon(index).isNull());
+	session->set_automation_owner("router agent");
+	// The test program is built without the resource file.
+	if (QFile::exists(":/icons/automation.svg"))
+		BOOST_CHECK(!tabs->tabIcon(index).isNull());
+	BOOST_CHECK(tabs->tabToolTip(index).contains("router agent"));
+	session->set_automation_owner(QString());
+	BOOST_CHECK(tabs->tabToolTip(index).isEmpty());
+	session->set_automation_owner("router agent");
+
+	int closing = 0;
+	QObject::connect(&window, &pv::MainWindow::session_closing,
+		[&](shared_ptr<pv::Session>) { closing++; });
+
+	// Declining keeps the session; the question names the client.
+	QString question;
+	{
+		ModalDriver driver({[&](QWidget *dialog) {
+			QMessageBox *const box = qobject_cast<QMessageBox*>(dialog);
+			BOOST_REQUIRE(box);
+			question = box->text();
+			box->button(QMessageBox::No)->click();
+		}});
+		tabs->tabCloseRequested(index);
+	}
+	BOOST_CHECK(question.contains("automation client \"router agent\""));
+	BOOST_CHECK_EQUAL(closing, 0);
+
+	{
+		ModalDriver driver({click_yes});
+		tabs->tabCloseRequested(index);
+	}
+	BOOST_CHECK_EQUAL(closing, 1);
 }
 
 BOOST_AUTO_TEST_SUITE_END()
