@@ -203,7 +203,9 @@ const vector<Command>& Commands::commands()
 				"{\"type\": \"simple\", \"conditions\": {channel: low|high|rising|"
 				"falling|edge}} or {\"type\": \"pulse\", \"channel\": name, "
 				"\"polarity\": high|low, \"min_us\": n, \"max_us\": n, "
-				"\"before_ms\": n, \"after_ms\": n}.", {}}}},
+				"\"before_ms\": n, \"after_ms\": n}. To catch a power-on "
+				"on a UART line, use a low pulse longer than ten bit times, "
+				"for example min_us 1000 at 115200 Bd.", {}}}},
 		{"stop_capture", "Stop a running capture.", {capture_id}},
 		{"wait_capture", "Wait until a capture has ended. Returns finished, "
 			"samples, state, end_reason and requested_samples. Many clients "
@@ -229,7 +231,9 @@ const vector<Command>& Commands::commands()
 			{"overwrite", "boolean", false, "Replace the file if it exists; "
 				"false if not given.", {}}}},
 		{"close_capture", "Close a session.", {capture_id}},
-		{"add_decoder", "Add a protocol decoder to a capture.", {capture_id,
+		{"add_decoder", "Add a protocol decoder to a capture. Returns its "
+			"decoder_id, which is unique in this run of Risetime, not "
+			"counted per capture.", {capture_id,
 			{"decoder", "string", true, "Decoder id, for example uart.", {}},
 			{"channels", "object", false, "Decoder channel id to signal name.", {}},
 			{"options", "object", false, "Decoder option id to value.", {}},

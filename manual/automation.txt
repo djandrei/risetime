@@ -116,7 +116,8 @@ rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `o
 and, with `with_setup`, a `.pvs` setup file next to it. Returns `files`.
 |`close_capture`|`capture_id`.
 |`add_decoder`|`capture_id`, `decoder`; [`channels`, `options`, `stack_on`]. Returns
-`decoder_id` and the decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
+`decoder_id`, unique in this run of Risetime rather than counted per capture, and the
+decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
 |`remove_decoder`|`capture_id`, `decoder_id`.
 |`get_decoder_rows`|`capture_id`, `decoder_id`; [`offset`, `limit`, `classes`, `rows`, `filter`,
 `start_ms`, `end_ms`]. Returns `rows` (`sample`, `time`, `decoder`, `row`, `class`, `value`),
@@ -148,6 +149,10 @@ or `duration_ms`, or
 
 	{"type": "pulse", "channel": "D0", "polarity": "high", "min_us": 10, "max_us": 100,
 	 "before_ms": 5, "after_ms": 20}
+
+To catch the boot log of a device as it powers on, trigger on a low pulse on the UART line that
+is longer than ten bit times, for example `"polarity": "low", "min_us": 1000` at 115200 Bd: the
+line stays low while the device is off, and a character holds it low for at most nine bit times.
 
 The tools that write files refuse to replace an existing file unless `overwrite` is `true`.
 
