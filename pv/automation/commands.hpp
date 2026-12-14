@@ -198,6 +198,26 @@ private:
 	QJsonValue export_raw_data(const QJsonObject &parameters, CommandError &error);
 	QJsonValue export_decoder_table(const QJsonObject &parameters,
 		CommandError &error);
+	QJsonValue get_decoder_rows(const QJsonObject &parameters,
+		CommandError &error);
+	QJsonValue get_decoder_text(const QJsonObject &parameters,
+		CommandError &error);
+	QJsonValue export_decoder_output(const QJsonObject &parameters,
+		CommandError &error);
+
+	std::shared_ptr<data::DecodeSignal> find_decoder(const Capture &capture,
+		const QJsonObject &parameters, CommandError &error) const;
+	/**
+	 * When the capture has ended, waits until the decoder has decoded all
+	 * of it; a running capture is read as far as it is decoded. complete
+	 * tells whether everything is decoded.
+	 */
+	bool wait_for_decoder(const Capture &capture,
+		const std::shared_ptr<data::DecodeSignal> &signal, bool &complete,
+		CommandError &error) const;
+	/// start_ms and end_ms as samples; end is the largest value if not given.
+	bool sample_range(const Capture &capture, const QJsonObject &parameters,
+		uint64_t &start, uint64_t &end, CommandError &error) const;
 
 	bool configure_capture(Capture &capture, const QJsonObject &parameters,
 		CommandError &error);

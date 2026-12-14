@@ -66,6 +66,15 @@ def main():
             assert exported['rows'] > 0, exported
             assert set(values) == {'Rising', 'Falling'}, set(values)
             assert abs(values.count('Rising') - values.count('Falling')) <= 1, values
+            # The example's UART text, inline.
+            uart = client.call('add_decoder', capture_id=capture, decoder='uart',
+                               channels={'rx': channel},
+                               options={'baudrate': 9600})['decoder_id']
+            text = client.call('get_decoder_text', capture_id=capture,
+                               decoder_id=uart)
+            assert text['complete'] and 'Hello' in text['text'], text
+            print('uart-hello.sr text: %r' % text['text'][:60])
+
             # Closing Risetime asks first while a client's capture is open.
             client.call('close_capture', capture_id=capture)
             print('decoder extension: OK, %d edges on channel %s'

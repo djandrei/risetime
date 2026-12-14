@@ -51,8 +51,10 @@
 #include <QTemporaryDir>
 
 #include <pv/application.hpp>
+#include <pv/data/terminaltext.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/mainwindow.hpp>
+#include <pv/views/trace/view.hpp>
 #include <pv/session.hpp>
 #include <pv/util.hpp>
 #include <pv/automation/commands.hpp>
@@ -317,7 +319,8 @@ BOOST_AUTO_TEST_CASE(CommandTable)
 		"stop_capture", "wait_capture", "list_captures", "capture_status",
 		"load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
-		"export_decoder_table"};
+		"export_decoder_table", "get_decoder_rows", "get_decoder_text",
+		"export_decoder_output"};
 
 	QStringList names;
 	for (const Command &command : Commands::commands()) {
@@ -1753,6 +1756,217 @@ BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)
 		tabs->tabCloseRequested(index);
 	}
 	BOOST_CHECK_EQUAL(closing, 1);
+}
+
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DecoderDataInline)
+{
+	const int id = capture();
+	QJsonObject result = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int decoder = result.value("decoder_id").toInt();
+	BOOST_CHECK(result.value("outputs").toArray().contains("rx"));
+
+	// The whole text at once.
+	result = run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("text").toString() == "ABCDEFGHIJKLMNOPQRST");
+	BOOST_CHECK(result.value("output").toString() == "rx");
+	BOOST_CHECK_EQUAL(result.value("total_bytes").toDouble(), 20.0);
+	BOOST_CHECK(result.value("next_offset").isNull());
+	BOOST_CHECK(result.value("complete").toBool());
+	BOOST_CHECK_EQUAL(result.value("errors").toInt(), 0);
+	// A byte's time is where the decoder outputs it, in its start bit.
+	BOOST_CHECK_CLOSE(result.value("first_byte_time").toDouble(), 0.00101, 1);
+
+	// In pages of 7 bytes.
+	QString joined;
+	QJsonValue offset = 0;
+	int pages = 0;
+	while (!offset.isNull() && (pages < 10)) {
+		result = run("get_decoder_text", {{"capture_id", id},
+			{"decoder_id", decoder}, {"offset", offset}, {"limit", 7}});
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		joined += result.value("text").toString();
+		offset = result.value("next_offset");
+		pages++;
+	}
+	BOOST_CHECK(joined == "ABCDEFGHIJKLMNOPQRST");
+	BOOST_CHECK_EQUAL(pages, 3);
+
+	// A time range: bytes 5 to 9 start at 2000 to 2800 µs.
+	result = run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"start_ms", 1.9}, {"end_ms", 2.9}});
+	BOOST_CHECK(result.value("text").toString() == "FGHIJ");
+
+	result = run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"encoding", "hex"}, {"limit", 4}});
+	BOOST_CHECK(result.value("text").toString().startsWith("00000000  41 42 43 44"));
+
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"output", "sideways"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("rx, tx"));
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", 999}});
+	BOOST_CHECK(error.message.contains("decoders are"));
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"limit", 0}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	// Rows, filtered and paged, agree with the table export.
+	result = run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", decoder},
+		{"classes", QJsonArray({"RX data"})}, {"limit", 15}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(result.value("total").toDouble(), 20.0);
+	BOOST_CHECK_EQUAL(result.value("rows").toArray().size(), 15);
+	BOOST_CHECK_EQUAL(result.value("next_offset").toDouble(), 15.0);
+	const QJsonObject first = result.value("rows").toArray().at(0).toObject();
+	BOOST_CHECK(first.value("value").toString() == "41");
+	BOOST_CHECK(first.value("class").toString() == "RX data");
+	result = run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", decoder},
+		{"classes", QJsonArray({"rx data"})}, {"offset", 15}});
+	BOOST_CHECK_EQUAL(result.value("rows").toArray().size(), 5);
+	BOOST_CHECK(result.value("next_offset").isNull());
+
+	const QString table = temp.path() + "/rows.csv";
+	result = run("export_decoder_table", {{"capture_id", id},
+		{"decoder_id", decoder}, {"path", table}});
+	const QJsonObject all_rows = run("get_decoder_rows", {{"capture_id", id},
+		{"decoder_id", decoder}, {"limit", 5000}});
+	BOOST_CHECK_EQUAL(all_rows.value("total").toDouble(),
+		result.value("rows").toDouble());
+	BOOST_CHECK(result.value("files").toArray() == QJsonArray({table}));
+
+	// Raw bytes to a file.
+	const QString raw = temp.path() + "/rx.bin";
+	result = run("export_decoder_output", {{"capture_id", id},
+		{"decoder_id", decoder}, {"path", raw}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(read_file(raw) == "ABCDEFGHIJKLMNOPQRST");
+	BOOST_CHECK(result.value("files").toArray() == QJsonArray({raw}));
+	run("export_decoder_output", {{"capture_id", id}, {"decoder_id", decoder},
+		{"path", raw}});
+	BOOST_CHECK(error.message.contains("overwrite"));
+}
+#endif
+
+BOOST_AUTO_TEST_CASE(SaveListsItsFiles)
+{
+	const int id = capture();
+	const QString path = temp.path() + "/plain.sr";
+
+	QJsonObject result = run("save_capture", {{"capture_id", id}, {"path", path}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("files").toArray() == QJsonArray({path}));
+	BOOST_CHECK(!QFile::exists(temp.path() + "/plain.pvs"));
+
+	// The setup file holds the views; sessions in the window always have
+	// a main view, the test host's do not.
+	const shared_ptr<pv::Session> session = host->sessions.back();
+	const shared_ptr<pv::views::trace::View> view =
+		make_shared<pv::views::trace::View>(*session, true);
+	session->register_view(view);
+
+	const QString with_setup = temp.path() + "/setup.sr";
+	result = run("save_capture", {{"capture_id", id}, {"path", with_setup},
+		{"with_setup", true}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("files").toArray() ==
+		QJsonArray({with_setup, temp.path() + "/setup.pvs"}));
+	BOOST_CHECK(QFile::exists(temp.path() + "/setup.pvs"));
+
+	// The setup file is not replaced without overwrite either.
+	QFile::remove(with_setup);
+	run("save_capture", {{"capture_id", id}, {"path", with_setup},
+		{"with_setup", true}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
+	BOOST_CHECK(error.message.contains("setup.pvs"));
+
+	result = run("export_raw_data", {{"capture_id", id},
+		{"path", temp.path() + "/raw.bin"}, {"format", "binary"}});
+	BOOST_CHECK(result.value("files").toArray() ==
+		QJsonArray({temp.path() + "/raw.bin"}));
+	session->deregister_view(view);
+}
+
+BOOST_AUTO_TEST_SUITE_END()
+
+BOOST_AUTO_TEST_SUITE(TerminalTextTest)
+
+using pv::data::EscapeMode;
+using pv::data::TextEncoding;
+using pv::data::bytes_to_text;
+
+static vector<uint8_t> bytes_of(const QByteArray &data)
+{
+	return vector<uint8_t>(data.begin(), data.end());
+}
+
+BOOST_AUTO_TEST_CASE(Encodings)
+{
+	const vector<uint8_t> word = bytes_of("h\xc3\xa9llo\xe9!");
+	BOOST_CHECK(bytes_to_text(word, TextEncoding::Ascii, EscapeMode::Strip) ==
+		"h\\xC3\\xA9llo\\xE9!");
+	BOOST_CHECK(bytes_to_text(word, TextEncoding::Utf8, EscapeMode::Strip) ==
+		QString::fromUtf8("h\xc3\xa9llo\\xE9!"));
+	BOOST_CHECK(bytes_to_text(word, TextEncoding::Latin1, EscapeMode::Strip) ==
+		QString::fromLatin1("h\xc3\xa9llo\xe9!"));
+	BOOST_CHECK(bytes_to_text(bytes_of("\xe2\x82\xac \xed\xa0\x80 \xf0\x9f\x98\x80"),
+		TextEncoding::Utf8, EscapeMode::Strip) ==
+		QString::fromUtf8("\xe2\x82\xac \\xED\\xA0\\x80 \xf0\x9f\x98\x80"));
+	BOOST_CHECK(bytes_to_text(bytes_of("a\rb\nc\r\nd\x7f\x01\t"),
+		TextEncoding::Utf8, EscapeMode::Strip) == "a\nb\nc\nd\\x7F\\x01\t");
+	BOOST_CHECK(bytes_to_text(bytes_of("AB"), TextEncoding::Hex,
+		EscapeMode::Strip, 16) ==
+		"00000010  41 42" + QString(45, ' ') + "|AB|\n");
+
+	QStringList names = pv::data::text_encoding_names();
+	BOOST_CHECK(names == QStringList({"ascii", "utf-8", "latin-1", "hex"}));
+	TextEncoding encoding;
+	BOOST_CHECK(pv::data::parse_text_encoding("UTF-8", encoding));
+	BOOST_CHECK(encoding == TextEncoding::Utf8);
+	BOOST_CHECK(!pv::data::parse_text_encoding("ebcdic", encoding));
+}
+
+BOOST_AUTO_TEST_CASE(EscapeSequences)
+{
+	const vector<uint8_t> coloured = bytes_of(
+		"\x1b[1;31mERROR\x1b[0m \x1b]0;title\x07ok\x1b(Bx\x1b[3");
+	BOOST_CHECK(bytes_to_text(coloured, TextEncoding::Ascii, EscapeMode::Strip) ==
+		"ERROR okx");
+	BOOST_CHECK(bytes_to_text(coloured, TextEncoding::Ascii, EscapeMode::Keep) ==
+		"\\x1B[1;31mERROR\\x1B[0m \\x1B]0;title\\x07ok\\x1B(Bx\\x1B[3");
+	BOOST_CHECK_EQUAL(pv::data::escape_sequence_length(coloured, 0), 7u);
+	BOOST_CHECK_EQUAL(pv::data::escape_sequence_length(bytes_of("\x1b["), 0), 0u);
+}
+
+BOOST_AUTO_TEST_CASE(PagesJoinUp)
+{
+	const vector<uint8_t> bytes = bytes_of(
+		"boot\r\nU-Boot \x1b[32mOK\x1b[0m\r\n\xc3\xa9t\xc3\xa9 \xe2\x82\xac\r"
+		"\nline\rnext\x1b]0;t\x07\n\xff\xfe end\r\n");
+
+	for (const TextEncoding encoding : {TextEncoding::Ascii, TextEncoding::Utf8,
+		TextEncoding::Latin1, TextEncoding::Hex})
+		for (const EscapeMode escapes : {EscapeMode::Strip, EscapeMode::Keep}) {
+			const QString whole = bytes_to_text(bytes, encoding, escapes);
+			for (size_t limit = 1; limit <= 24; limit++) {
+				QString joined;
+				size_t start = 0;
+				while (start < bytes.size()) {
+					const size_t cut = pv::data::safe_text_cut(bytes, start,
+						std::min(bytes.size(), start + limit), encoding);
+					BOOST_REQUIRE_GT(cut, start);
+					joined += bytes_to_text(vector<uint8_t>(bytes.begin() + start,
+						bytes.begin() + cut), encoding, escapes, start);
+					start = cut;
+				}
+				BOOST_CHECK_MESSAGE(joined == whole, "encoding " << (int)encoding
+					<< " escapes " << (int)escapes << " limit " << limit);
+			}
+		}
 }
 
 BOOST_AUTO_TEST_SUITE_END()

@@ -51,6 +51,8 @@
 
 #include "tokenstore.hpp"
 
+#include <pv/data/terminaltext.hpp>
+
 #ifdef ENABLE_DECODE
 #include <libsigrokdecode/libsigrokdecode.h>
 #include <pv/data/decodesignal.hpp>
@@ -206,8 +208,11 @@ const vector<Command>& Commands::commands()
 			"samples, requested_samples and progress.", {capture_id}},
 		{"load_capture", "Open a capture file in a new session.", {
 			{"path", "string", true, "File to open.", {}}}},
-		{"save_capture", "Save a capture as a sigrok session file.", {capture_id,
+		{"save_capture", "Save a capture as a sigrok session file. Returns the "
+			"files written.", {capture_id,
 			{"path", "string", true, "File to write.", {}},
+			{"with_setup", "boolean", false, "Also write the view setup to a "
+				".pvs file next to it; false if not given.", {}},
 			{"overwrite", "boolean", false, "Replace the file if it exists; "
 				"false if not given.", {}}}},
 		{"close_capture", "Close a session.", {capture_id}},
@@ -237,6 +242,46 @@ const vector<Command>& Commands::commands()
 			{"filter", "string", false, "Only rows containing this text.", {}},
 			{"iso_timestamps", "boolean", false, "Write the time column as "
 				"ISO 8601 UTC timestamps.", {}},
+			{"overwrite", "boolean", false, "Replace the file if it exists; "
+				"false if not given.", {}}}},
+		{"get_decoder_rows", "A decoder's annotations, returned in pages: "
+			"sample, time, decoder, row, class, value. Works while the capture "
+			"runs; complete tells whether everything is decoded.", {capture_id,
+			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
+			{"offset", "integer", false, "First row to return; 0 if not given.", {}},
+			{"limit", "integer", false, "Most rows to return; 500 if not given, "
+				"at most 5000.", {}},
+			{"classes", "array", false, "Only rows of these annotation classes, "
+				"for example \"RX data\".", {}},
+			{"rows", "array", false, "Only rows of these annotation rows.", {}},
+			{"filter", "string", false, "Only rows containing this text.", {}},
+			{"start_ms", "number", false, "Start of the time range.", {}},
+			{"end_ms", "number", false, "End of the time range.", {}}}},
+		{"get_decoder_text", "The bytes a decoder outputs (for uart: rx, tx), "
+			"as text in pages, for example a serial console or boot log. "
+			"offset and limit count bytes; pages joined give the whole text. "
+			"Works while the capture runs.", {capture_id,
+			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
+			{"output", "string", false, "Output name; the first output of the "
+				"decoder if not given.", {}},
+			{"encoding", "string", false, "ascii if not given. Bytes that "
+				"cannot be shown are written as \\xNN.", {"ascii", "utf-8",
+				"latin-1", "hex"}},
+			{"escapes", "string", false, "strip (if not given) removes "
+				"terminal escape sequences such as colours; keep writes them "
+				"with ESC as \\x1B.", {"strip", "keep"}},
+			{"offset", "integer", false, "First byte; 0 if not given.", {}},
+			{"limit", "integer", false, "Bytes per page; 65536 if not given, "
+				"at most 1048576. A page ends a little earlier or later so as "
+				"not to split a line ending, character or escape sequence.", {}},
+			{"start_ms", "number", false, "Start of the time range.", {}},
+			{"end_ms", "number", false, "End of the time range.", {}}}},
+		{"export_decoder_output", "Write the raw bytes of a decoder output to "
+			"a file.", {capture_id,
+			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
+			{"output", "string", false, "Output name; the first output if not "
+				"given.", {}},
+			{"path", "string", true, "File to write.", {}},
 			{"overwrite", "boolean", false, "Replace the file if it exists; "
 				"false if not given.", {}}}}
 	};
@@ -382,6 +427,9 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	handlers_["remove_decoder"] = &Commands::remove_decoder;
 	handlers_["export_raw_data"] = &Commands::export_raw_data;
 	handlers_["export_decoder_table"] = &Commands::export_decoder_table;
+	handlers_["get_decoder_rows"] = &Commands::get_decoder_rows;
+	handlers_["get_decoder_text"] = &Commands::get_decoder_text;
+	handlers_["export_decoder_output"] = &Commands::export_decoder_output;
 }
 
 Commands::~Commands()
@@ -421,7 +469,10 @@ QString Commands::scope_of(const QString &name)
 		{"load_capture", ScopeFiles},
 		{"save_capture", ScopeFiles},
 		{"export_raw_data", ScopeFiles},
-		{"export_decoder_table", ScopeFiles}
+		{"export_decoder_table", ScopeFiles},
+		{"get_decoder_rows", ScopeRead},
+		{"get_decoder_text", ScopeRead},
+		{"export_decoder_output", ScopeFiles}
 	};
 
 	const auto entry = scopes.find(name);
@@ -1354,7 +1405,7 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 static bool store(Session &session, DeviceManager &device_manager,
 	const QString &path, const QString &format_name,
 	std::pair<uint64_t, uint64_t> range, uint64_t decimation,
-	CommandError &error)
+	CommandError &error, QJsonArray &files, bool with_setup = false)
 {
 	const shared_ptr<backend::FileFormat> format =
 		device_manager.output_format(format_name.toStdString());
@@ -1375,6 +1426,7 @@ static bool store(Session &session, DeviceManager &device_manager,
 	StoreSession store_session(path.toStdString(), format,
 		map<string, Glib::VariantBase>(), range, session);
 	store_session.set_decimation(decimation);
+	store_session.set_save_setup(with_setup);
 
 	if (!store_session.start())
 		return fail(error, ErrorExportFailed, store_session.error());
@@ -1384,6 +1436,9 @@ static bool store(Session &session, DeviceManager &device_manager,
 	if (!store_session.error().isEmpty())
 		return fail(error, ErrorExportFailed, store_session.error());
 
+	files.append(path);
+	if (!store_session.setup_file_name().isEmpty())
+		files.append(store_session.setup_file_name());
 	return true;
 }
 
@@ -1394,16 +1449,32 @@ QJsonValue Commands::save_capture(const QJsonObject &parameters,
 	if (!capture)
 		return QJsonValue();
 
+	const bool overwrite = parameters.value("overwrite").toBool(false);
+	const bool with_setup = parameters.value("with_setup").toBool(false);
 	QString path;
 	if (!resolve_path(parameters.value("path").toString(), PathUse::Write,
-		parameters.value("overwrite").toBool(false), path, error))
+		overwrite, path, error))
 		return QJsonValue();
-	if (!store(*capture->session, device_manager_, path, "srzip", {0, 0}, 1, error))
+
+	if (with_setup) {
+		QString setup = path;
+		setup.truncate(setup.lastIndexOf('.') > setup.lastIndexOf('/') ?
+			setup.lastIndexOf('.') : setup.size());
+		QString resolved_setup;
+		if (!resolve_path(setup + ".pvs", PathUse::Write, overwrite,
+			resolved_setup, error))
+			return QJsonValue();
+	}
+
+	QJsonArray files;
+	if (!store(*capture->session, device_manager_, path, "srzip", {0, 0}, 1,
+		error, files, with_setup))
 		return QJsonValue();
 	capture->saved_path = path;
 
 	QJsonObject result;
 	result["path"] = path;
+	result["files"] = files;
 	return result;
 }
 
@@ -1463,12 +1534,14 @@ QJsonValue Commands::export_raw_data(const QJsonObject &parameters,
 	if (!resolve_path(parameters.value("path").toString(), PathUse::Write,
 		parameters.value("overwrite").toBool(false), path, error))
 		return QJsonValue();
+	QJsonArray files;
 	if (!store(*capture->session, device_manager_, path,
-		parameters.value("format").toString(), range, ratio, error))
+		parameters.value("format").toString(), range, ratio, error, files))
 		return QJsonValue();
 
 	QJsonObject result;
 	result["path"] = path;
+	result["files"] = files;
 	return result;
 }
 
@@ -1490,6 +1563,76 @@ static GVariant* option_value(const srd_decoder_option *option,
 
 	return nullptr;
 }
+#endif
+
+#ifdef ENABLE_DECODE
+namespace {
+
+struct DecoderOutput
+{
+	const data::decode::Decoder *decoder;
+	uint32_t class_id;
+	QString name;
+	QString description;
+};
+
+vector<DecoderOutput> decoder_outputs(data::DecodeSignal &signal)
+{
+	vector<DecoderOutput> outputs;
+	for (const shared_ptr<data::decode::Decoder> &decoder : signal.decoder_stack())
+		for (uint32_t i = 0; i < decoder->get_binary_class_count(); i++) {
+			const data::decode::DecodeBinaryClassInfo *const info =
+				decoder->get_binary_class(i);
+			outputs.push_back({decoder.get(), i, QString::fromUtf8(info->name),
+				QString::fromUtf8(info->description)});
+		}
+	return outputs;
+}
+
+/// The bytes of an output whose chunks start in [start, end), with the
+/// sample of each byte.
+void output_bytes(data::DecodeSignal &signal, const DecoderOutput &output,
+	uint64_t start, uint64_t end, vector<uint8_t> &bytes,
+	vector<uint64_t> &samples)
+{
+	const data::DecodeBinaryClass *const binary_class =
+		signal.get_binary_data_class(0, output.decoder, output.class_id);
+	if (!binary_class)
+		return;
+
+	const size_t count = signal.get_binary_data_chunk_count(0, output.decoder,
+		output.class_id);
+	for (size_t i = 0; i < count; i++) {
+		const data::DecodeBinaryDataChunk &chunk = binary_class->chunks[i];
+		if ((chunk.sample < start) || (chunk.sample >= end))
+			continue;
+		bytes.insert(bytes.end(), chunk.data.begin(), chunk.data.end());
+		samples.insert(samples.end(), chunk.data.size(), chunk.sample);
+	}
+}
+
+std::deque<const data::decode::Annotation*> sorted_annotations(
+	const data::DecodeSignal &signal)
+{
+	std::deque<const data::decode::Annotation*> annotations;
+	signal.get_annotation_subset(annotations, 0, 0,
+		std::numeric_limits<int64_t>::max());
+	std::stable_sort(annotations.begin(), annotations.end(),
+		[](const data::decode::Annotation *a, const data::decode::Annotation *b) {
+			return a->start_sample() < b->start_sample();
+		});
+	return annotations;
+}
+
+QStringList lower_strings(const QJsonValue &value)
+{
+	QStringList list;
+	for (const QJsonValue entry : value.toArray())
+		list << entry.toString().toLower();
+	return list;
+}
+
+} // namespace
 #endif
 
 QJsonValue Commands::add_decoder(const QJsonObject &parameters,
@@ -1658,8 +1801,13 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 	if (!recorded.contains("decoder"))
 		recorded["decoder"] = parameters.value("decoder");
 
+	QJsonArray outputs;
+	for (const DecoderOutput &output : decoder_outputs(*signal))
+		outputs.append(output.name);
+
 	QJsonObject result;
 	result["decoder_id"] = id;
+	result["outputs"] = outputs;
 	return result;
 #else
 	(void)parameters;
@@ -1808,7 +1956,336 @@ QJsonValue Commands::export_decoder_table(const QJsonObject &parameters,
 
 	QJsonObject result;
 	result["path"] = path;
+	result["files"] = QJsonArray({path});
 	result["rows"] = rows;
+	return result;
+#else
+	(void)parameters;
+	fail(error, ErrorInvalidRequest,
+		tr("This build has no protocol decoder support."));
+	return QJsonValue();
+#endif
+}
+
+
+shared_ptr<data::DecodeSignal> Commands::find_decoder(const Capture &capture,
+	const QJsonObject &parameters, CommandError &error) const
+{
+	const int id = parameters.value("decoder_id").toInt();
+	const auto entry = capture.decoders.find(id);
+	if (entry == capture.decoders.end()) {
+		QStringList ids;
+		for (const auto &decoder : capture.decoders)
+			ids << QString::number(decoder.first);
+		fail(error, ErrorInvalidRequest, ids.isEmpty() ?
+			tr("decoder_id: there is no decoder %1 in this capture; it has "
+				"none.").arg(id) :
+			tr("decoder_id: there is no decoder %1 in this capture; its "
+				"decoders are %2.").arg(id).arg(ids.join(", ")));
+		return nullptr;
+	}
+
+	return entry->second;
+}
+
+bool Commands::wait_for_decoder(const Capture &capture,
+	const shared_ptr<data::DecodeSignal> &signal, bool &complete,
+	CommandError &error) const
+{
+#ifdef ENABLE_DECODE
+	const auto decoded_all = [&]() {
+		return signal->get_decoded_sample_count(0, false) >=
+			(int64_t)sample_count(*capture.session);
+	};
+
+	const bool ended = capture_finished(capture);
+	if (ended && !wait_until([&]() {
+		return !signal->get_error_message().isEmpty() || decoded_all();
+	}, DecodeWaitTimeout))
+		return fail(error, ErrorExportFailed,
+			tr("The decoder did not finish in time."));
+
+	if (!signal->get_error_message().isEmpty())
+		return fail(error, ErrorExportFailed,
+			tr("The decoder reported: %1").arg(signal->get_error_message()));
+
+	complete = ended && decoded_all();
+	return true;
+#else
+	(void)capture;
+	(void)signal;
+	complete = false;
+	return fail(error, ErrorInvalidRequest,
+		tr("This build has no protocol decoder support."));
+#endif
+}
+
+bool Commands::sample_range(const Capture &capture,
+	const QJsonObject &parameters, uint64_t &start, uint64_t &end,
+	CommandError &error) const
+{
+	const double samplerate = configured_samplerate(*capture.session);
+	const double start_ms = parameters.value("start_ms").toDouble(0);
+
+	start = (uint64_t)std::llround(std::max(0.0, start_ms) * samplerate / 1000);
+	end = std::numeric_limits<uint64_t>::max();
+
+	if (parameters.contains("end_ms")) {
+		const double end_ms = parameters.value("end_ms").toDouble();
+		if ((start_ms < 0) || (end_ms <= start_ms))
+			return fail(error, ErrorInvalidRequest,
+				tr("end_ms: the range must have start_ms of 0 or more and "
+					"end_ms greater than start_ms."));
+		end = (uint64_t)std::llround(end_ms * samplerate / 1000);
+	} else if (start_ms < 0)
+		return fail(error, ErrorInvalidRequest,
+			tr("start_ms: the value must be 0 or more."));
+
+	return true;
+}
+
+static bool read_paging(const QJsonObject &parameters, int default_limit,
+	int max_limit, uint64_t &offset, uint64_t &limit, CommandError &error)
+{
+	const double given_offset = parameters.value("offset").toDouble(0);
+	const double given_limit = parameters.value("limit").toDouble(default_limit);
+
+	if (given_offset < 0)
+		return fail(error, ErrorInvalidRequest,
+			Commands::tr("offset: the value must be 0 or more."));
+	if ((given_limit < 1) || (given_limit > max_limit))
+		return fail(error, ErrorInvalidRequest,
+			Commands::tr("limit: the value must be between 1 and %1.").arg(max_limit));
+
+	offset = (uint64_t)given_offset;
+	limit = (uint64_t)given_limit;
+	return true;
+}
+
+QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
+	CommandError &error)
+{
+#ifdef ENABLE_DECODE
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+	const shared_ptr<data::DecodeSignal> signal =
+		find_decoder(*capture, parameters, error);
+	if (!signal)
+		return QJsonValue();
+
+	uint64_t offset = 0, limit = 0, start = 0, end = 0;
+	bool complete = false;
+	if (!read_paging(parameters, 500, 5000, offset, limit, error) ||
+		!sample_range(*capture, parameters, start, end, error) ||
+		!wait_for_decoder(*capture, signal, complete, error))
+		return QJsonValue();
+
+	const QStringList classes = lower_strings(parameters.value("classes"));
+	const QStringList rows = lower_strings(parameters.value("rows"));
+	const QString filter = parameters.value("filter").toString();
+	const double samplerate = configured_samplerate(*capture->session);
+
+	vector<const data::decode::Annotation*> matching;
+	for (const data::decode::Annotation *annotation : sorted_annotations(*signal)) {
+		if ((annotation->start_sample() < start) || (annotation->start_sample() >= end))
+			continue;
+		if (!classes.isEmpty() &&
+			!classes.contains(annotation->ann_class_description().toLower()))
+			continue;
+		if (!rows.isEmpty() &&
+			!rows.contains(annotation->row()->description().toLower()))
+			continue;
+		if (!filter.isEmpty() &&
+			!annotation->longest_annotation().contains(filter, Qt::CaseInsensitive) &&
+			!annotation->ann_class_description().contains(filter, Qt::CaseInsensitive) &&
+			!annotation->row()->description().contains(filter, Qt::CaseInsensitive))
+			continue;
+		matching.push_back(annotation);
+	}
+
+	QJsonArray page;
+	for (uint64_t i = offset; (i < matching.size()) && (i < offset + limit); i++) {
+		const data::decode::Annotation *const annotation = matching[i];
+		QJsonObject row;
+		row["sample"] = (double)annotation->start_sample();
+		row["time"] = annotation->start_sample() / samplerate;
+		row["decoder"] = annotation->row()->decoder()->name();
+		row["row"] = annotation->row()->description();
+		row["class"] = annotation->ann_class_description();
+		row["value"] = annotation->longest_annotation();
+		page.append(row);
+	}
+
+	const uint64_t next = offset + page.size();
+	QJsonObject result;
+	result["rows"] = page;
+	result["offset"] = (double)offset;
+	result["total"] = (double)matching.size();
+	result["next_offset"] = (next < matching.size()) ?
+		QJsonValue((double)next) : QJsonValue();
+	result["complete"] = complete;
+	return result;
+#else
+	(void)parameters;
+	fail(error, ErrorInvalidRequest,
+		tr("This build has no protocol decoder support."));
+	return QJsonValue();
+#endif
+}
+
+QJsonValue Commands::get_decoder_text(const QJsonObject &parameters,
+	CommandError &error)
+{
+#ifdef ENABLE_DECODE
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+	const shared_ptr<data::DecodeSignal> signal =
+		find_decoder(*capture, parameters, error);
+	if (!signal)
+		return QJsonValue();
+
+	data::TextEncoding encoding = data::TextEncoding::Ascii;
+	data::parse_text_encoding(parameters.value("encoding").toString("ascii"),
+		encoding);
+	const data::EscapeMode escapes =
+		(parameters.value("escapes").toString("strip") == "keep") ?
+		data::EscapeMode::Keep : data::EscapeMode::Strip;
+
+	uint64_t offset = 0, limit = 0, start = 0, end = 0;
+	bool complete = false;
+	if (!read_paging(parameters, 65536, 1048576, offset, limit, error) ||
+		!sample_range(*capture, parameters, start, end, error) ||
+		!wait_for_decoder(*capture, signal, complete, error))
+		return QJsonValue();
+
+	const vector<DecoderOutput> outputs = decoder_outputs(*signal);
+	QStringList names;
+	for (const DecoderOutput &output : outputs)
+		names << output.name;
+	if (outputs.empty()) {
+		fail(error, ErrorInvalidRequest, tr("decoder_id: this decoder has no "
+			"byte output; use get_decoder_rows."));
+		return QJsonValue();
+	}
+
+	const QString wanted = parameters.value("output").toString();
+	const DecoderOutput *chosen = wanted.isEmpty() ? &outputs.front() : nullptr;
+	for (const DecoderOutput &output : outputs)
+		if (!chosen && ((output.name.compare(wanted, Qt::CaseInsensitive) == 0) ||
+			(output.description.compare(wanted, Qt::CaseInsensitive) == 0)))
+			chosen = &output;
+	if (!chosen) {
+		fail(error, ErrorInvalidRequest, tr("output: there is no output \"%1\"; "
+			"the outputs are %2.").arg(wanted, names.join(", ")));
+		return QJsonValue();
+	}
+
+	vector<uint8_t> bytes;
+	vector<uint64_t> samples;
+	output_bytes(*signal, *chosen, start, end, bytes, samples);
+
+	const uint64_t total = bytes.size();
+	const uint64_t first = std::min(offset, total);
+	const uint64_t cut = (first < total) ? data::safe_text_cut(bytes, first,
+		std::min(total, first + limit), encoding) : total;
+
+	const vector<uint8_t> piece(bytes.begin() + first, bytes.begin() + cut);
+	const double samplerate = configured_samplerate(*capture->session);
+
+	QJsonObject result;
+	result["text"] = data::bytes_to_text(piece, encoding, escapes, first);
+	result["output"] = chosen->name;
+	result["outputs"] = QJsonArray::fromStringList(names);
+	result["encoding"] = data::text_encoding_names().at((int)encoding);
+	result["offset"] = (double)first;
+	result["bytes"] = (double)(cut - first);
+	result["total_bytes"] = (double)total;
+	result["next_offset"] = (cut < total) ? QJsonValue((double)cut) : QJsonValue();
+	result["complete"] = complete;
+
+	int errors = 0;
+	if (cut > first) {
+		result["first_byte_time"] = samples[first] / samplerate;
+		result["last_byte_time"] = samples[cut - 1] / samplerate;
+		for (const data::decode::Annotation *annotation : sorted_annotations(*signal))
+			if ((annotation->start_sample() >= samples[first]) &&
+				(annotation->start_sample() <= samples[cut - 1]) &&
+				annotation->ann_class_description().contains("error",
+					Qt::CaseInsensitive))
+				errors++;
+	}
+	result["errors"] = errors;
+	return result;
+#else
+	(void)parameters;
+	fail(error, ErrorInvalidRequest,
+		tr("This build has no protocol decoder support."));
+	return QJsonValue();
+#endif
+}
+
+QJsonValue Commands::export_decoder_output(const QJsonObject &parameters,
+	CommandError &error)
+{
+#ifdef ENABLE_DECODE
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+	const shared_ptr<data::DecodeSignal> signal =
+		find_decoder(*capture, parameters, error);
+	if (!signal)
+		return QJsonValue();
+
+	bool complete = false;
+	if (!wait_for_decoder(*capture, signal, complete, error))
+		return QJsonValue();
+
+	const vector<DecoderOutput> outputs = decoder_outputs(*signal);
+	const QString wanted = parameters.value("output").toString();
+	const DecoderOutput *chosen = nullptr;
+	QStringList names;
+	for (const DecoderOutput &output : outputs) {
+		names << output.name;
+		if (!chosen && (wanted.isEmpty() ||
+			(output.name.compare(wanted, Qt::CaseInsensitive) == 0) ||
+			(output.description.compare(wanted, Qt::CaseInsensitive) == 0)))
+			chosen = &output;
+	}
+	if (!chosen) {
+		fail(error, ErrorInvalidRequest, outputs.empty() ?
+			tr("decoder_id: this decoder has no byte output.") :
+			tr("output: there is no output \"%1\"; the outputs are %2.")
+				.arg(wanted, names.join(", ")));
+		return QJsonValue();
+	}
+
+	QString path;
+	if (!resolve_path(parameters.value("path").toString(), PathUse::Write,
+		parameters.value("overwrite").toBool(false), path, error))
+		return QJsonValue();
+
+	vector<uint8_t> bytes;
+	vector<uint64_t> samples;
+	output_bytes(*signal, *chosen, 0, std::numeric_limits<uint64_t>::max(),
+		bytes, samples);
+
+	QFile file(path);
+	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
+		(file.write(reinterpret_cast<const char*>(bytes.data()), bytes.size()) !=
+			(qint64)bytes.size())) {
+		fail(error, ErrorExportFailed,
+			tr("path: the file %1 could not be written.").arg(path));
+		return QJsonValue();
+	}
+
+	QJsonObject result;
+	result["path"] = path;
+	result["files"] = QJsonArray({path});
+	result["bytes"] = (double)bytes.size();
+	result["output"] = chosen->name;
+	result["complete"] = complete;
 	return result;
 #else
 	(void)parameters;

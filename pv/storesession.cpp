@@ -61,6 +61,8 @@ StoreSession::StoreSession(const string &file_name,
 	const pair<uint64_t, uint64_t> sample_range,
 	const Session &session) :
 	file_name_(file_name),
+	save_setup_(GlobalSettings().value(
+		GlobalSettings::Key_General_SaveWithSetup).toBool()),
 	output_format_(output_format),
 	options_(options),
 	sample_range_(sample_range),
@@ -74,6 +76,21 @@ StoreSession::StoreSession(const string &file_name,
 StoreSession::~StoreSession()
 {
 	wait();
+}
+
+void StoreSession::set_save_setup(bool save_setup)
+{
+	save_setup_ = save_setup;
+}
+
+QString StoreSession::setup_file_name() const
+{
+	if (!save_setup_ || !output_format_ || (output_format_->name() != "srzip"))
+		return QString();
+
+	QString name = QString::fromStdString(file_name_);
+	name.truncate(name.lastIndexOf('.'));
+	return name + ".pvs";
 }
 
 void StoreSession::set_decimation(uint64_t ratio)
@@ -207,16 +224,10 @@ bool StoreSession::start()
 	thread_ = std::thread(&StoreSession::store_proc, this,
 		achannel_list, asegment_list, lsegment);
 
-	// Save session setup if we're saving to srzip and the user wants it
-	GlobalSettings settings;
-	bool save_with_setup = settings.value(GlobalSettings::Key_General_SaveWithSetup).toBool();
-
-	if ((output_format_->name() == "srzip") && (save_with_setup)) {
-		QString setup_file_name = QString::fromStdString(file_name_);
-		setup_file_name.truncate(setup_file_name.lastIndexOf('.'));
-		setup_file_name.append(".pvs");
-
-		QSettings settings_storage(setup_file_name, QSettings::IniFormat);
+	// Save session setup if we're saving to srzip and it is wanted
+	const QString setup_file = setup_file_name();
+	if (!setup_file.isEmpty()) {
+		QSettings settings_storage(setup_file, QSettings::IniFormat);
 		session_.save_setup(settings_storage);
 	}
 

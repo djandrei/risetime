@@ -73,6 +73,14 @@ public:
 
 	void set_decimation(uint64_t ratio);
 
+	/**
+	 * Whether a srzip file gets a .pvs setup file next to it. Defaults to
+	 * the "save with setup" setting.
+	 */
+	void set_save_setup(bool save_setup);
+	/// The setup file written next to a srzip file; empty if none.
+	QString setup_file_name() const;
+
 	static uint64_t decimate(uint8_t *data, uint64_t sample_count,
 		unsigned int unit_size, uint64_t first_index, uint64_t ratio);
 
@@ -98,6 +106,7 @@ Q_SIGNALS:
 
 private:
 	const string file_name_;
+	bool save_setup_;
 	const shared_ptr<backend::FileFormat> output_format_;
 	const map<string, Glib::VariantBase> options_;
 	const pair<uint64_t, uint64_t> sample_range_;

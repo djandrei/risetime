@@ -156,6 +156,9 @@ def scenario(client, directory, label):
 
     decoder = client.call('add_decoder', capture_id=capture, decoder='timing',
                           channels={'data': 'D0'})['decoder_id']
+    rows = client.call('get_decoder_rows', capture_id=capture, decoder_id=decoder,
+                       limit=5000)
+    assert rows['complete'] and rows['total'] > 0, rows
     table = os.path.join(directory, label + '-table.csv')
     exported = client.call('export_decoder_table', capture_id=capture,
                            decoder_id=decoder, path=table,
@@ -165,6 +168,7 @@ def scenario(client, directory, label):
         lines = handle.read().splitlines()
     assert lines[0] == '"sample","value"', lines[0]
     assert len(lines) == exported['rows'] + 1
+    assert rows['total'] == exported['rows'], (rows['total'], exported['rows'])
 
     raw = os.path.join(directory, label + '-raw.bin')
     client.call('export_raw_data', capture_id=capture, path=raw, format='binary')
