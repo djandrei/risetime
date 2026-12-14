@@ -286,6 +286,57 @@ RangeMetrics range_metrics(LogicSegment &segment, int channel, uint64_t start,
 	return result;
 }
 
+PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end, size_t limit)
+{
+	PulseWidths result = {false, 0, 0, 0, {}};
+
+	const uint64_t count = segment.get_sample_count();
+	if (count == 0)
+		return result;
+
+	start = max(start, segment.first_sample());
+	end = min(end, count - 1);
+	if (start >= end)
+		return result;
+
+	result.valid = true;
+	result.samples = end - start;
+
+	bool level = sample_level(segment, channel, start);
+	bool have_edge = false;
+	uint64_t last_edge = start;
+
+	uint64_t position = start;
+	while (position < end) {
+		const uint64_t window_end = min(end, position + CountWindow);
+
+		vector<LogicSegment::EdgePair> edges;
+		segment.get_subsampled_edges(edges, position, window_end, 1.0f,
+			channel, false);
+
+		for (size_t i = 1; i + 1 < edges.size(); i++) {
+			const uint64_t edge = edges[i].first;
+			if (level)
+				result.high_samples += edge - last_edge;
+			if (have_edge && (result.widths.size() < limit))
+				result.widths.push_back(edge - last_edge);
+
+			level = edges[i].second;
+			last_edge = edge;
+			have_edge = true;
+			result.edges++;
+		}
+
+		position = window_end;
+	}
+
+	if (level)
+		result.high_samples += end - last_edge;
+
+	return result;
+}
+
 EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	EdgeType first_type, int second_channel, EdgeType second_type,
 	uint64_t from)

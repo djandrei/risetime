@@ -51,6 +51,9 @@
 
 #include "tokenstore.hpp"
 
+#include <pv/data/logic.hpp>
+#include <pv/data/logicanalysis.hpp>
+#include <pv/data/logicsegment.hpp>
 #include <pv/data/terminaltext.hpp>
 
 #ifdef ENABLE_DECODE
@@ -276,6 +279,15 @@ const vector<Command>& Commands::commands()
 				"not to split a line ending, character or escape sequence.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
+		{"analyze_channels", "Activity of logic channels in a capture: edges, "
+			"idle level, shortest and typical pulse, frequency of periodic "
+			"signals, and a guess at UART settings (baud rate, idle level). "
+			"Call it before adding a uart decoder to find the channel and "
+			"rate.", {capture_id,
+			{"channels", "array", false, "Channel names; all enabled logic "
+				"channels if not given.", {}},
+			{"start_ms", "number", false, "Start of the time range.", {}},
+			{"end_ms", "number", false, "End of the time range.", {}}}},
 		{"show_terminal", "Open or raise the Terminal view of a capture in the "
 			"Risetime window, showing a decoder's text output (for example a "
 			"UART boot log) to the person at the computer. It opens by itself "
@@ -437,6 +449,7 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	handlers_["get_decoder_text"] = &Commands::get_decoder_text;
 	handlers_["export_decoder_output"] = &Commands::export_decoder_output;
 	handlers_["show_terminal"] = &Commands::show_terminal;
+	handlers_["analyze_channels"] = &Commands::analyze_channels;
 }
 
 Commands::~Commands()
@@ -480,6 +493,7 @@ QString Commands::scope_of(const QString &name)
 		{"get_decoder_rows", ScopeRead},
 		{"get_decoder_text", ScopeRead},
 		{"show_terminal", ScopeRead},
+		{"analyze_channels", ScopeRead},
 		{"export_decoder_output", ScopeFiles}
 	};
 
@@ -2343,6 +2357,178 @@ QJsonValue Commands::show_terminal(const QJsonObject &parameters,
 		tr("This build has no protocol decoder support."));
 	return QJsonValue();
 #endif
+}
+
+static const double StandardBauds[] = {300, 600, 1200, 2400, 4800, 9600,
+	14400, 19200, 28800, 38400, 57600, 76800, 115200, 230400, 250000, 460800,
+	500000, 921600, 1000000, 1500000, 2000000, 3000000, 4000000};
+static const size_t MaxPulses = 200000;
+static const double MaxBaudError = 5.0; // percent
+
+/**
+ * Guesses UART settings from pulse widths: the shortest pulses are one bit,
+ * nearly all pulses shorter than a frame are whole numbers of bits, and
+ * some are longer than one bit (which tells a UART from a clock). Returns
+ * an empty object when the widths do not fit.
+ */
+static QJsonObject uart_guess(const vector<uint64_t> &widths,
+	double samplerate, bool idle_high)
+{
+	if (widths.size() < 8)
+		return QJsonObject();
+
+	const double shortest = *std::min_element(widths.begin(), widths.end());
+	if (shortest < 2)
+		return QJsonObject();
+
+	double sum = 0;
+	int count = 0;
+	for (const uint64_t width : widths)
+		if (width <= 1.5 * shortest) {
+			sum += width;
+			count++;
+		}
+	double bit = sum / count;
+
+	// Refine the bit time over all pulses that are whole numbers of bits.
+	double total_width = 0, total_bits = 0;
+	int considered = 0, fitting = 0, longer = 0;
+	for (const uint64_t width : widths) {
+		const double bits = width / bit;
+		if (bits > 12)
+			continue; // the gap between frames
+		considered++;
+		const double whole = std::round(bits);
+		if ((whole >= 1) && (std::fabs(bits - whole) <= 0.25)) {
+			fitting++;
+			total_width += width;
+			total_bits += whole;
+			if (whole >= 2)
+				longer++;
+		}
+	}
+
+	if ((considered == 0) || (fitting < 0.9 * considered) || (longer == 0))
+		return QJsonObject();
+
+	bit = total_width / total_bits;
+	const double measured = samplerate / bit;
+	double baud = StandardBauds[0];
+	for (const double candidate : StandardBauds)
+		if (std::fabs(candidate - measured) < std::fabs(baud - measured))
+			baud = candidate;
+
+	const double error = std::fabs(measured - baud) / baud * 100;
+	if (error > MaxBaudError)
+		return QJsonObject();
+
+	QJsonObject guess;
+	guess["baud"] = baud;
+	guess["measured_baud"] = std::round(measured);
+	guess["error_percent"] = std::round(error * 100) / 100;
+	guess["bit_samples"] = bit;
+	guess["idle"] = idle_high ? "high" : "low";
+	guess["invert"] = !idle_high;
+	return guess;
+}
+
+QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
+	CommandError &error)
+{
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+
+	const Session &session = *capture->session;
+	const double samplerate = session.get_samplerate();
+	const double start_ms = parameters.value("start_ms").toDouble(0);
+	if ((start_ms < 0) || (parameters.contains("end_ms") &&
+		(parameters.value("end_ms").toDouble() <= start_ms))) {
+		fail(error, ErrorInvalidRequest, tr("end_ms: the range must have "
+			"start_ms of 0 or more and end_ms greater than start_ms."));
+		return QJsonValue();
+	}
+	const uint64_t start = (uint64_t)std::llround(start_ms * samplerate / 1000);
+	const uint64_t end = parameters.contains("end_ms") ?
+		(uint64_t)std::llround(parameters.value("end_ms").toDouble() *
+			samplerate / 1000) : std::numeric_limits<uint64_t>::max();
+
+	QStringList wanted;
+	for (const QJsonValue entry : parameters.value("channels").toArray())
+		wanted << entry.toString();
+
+	QStringList logic_names;
+	QJsonArray channels;
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		if (base->type() != data::SignalBase::LogicChannel)
+			continue;
+		logic_names << base->name();
+		if (wanted.isEmpty() ? !base->enabled() : !wanted.contains(base->name()))
+			continue;
+
+		QJsonObject entry;
+		entry["channel"] = base->name();
+
+		const shared_ptr<data::Logic> logic = base->logic_data();
+		if (!logic || logic->logic_segments().empty()) {
+			entry["active"] = false;
+			entry["edges"] = 0;
+			channels.append(entry);
+			continue;
+		}
+
+		data::LogicSegment &segment = *logic->logic_segments().front();
+		const int bit = base->logic_bit_index();
+		const data::logicanalysis::PulseWidths pulses =
+			data::logicanalysis::pulse_widths(segment, bit, start, end, MaxPulses);
+		const bool idle_high = pulses.samples &&
+			(2 * pulses.high_samples >= pulses.samples);
+
+		entry["edges"] = (double)pulses.edges;
+		entry["active"] = pulses.edges > 2;
+		entry["idle_level"] = idle_high ? "high" : "low";
+		entry["high_fraction"] = pulses.samples ?
+			(double)pulses.high_samples / pulses.samples : 0.0;
+
+		if (!pulses.widths.empty()) {
+			vector<uint64_t> sorted = pulses.widths;
+			std::sort(sorted.begin(), sorted.end());
+			const uint64_t shortest = sorted.front();
+			const uint64_t median = sorted[sorted.size() / 2];
+			entry["min_pulse"] = QJsonObject({{"samples", (double)shortest},
+				{"us", shortest / samplerate * 1e6}});
+			entry["typical_pulse"] = QJsonObject({{"samples", (double)median},
+				{"us", median / samplerate * 1e6}});
+		}
+
+		const QJsonObject guess = uart_guess(pulses.widths, samplerate, idle_high);
+		entry["uart_guess"] = guess.isEmpty() ? QJsonValue() : QJsonValue(guess);
+
+		if (guess.isEmpty() && (pulses.edges > 2)) {
+			const data::logicanalysis::RangeMetrics metrics =
+				data::logicanalysis::range_metrics(segment, bit, start, end,
+					samplerate);
+			if (metrics.has_frequency) {
+				entry["frequency"] = metrics.frequency;
+				entry["duty_cycle"] = metrics.duty_cycle;
+			}
+		}
+
+		channels.append(entry);
+	}
+
+	for (const QString &name : wanted)
+		if (!logic_names.contains(name)) {
+			fail(error, ErrorInvalidRequest, tr("channels: there is no logic "
+				"channel \"%1\"; the logic channels are %2.").arg(name,
+					logic_names.join(", ")));
+			return QJsonValue();
+		}
+
+	QJsonObject result;
+	result["channels"] = channels;
+	result["samplerate"] = samplerate;
+	return result;
 }
 
 } // namespace automation

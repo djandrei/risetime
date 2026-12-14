@@ -154,6 +154,11 @@ def scenario(client, directory, label):
     status = client.call('capture_status', capture_id=capture)
     assert status['state'] == 'ended' and status['owner'].startswith('Token file'), status
 
+    activity = client.call('analyze_channels', capture_id=capture)['channels']
+    assert [c['channel'] for c in activity] == ['D0', 'D1', 'D2', 'D3', 'D4',
+                                                'D5', 'D6', 'D7'], activity
+    assert activity[0]['active'] and activity[0]['frequency'] > 0, activity[0]
+
     decoder = client.call('add_decoder', capture_id=capture, decoder='timing',
                           channels={'data': 'D0'})['decoder_id']
     rows = client.call('get_decoder_rows', capture_id=capture, decoder_id=decoder,

@@ -218,6 +218,8 @@ private:
 	QJsonValue export_decoder_output(const QJsonObject &parameters,
 		CommandError &error);
 	QJsonValue show_terminal(const QJsonObject &parameters, CommandError &error);
+	QJsonValue analyze_channels(const QJsonObject &parameters,
+		CommandError &error);
 
 	std::shared_ptr<data::DecodeSignal> find_decoder(const Capture &capture,
 		const QJsonObject &parameters, CommandError &error) const;

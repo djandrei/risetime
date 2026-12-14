@@ -341,7 +341,7 @@ BOOST_AUTO_TEST_CASE(CommandTable)
 		"load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
 		"export_decoder_table", "get_decoder_rows", "get_decoder_text",
-		"show_terminal", "export_decoder_output"};
+		"analyze_channels", "show_terminal", "export_decoder_output"};
 
 	QStringList names;
 	for (const Command &command : Commands::commands()) {
@@ -2023,6 +2023,105 @@ BOOST_AUTO_TEST_CASE(TerminalViewFollowsACapture)
 	session->deregister_view(trace);
 }
 #endif
+
+/**
+ * Samples at a rate with a UART at a baud rate on bit 0 (8N1, inverted if
+ * asked, with a pause between some frames), a clock of period 50 samples on
+ * bit 1 and nothing on bit 2.
+ */
+static vector<uint8_t> uart_and_clock(const QByteArray &text, double rate,
+	double baud, bool invert)
+{
+	const double bit = rate / baud;
+	vector<uint8_t> data((size_t)((text.size() * 12 + 40) * bit), 0);
+	double position = 20 * bit;
+	size_t written = 0;
+
+	const auto level_until = [&](bool level, double until) {
+		const bool line = invert ? !level : level;
+		for (; written < (size_t)until && written < data.size(); written++)
+			data[written] = line ? 1 : 0;
+	};
+
+	for (int k = 0; k < text.size(); k++) {
+		level_until(true, position);
+		position += bit;
+		level_until(false, position);
+		for (int b = 0; b < 8; b++) {
+			position += bit;
+			level_until(((uint8_t)text[k] >> b) & 1, position);
+		}
+		position += bit * ((k % 5 == 4) ? 3 : 1);
+		level_until(true, position);
+	}
+	level_until(true, data.size());
+
+	for (size_t i = 0; i < data.size(); i++)
+		data[i] |= ((i / 25) % 2) ? 2 : 0;
+	return data;
+}
+
+BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
+{
+	struct Case { double rate, baud; bool invert; };
+	for (const Case &test : {Case{1e6, 9600, false}, Case{10e6, 115200, false},
+		Case{16e6, 921600, true}}) {
+		data = uart_and_clock("Hello, boot log: 0123456789 abcdefghij", test.rate,
+			test.baud, test.invert);
+		const double rate = test.rate;
+		device->script = [this, rate](DataSink &sink) {
+			sink.feed_header();
+			sink.feed_samplerate(rate);
+			sink.feed_logic(data.data(), data.size(), 1);
+			sink.feed_end();
+		};
+
+		const int id = run("start_capture", {{"device_id", device_id},
+			{"mode", "timed"}, {"sample_count", (double)data.size()},
+			{"channels", QJsonArray({"D0", "D1", "D2"})}}).value("capture_id").toInt();
+		run("wait_capture", {{"capture_id", id}});
+
+		const QJsonObject result = run("analyze_channels", {{"capture_id", id}});
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		BOOST_CHECK_EQUAL(result.value("samplerate").toDouble(), rate);
+		const QJsonArray channels = result.value("channels").toArray();
+		BOOST_REQUIRE_EQUAL(channels.size(), 3);
+
+		const QJsonObject uart = channels[0].toObject();
+		BOOST_CHECK(uart.value("channel").toString() == "D0");
+		BOOST_CHECK(uart.value("active").toBool());
+		const QJsonObject guess = uart.value("uart_guess").toObject();
+		BOOST_CHECK_MESSAGE(guess.value("baud").toDouble() == test.baud,
+			"baud " << test.baud << " guessed " << guess.value("baud").toDouble()
+			<< " measured " << guess.value("measured_baud").toDouble());
+		BOOST_CHECK(guess.value("idle").toString() == (test.invert ? "low" : "high"));
+		BOOST_CHECK_EQUAL(guess.value("invert").toBool(), test.invert);
+		BOOST_CHECK_LT(guess.value("error_percent").toDouble(), 1.0);
+
+		const QJsonObject clock = channels[1].toObject();
+		BOOST_CHECK(clock.value("uart_guess").isNull());
+		BOOST_CHECK_CLOSE(clock.value("frequency").toDouble(), rate / 50, 0.5);
+		BOOST_CHECK_CLOSE(clock.value("duty_cycle").toDouble(), 0.5, 2);
+		BOOST_CHECK_EQUAL(clock.value("min_pulse").toObject()
+			.value("samples").toDouble(), 25.0);
+
+		const QJsonObject idle = channels[2].toObject();
+		BOOST_CHECK(!idle.value("active").toBool());
+		BOOST_CHECK(idle.value("uart_guess").isNull());
+
+		run("close_capture", {{"capture_id", id}});
+	}
+
+	const int id = capture();
+	QJsonObject result = run("analyze_channels", {{"capture_id", id},
+		{"channels", QJsonArray({"D0"})}, {"start_ms", 1}, {"end_ms", 3}});
+	BOOST_REQUIRE_EQUAL(result.value("channels").toArray().size(), 1);
+	run("analyze_channels", {{"capture_id", id},
+		{"channels", QJsonArray({"D42"})}});
+	BOOST_CHECK(error.message.contains("D0, D1"));
+	run("analyze_channels", {{"capture_id", id}, {"start_ms", 3}, {"end_ms", 1}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+}
 
 BOOST_AUTO_TEST_CASE(SaveListsItsFiles)
 {

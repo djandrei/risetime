@@ -20,6 +20,7 @@
 
 #include <cstdint>
 #include <map>
+#include <vector>
 
 namespace pv {
 namespace data {
@@ -104,6 +105,23 @@ EdgeCount count_edges(LogicSegment &segment, int channel, uint64_t start,
 
 RangeMetrics range_metrics(LogicSegment &segment, int channel, uint64_t start,
 	uint64_t end, double samplerate);
+
+struct PulseWidths
+{
+	bool valid;
+	uint64_t edges;
+	uint64_t high_samples;  ///< Samples spent high in the range.
+	uint64_t samples;       ///< Samples in the range.
+	std::vector<uint64_t> widths; ///< Complete pulses, in samples.
+};
+
+/**
+ * Widths of the complete pulses (from one edge to the next) of a channel
+ * in [start, end), at most limit of them, with edge and level counts over
+ * the whole range.
+ */
+PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end, size_t limit);
 
 EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	EdgeType first_type, int second_channel, EdgeType second_type,
