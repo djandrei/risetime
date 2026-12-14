@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
+import base64
 import json
 import os
+import secrets
 import socket
 import subprocess
 import sys
@@ -22,17 +24,37 @@ def port_open(port):
         return s.connect_ex(('127.0.0.1', port)) == 0
 
 
-def post(port, path, message, headers=None):
+# The token every request sends; set in main().
+TOKEN = None
+
+
+def new_token():
+    return 'rt_' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
+
+
+def write_token_file(directory, token, mode=0o600):
+    path = os.path.join(directory, 'token')
+    with open(path, 'w') as handle:
+        handle.write(token + '\n')
+    os.chmod(path, mode)
+    return path
+
+
+def post(port, path, message, headers=None, token='default'):
+    token = TOKEN if token == 'default' else token
+    all_headers = {'Content-Type': 'application/json'}
+    if token:
+        all_headers['Authorization'] = 'Bearer ' + token
+    all_headers.update(headers or {})
     request = urllib.request.Request(
         'http://127.0.0.1:%d%s' % (port, path),
-        data=json.dumps(message).encode(),
-        headers=dict({'Content-Type': 'application/json'}, **(headers or {})))
+        data=json.dumps(message).encode(), headers=all_headers)
     try:
         with urllib.request.urlopen(request, timeout=120) as response:
             body = response.read()
             return response.status, json.loads(body) if body else None
     except urllib.error.HTTPError as error:
-        return error.code, None
+        return error.code, error.headers
 
 
 class RpcClient:
@@ -115,7 +137,7 @@ class McpStatelessClient:
 
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '1.0.0', info
+    assert info['interface_version'] == '2.0.0', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]
@@ -169,6 +191,7 @@ def start(binary, arguments):
 
 
 def main():
+    global TOKEN
     binary = sys.argv[1]
     port = free_port()
 
@@ -179,7 +202,20 @@ def main():
     process.wait()
     assert not listening_without_option, 'server listens without --automation'
 
-    process = start(binary, ['--automation', '--automation-port', str(port)])
+    work = tempfile.TemporaryDirectory()
+    directory = work.name
+    TOKEN = new_token()
+
+    # A token file that others can read is refused.
+    loose = write_token_file(directory, TOKEN, 0o644)
+    process = start(binary, ['--automation', '--automation-port', str(port),
+                             '--automation-token-file', loose])
+    assert process.wait(timeout=30) == 1, 'a readable token file was accepted'
+
+    token_file = write_token_file(directory, TOKEN)
+    process = start(binary, ['--automation', '--automation-port', str(port),
+                             '--automation-token-file', token_file,
+                             '--automation-folder', directory])
     try:
         for _ in range(100):
             if port_open(port):
@@ -196,32 +232,54 @@ def main():
                          {'Host': 'attacker.example:%d' % port})
         assert status == 403, status
 
-        with tempfile.TemporaryDirectory() as directory:
-            rpc_raw, rpc_table = scenario(RpcClient(port), directory, 'rpc')
+        status, headers = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
+                                              'method': 'app_info'}, token=None)
+        assert status == 401, status
+        assert headers['WWW-Authenticate'].startswith('Bearer'), headers
+        status, _ = post(port, '/mcp', {'jsonrpc': '2.0', 'id': 1,
+                                        'method': 'tools/list'}, token=new_token())
+        assert status == 401, status
 
-            mcp = McpClient(port)
-            status, reply = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
-                                                'method': 'no_such'})
-            methods = reply['error']['message']
-            for tool in mcp.tools():
-                assert tool in methods, tool
-            mcp_raw, mcp_table = scenario(mcp, directory, 'mcp')
+        # File paths outside the token's folder are refused.
+        rpc = RpcClient(port)
+        demo = [d for d in rpc.call('list_devices')['devices'] if d['is_demo']][0]
+        capture = rpc.call('start_capture', device_id=demo['id'], mode='timed',
+                           samplerate=1000000, sample_count=1000)['capture_id']
+        rpc.call('wait_capture', capture_id=capture)
+        outside = os.path.join(tempfile.gettempdir(), 'risetime-outside-%d.sr' % port)
+        status, reply = post(port, '/rpc', {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'save_capture',
+            'params': {'capture_id': capture, 'path': outside}})
+        assert reply['error']['data']['class'] == 'forbidden', reply
+        assert not os.path.exists(outside), outside
+        rpc.call('close_capture', capture_id=capture)
 
-            with open(rpc_raw, 'rb') as first, open(mcp_raw, 'rb') as second:
-                assert first.read() == second.read(), 'the two forms differ'
-            assert rpc_table == mcp_table, 'the two tables differ'
+        rpc_raw, rpc_table = scenario(RpcClient(port), directory, 'rpc')
 
-            stateless = McpStatelessClient(port)
-            assert stateless.tools() == mcp.tools(), 'tool lists differ'
-            new_raw, new_table = scenario(stateless, directory, 'mcp2026')
-            with open(rpc_raw, 'rb') as first, open(new_raw, 'rb') as second:
-                assert first.read() == second.read(), 'stateless form differs'
-            assert rpc_table == new_table, 'stateless table differs'
+        mcp = McpClient(port)
+        status, reply = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
+                                            'method': 'no_such'})
+        methods = reply['error']['message']
+        for tool in mcp.tools():
+            assert tool in methods, tool
+        mcp_raw, mcp_table = scenario(mcp, directory, 'mcp')
+
+        with open(rpc_raw, 'rb') as first, open(mcp_raw, 'rb') as second:
+            assert first.read() == second.read(), 'the two forms differ'
+        assert rpc_table == mcp_table, 'the two tables differ'
+
+        stateless = McpStatelessClient(port)
+        assert stateless.tools() == mcp.tools(), 'tool lists differ'
+        new_raw, new_table = scenario(stateless, directory, 'mcp2026')
+        with open(rpc_raw, 'rb') as first, open(new_raw, 'rb') as second:
+            assert first.read() == second.read(), 'stateless form differs'
+        assert rpc_table == new_table, 'stateless table differs'
 
         assert process.poll() is None, 'the application exited'
     finally:
         process.kill()
         process.wait()
+        work.cleanup()
 
     print('automation integration: OK')
 

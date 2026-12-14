@@ -1,9 +1,10 @@
-import json, os, subprocess, sys, time, urllib.request
+import base64, json, os, secrets, subprocess, sys, time, urllib.request
+TOKEN = 'rt_' + base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
 PORT = 47998
 def rpc(method, **params):
     req = urllib.request.Request('http://127.0.0.1:%d/rpc' % PORT,
         data=json.dumps({'jsonrpc': '2.0', 'id': 1, 'method': method, 'params': params}).encode(),
-        headers={'Content-Type': 'application/json'})
+        headers={'Content-Type': 'application/json', 'Authorization': 'Bearer ' + TOKEN})
     return json.loads(urllib.request.urlopen(req, timeout=300).read())
 def ok(method, **params):
     r = rpc(method, **params); assert 'error' not in r, r; return r['result']
@@ -12,7 +13,12 @@ def rss_mb(pid):
         if line.startswith('VmRSS'): return int(line.split()[1]) / 1024
 binary, out = sys.argv[1], sys.argv[2]
 env = dict(os.environ, QT_QPA_PLATFORM='offscreen', XDG_CONFIG_HOME=out + '/cfg', XDG_DATA_HOME=out + '/data')
-p = subprocess.Popen([binary, '-c', '--automation', '--automation-port', str(PORT)], env=env,
+token_file = out + '/token'
+with open(token_file, 'w') as handle:
+    handle.write(TOKEN)
+os.chmod(token_file, 0o600)
+p = subprocess.Popen([binary, '-c', '--automation', '--automation-port', str(PORT),
+                      '--automation-token-file', token_file, '--automation-folder', out], env=env,
                      stdout=open(out + '/hwapp.log', 'w'), stderr=subprocess.STDOUT)
 try:
     for _ in range(200):

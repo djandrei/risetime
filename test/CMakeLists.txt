@@ -211,11 +211,13 @@ if(ENABLE_AUTOMATION)
 		${PROJECT_SOURCE_DIR}/pv/automation/commands.cpp
 		${PROJECT_SOURCE_DIR}/pv/automation/requesthandler.cpp
 		${PROJECT_SOURCE_DIR}/pv/automation/server.cpp
+		${PROJECT_SOURCE_DIR}/pv/automation/tokenstore.cpp
 		automation.cpp
 	)
 	list(APPEND pulseview_TEST_HEADERS
 		${PROJECT_SOURCE_DIR}/pv/automation/commands.hpp
 		${PROJECT_SOURCE_DIR}/pv/automation/server.hpp
+		${PROJECT_SOURCE_DIR}/pv/automation/tokenstore.hpp
 	)
 endif()
 

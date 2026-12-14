@@ -23,6 +23,8 @@
 #include <QHttpServerResponse>
 #include <QTcpServer>
 
+#include "tokenstore.hpp"
+
 namespace pv {
 namespace automation {
 
@@ -45,10 +47,10 @@ static QString method_name(QHttpServerRequest::Method method)
 }
 
 Server::Server(DeviceManager &device_manager, SessionHost &host,
-	QObject *parent) :
+	TokenStore &tokens, QObject *parent) :
 	QObject(parent),
 	commands_(device_manager, host),
-	handler_(commands_, 0),
+	handler_(commands_, tokens, 0),
 	http_server_(new QHttpServer(this)),
 	port_(0)
 {
@@ -66,8 +68,18 @@ Server::Server(DeviceManager &device_manager, SessionHost &host,
 			converted.headers[header.first.toLower()] = header.second;
 
 		const HttpResponse response = handler_.handle(converted);
-		return QHttpServerResponse(response.content_type, response.body,
+		QHttpServerResponse reply(response.content_type, response.body,
 			(QHttpServerResponse::StatusCode)response.status);
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+		QHttpHeaders headers = reply.headers();
+		for (const auto &header : response.headers)
+			headers.append(header.first, header.second);
+		reply.setHeaders(std::move(headers));
+#else
+		for (const auto &header : response.headers)
+			reply.setHeader(header.first, header.second);
+#endif
+		return reply;
 	};
 
 	http_server_->route("/rpc", route);

@@ -592,10 +592,12 @@ if(ENABLE_AUTOMATION)
 		pv/automation/commands.cpp
 		pv/automation/requesthandler.cpp
 		pv/automation/server.cpp
+		pv/automation/tokenstore.cpp
 	)
 	list(APPEND pulseview_HEADERS
 		pv/automation/commands.hpp
 		pv/automation/server.hpp
+		pv/automation/tokenstore.hpp
 	)
 endif()
 

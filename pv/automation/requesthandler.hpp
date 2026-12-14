@@ -20,13 +20,17 @@
 
 #include <QByteArray>
 #include <QJsonObject>
+#include <QList>
 #include <QMap>
+#include <QPair>
 #include <QString>
+
+#include "commands.hpp"
 
 namespace pv {
 namespace automation {
 
-class Commands;
+class TokenStore;
 
 extern const char *const McpProtocolVersion;
 extern const char *const McpLegacyProtocolVersion;
@@ -45,6 +49,7 @@ struct HttpResponse
 	int status;
 	QByteArray content_type;
 	QByteArray body;
+	QList< QPair<QByteArray, QByteArray> > headers;
 };
 
 class RequestHandler
@@ -52,7 +57,7 @@ class RequestHandler
 public:
 	static const qint64 MaxBodySize;
 
-	RequestHandler(Commands &commands, quint16 port);
+	RequestHandler(Commands &commands, TokenStore &tokens, quint16 port);
 
 	void set_port(quint16 port);
 
@@ -60,17 +65,23 @@ public:
 
 private:
 	bool rejected(const HttpRequest &request, HttpResponse &response) const;
-	QJsonObject handle_rpc(const QJsonObject &message, bool &respond);
+	bool authenticate(const HttpRequest &request, Caller &caller,
+		HttpResponse &response);
+	QJsonObject handle_rpc(const QJsonObject &message, const Caller &caller,
+		bool &respond);
 	QJsonObject handle_mcp(const HttpRequest &request,
-		const QJsonObject &message, bool &respond, int &status);
+		const QJsonObject &message, const Caller &caller, bool &respond,
+		int &status);
 	QJsonObject handle_modern_mcp(const HttpRequest &request,
-		const QJsonObject &message, bool &respond, int &status);
+		const QJsonObject &message, const Caller &caller, bool &respond,
+		int &status);
 	QJsonObject call_tool(const QJsonValue &id, const QJsonObject &params,
-		bool modern);
-	QJsonObject list_tools(bool modern) const;
+		const Caller &caller, bool modern);
+	QJsonObject list_tools(const Caller &caller, bool modern) const;
 
 private:
 	Commands &commands_;
+	TokenStore &tokens_;
 	quint16 port_;
 };
 

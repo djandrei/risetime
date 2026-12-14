@@ -49,6 +49,23 @@ extern const char *const ErrorDevice;
 extern const char *const ErrorOutOfMemory;
 extern const char *const ErrorLoadFailed;
 extern const char *const ErrorExportFailed;
+extern const char *const ErrorForbidden;
+
+/**
+ * Who runs a command: the token's name, its scopes and the folder that file
+ * paths must lie in. An unrestricted caller (in-process use and tests) has
+ * every scope and no folder.
+ */
+struct Caller
+{
+	QString name;
+	QStringList scopes;
+	QString folder;
+	bool restricted = true;
+
+	static Caller unrestricted();
+	bool has_scope(const QString &scope) const;
+};
 
 struct Parameter
 {
@@ -93,12 +110,17 @@ public:
 
 	static const std::vector<Command>& commands();
 	static const Command* find_command(const QString &name);
+	/// The token scope a command needs.
+	static QString scope_of(const QString &name);
 	static QJsonObject input_schema(const Command &command);
 	static bool validate(const Command &command, const QJsonObject &parameters,
 		CommandError &error);
 
+	/// Runs a command as an unrestricted caller.
 	QJsonValue execute(const QString &name, const QJsonObject &parameters,
 		CommandError &error);
+	QJsonValue execute(const QString &name, const QJsonObject &parameters,
+		CommandError &error, const Caller &caller);
 
 private:
 	struct Capture
@@ -137,11 +159,21 @@ private:
 	bool configure_capture(Capture &capture, const QJsonObject &parameters,
 		CommandError &error);
 
+	enum class PathUse { Read, Write };
+	/**
+	 * Resolves a file path given by the caller. For a restricted caller the
+	 * path must lie in the caller's folder; relative paths are taken from
+	 * there. An existing file is only written when overwrite is true.
+	 */
+	bool resolve_path(const QString &path, PathUse use, bool overwrite,
+		QString &resolved, CommandError &error) const;
+
 private:
 	DeviceManager &device_manager_;
 	SessionHost &host_;
 	std::map<QString, Handler> handlers_;
 	std::map<int, Capture> captures_;
+	Caller caller_;
 	int next_capture_id_;
 	int next_decoder_id_;
 };

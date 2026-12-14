@@ -36,6 +36,7 @@
 #include <QNetworkInterface>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSettings>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
@@ -45,6 +46,7 @@
 #include <pv/automation/commands.hpp>
 #include <pv/automation/requesthandler.hpp>
 #include <pv/automation/server.hpp>
+#include <pv/automation/tokenstore.hpp>
 #include <pv/backend/sigrok/sigrokbackend.hpp>
 
 #include "backend/fakebackend.hpp"
@@ -162,6 +164,11 @@ struct AutomationFixture
 
 		host.reset(new TestHost(*manager));
 		commands.reset(new Commands(*manager, *host));
+
+		QSettings().remove("Automation/tokens");
+		tokens.reset(new TokenStore());
+		secret = tokens->create("test token", TokenStore::all_scopes(),
+			temp.path(), QDateTime(), &token_id);
 	}
 
 	QJsonObject run(const QString &name, const QJsonObject &parameters)
@@ -192,6 +199,9 @@ struct AutomationFixture
 	std::unique_ptr<Commands> commands;
 	CommandError error;
 	QTemporaryDir temp;
+	std::unique_ptr<TokenStore> tokens;
+	QString secret;
+	QString token_id;
 };
 
 QByteArray read_file(const QString &path)
@@ -333,7 +343,8 @@ BOOST_AUTO_TEST_CASE(CaptureSaveLoadExport)
 	for (int i = 0; i < partial.size(); i++)
 		BOOST_REQUIRE_EQUAL((uint8_t)partial[i], data[1000 + i * 4]);
 
-	run("export_raw_data", {{"capture_id", id}, {"path", raw}, {"format", "tiff"}});
+	run("export_raw_data", {{"capture_id", id}, {"path", raw}, {"format", "tiff"},
+		{"overwrite", true}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.startsWith("format:"));
 	BOOST_CHECK(error.message.contains("binary"));
@@ -537,7 +548,7 @@ BOOST_AUTO_TEST_CASE(DecoderCommands)
 	result = run("export_decoder_table", {{"capture_id", id},
 		{"decoder_id", decoder}, {"path", table},
 		{"columns", QJsonArray({"value", "sample", "time"})},
-		{"filter", "rx data"}, {"iso_timestamps", true}});
+		{"filter", "rx data"}, {"iso_timestamps", true}, {"overwrite", true}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	lines = QString::fromUtf8(read_file(table)).split("\r\n", Qt::SkipEmptyParts);
 	BOOST_CHECK(lines.front() == "\"value\",\"sample\",\"time\"");
@@ -585,7 +596,7 @@ BOOST_AUTO_TEST_CASE(DecoderCommands)
 
 BOOST_AUTO_TEST_CASE(RequestFiltering)
 {
-	RequestHandler handler(*commands, 4711);
+	RequestHandler handler(*commands, *tokens, 4711);
 
 	const auto request = [&](const QByteArray &body) {
 		HttpRequest r;
@@ -593,6 +604,7 @@ BOOST_AUTO_TEST_CASE(RequestFiltering)
 		r.path = "/rpc";
 		r.headers["host"] = "127.0.0.1:4711";
 		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " + secret.toLatin1();
 		r.body = body;
 		return r;
 	};
@@ -696,7 +708,7 @@ BOOST_AUTO_TEST_CASE(RequestFiltering)
 
 BOOST_AUTO_TEST_CASE(McpTools)
 {
-	RequestHandler handler(*commands, 4711);
+	RequestHandler handler(*commands, *tokens, 4711);
 
 	const auto call = [&](const QJsonObject &message, int *status = nullptr) {
 		HttpRequest r;
@@ -704,6 +716,7 @@ BOOST_AUTO_TEST_CASE(McpTools)
 		r.path = "/mcp";
 		r.headers["host"] = "localhost:4711";
 		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " + secret.toLatin1();
 		r.headers["accept"] = "application/json, text/event-stream";
 		r.body = QJsonDocument(message).toJson();
 		const HttpResponse response = handler.handle(r);
@@ -762,6 +775,7 @@ BOOST_AUTO_TEST_CASE(McpTools)
 		r.path = "/rpc";
 		r.headers["host"] = "localhost:4711";
 		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " + secret.toLatin1();
 		r.body = QJsonDocument(QJsonObject({{"jsonrpc", "2.0"}, {"id", 1},
 			{"method", name}, {"params", QJsonObject({{"bogus", 1}})}})).toJson();
 		const QJsonObject rpc =
@@ -797,7 +811,7 @@ BOOST_AUTO_TEST_CASE(McpTools)
 
 BOOST_AUTO_TEST_CASE(McpStateless)
 {
-	RequestHandler handler(*commands, 4711);
+	RequestHandler handler(*commands, *tokens, 4711);
 
 	const QString version = McpProtocolVersion;
 	BOOST_CHECK(version == "2026-07-28");
@@ -820,6 +834,7 @@ BOOST_AUTO_TEST_CASE(McpStateless)
 		r.path = "/mcp";
 		r.headers["host"] = "127.0.0.1:4711";
 		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " + secret.toLatin1();
 		r.headers["accept"] = "application/json, text/event-stream";
 		for (auto it = headers.begin(); it != headers.end(); ++it)
 			r.headers[it.key()] = it.value();
@@ -857,7 +872,8 @@ BOOST_AUTO_TEST_CASE(McpStateless)
 	result = reply.value("result").toObject();
 	BOOST_CHECK(result.value("resultType").toString() == "complete");
 	BOOST_CHECK(result.value("ttlMs").isDouble());
-	BOOST_CHECK(result.value("cacheScope").toString() == "public");
+	// The list depends on the token's scopes.
+	BOOST_CHECK(result.value("cacheScope").toString() == "private");
 	BOOST_CHECK_EQUAL(result.value("tools").toArray().size(),
 		(int)Commands::commands().size());
 
@@ -936,7 +952,7 @@ BOOST_AUTO_TEST_CASE(McpStateless)
 
 BOOST_AUTO_TEST_CASE(HttpServerOnLoopback)
 {
-	Server server(*manager, *host);
+	Server server(*manager, *host, *tokens);
 	BOOST_REQUIRE(server.listen(0));
 	const quint16 port = server.port();
 	BOOST_REQUIRE_GT(port, 0);
@@ -947,6 +963,7 @@ BOOST_AUTO_TEST_CASE(HttpServerOnLoopback)
 		QNetworkRequest request(QUrl(QString("http://127.0.0.1:%1%2").arg(port)
 			.arg(path)));
 		request.setHeader(QNetworkRequest::ContentTypeHeader, "application/json");
+		request.setRawHeader("Authorization", "Bearer " + secret.toLatin1());
 		if (!origin.isEmpty())
 			request.setRawHeader("Origin", origin);
 
@@ -995,6 +1012,272 @@ BOOST_AUTO_TEST_CASE(HttpServerOnLoopback)
 		checked++;
 	}
 	BOOST_TEST_MESSAGE("non-loopback addresses checked: " << checked);
+}
+
+BOOST_AUTO_TEST_CASE(TokenStoreLifecycle)
+{
+	BOOST_CHECK(TokenStore::well_formed(secret));
+	BOOST_CHECK_EQUAL(secret.size(), TokenStore::SecretLength);
+	BOOST_CHECK(!TokenStore::well_formed("rt_short"));
+	BOOST_CHECK(!TokenStore::well_formed(QString("xx_") + secret.mid(3)));
+	BOOST_CHECK(!TokenStore::well_formed(secret.left(45) + "!"));
+	BOOST_CHECK(TokenStore::generate_secret() != TokenStore::generate_secret());
+
+	// Only the hash is saved.
+	QSettings settings;
+	settings.sync();
+	BOOST_CHECK(!read_file(settings.fileName()).contains(secret.toLatin1()));
+	BOOST_CHECK(read_file(settings.fileName()).contains(
+		TokenStore::hash(secret).toLatin1()));
+
+	TokenInfo info;
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Valid);
+	BOOST_CHECK(info.name == "test token");
+	BOOST_CHECK(info.last_used.isValid());
+	BOOST_CHECK(info.prefix == secret.mid(3, 8));
+
+	// A second store reads the saved token.
+	{
+		TokenStore reloaded;
+		BOOST_CHECK(reloaded.check(secret, info) == TokenStore::Check::Valid);
+		BOOST_CHECK(info.scopes == TokenStore::all_scopes());
+		BOOST_CHECK(info.folder == temp.path());
+	}
+
+	BOOST_CHECK(tokens->check("", info) == TokenStore::Check::Missing);
+	BOOST_CHECK(tokens->check("rt_x", info) == TokenStore::Check::Malformed);
+	BOOST_CHECK(tokens->check(TokenStore::generate_secret(), info) ==
+		TokenStore::Check::Unknown);
+
+	int changes = 0;
+	QObject::connect(tokens.get(), &TokenStore::changed, [&]() { changes++; });
+
+	BOOST_CHECK(tokens->set_enabled(token_id, false));
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Disabled);
+	BOOST_CHECK_EQUAL(tokens->usable_count(), 0);
+	BOOST_CHECK(tokens->set_enabled(token_id, true));
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Valid);
+
+	BOOST_CHECK(tokens->update(token_id, "renamed", {ScopeRead}, "/tmp",
+		QDateTime::currentDateTimeUtc().addSecs(-1)));
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Expired);
+	BOOST_CHECK(tokens->update(token_id, "renamed", {ScopeRead}, "/tmp",
+		QDateTime::currentDateTimeUtc().addDays(1)));
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Valid);
+	BOOST_CHECK(info.name == "renamed");
+	BOOST_CHECK(info.scopes == QStringList({ScopeRead}));
+
+	const QString renewed = tokens->regenerate(token_id);
+	BOOST_CHECK(TokenStore::well_formed(renewed));
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Unknown);
+	BOOST_CHECK(tokens->check(renewed, info) == TokenStore::Check::Valid);
+
+	// The same text for unknown, disabled and expired tokens.
+	BOOST_CHECK(TokenStore::describe(TokenStore::Check::Unknown) ==
+		TokenStore::describe(TokenStore::Check::Disabled));
+	BOOST_CHECK(TokenStore::describe(TokenStore::Check::Unknown) ==
+		TokenStore::describe(TokenStore::Check::Expired));
+
+	BOOST_CHECK(tokens->remove(token_id));
+	BOOST_CHECK(tokens->check(renewed, info) == TokenStore::Check::Unknown);
+	BOOST_CHECK(!tokens->remove(token_id));
+	// Six changes, plus the first use recorded after regenerate().
+	BOOST_CHECK_EQUAL(changes, 7);
+
+	// Ephemeral tokens work but are not saved and cannot be changed.
+	const QString file_secret = TokenStore::generate_secret();
+	BOOST_CHECK(tokens->add_ephemeral(file_secret, "file", {ScopeRead}, "/tmp"));
+	BOOST_CHECK(!tokens->add_ephemeral("not a token", "file", {ScopeRead}, "/tmp"));
+	BOOST_CHECK(tokens->check(file_secret, info) == TokenStore::Check::Valid);
+	BOOST_CHECK(info.ephemeral);
+	BOOST_CHECK(!tokens->set_enabled(info.id, false));
+	BOOST_CHECK(tokens->regenerate(info.id).isEmpty());
+	TokenStore reloaded;
+	BOOST_CHECK(reloaded.check(file_secret, info) == TokenStore::Check::Unknown);
+	BOOST_CHECK(reloaded.tokens().empty());
+}
+
+BOOST_AUTO_TEST_CASE(Authentication)
+{
+	RequestHandler handler(*commands, *tokens, 4711);
+
+	const auto send = [&](const QByteArray &path,
+		const QByteArray &authorization) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = path;
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["content-type"] = "application/json";
+		if (!authorization.isNull())
+			r.headers["authorization"] = authorization;
+		r.body = (path == "/rpc") ?
+			"{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"app_info\"}" :
+			"{\"jsonrpc\": \"2.0\", \"id\": 1, \"method\": \"initialize\", "
+			"\"params\": {\"protocolVersion\": \"2025-06-18\"}}";
+		return handler.handle(r);
+	};
+	const auto challenged = [](const HttpResponse &response) {
+		for (const auto &header : response.headers)
+			if ((header.first == "WWW-Authenticate") &&
+				header.second.startsWith("Bearer"))
+				return true;
+		return false;
+	};
+
+	for (const QByteArray path : {QByteArray("/rpc"), QByteArray("/mcp")}) {
+		HttpResponse response = send(path, QByteArray());
+		BOOST_CHECK_EQUAL(response.status, 401);
+		BOOST_CHECK(challenged(response));
+		BOOST_CHECK(response.body.contains("Authorization: Bearer"));
+
+		response = send(path, "Basic dXNlcjpwYXNz");
+		BOOST_CHECK_EQUAL(response.status, 401);
+		BOOST_CHECK(challenged(response));
+
+		response = send(path, "Bearer rt_tooshort");
+		BOOST_CHECK_EQUAL(response.status, 401);
+
+		response = send(path, "Bearer " + TokenStore::generate_secret().toLatin1());
+		BOOST_CHECK_EQUAL(response.status, 401);
+		BOOST_CHECK(response.body.contains("unknown, disabled or expired"));
+
+		response = send(path, "Bearer " + secret.toLatin1());
+		BOOST_CHECK_EQUAL(response.status, 200);
+		response = send(path, "bearer   " + secret.toLatin1());
+		BOOST_CHECK_EQUAL(response.status, 200);
+
+		tokens->set_enabled(token_id, false);
+		BOOST_CHECK_EQUAL(send(path, "Bearer " + secret.toLatin1()).status, 401);
+		tokens->set_enabled(token_id, true);
+	}
+
+	// Origin and Host checks still come first.
+	HttpRequest r;
+	r.method = "POST";
+	r.path = "/rpc";
+	r.headers["host"] = "127.0.0.1:4711";
+	r.headers["origin"] = "http://example.com";
+	r.headers["content-type"] = "application/json";
+	BOOST_CHECK_EQUAL(handler.handle(r).status, 403);
+}
+
+BOOST_AUTO_TEST_CASE(ScopesLimitCommands)
+{
+	RequestHandler handler(*commands, *tokens, 4711);
+	const QString reader = tokens->create("reader", {ScopeRead}, temp.path(),
+		QDateTime());
+
+	const auto send = [&](const QByteArray &path, const QJsonObject &message) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = path;
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " + reader.toLatin1();
+		r.body = QJsonDocument(message).toJson();
+		return QJsonDocument::fromJson(handler.handle(r).body).object();
+	};
+
+	QJsonObject reply = send("/mcp", {{"jsonrpc", "2.0"}, {"id", 1},
+		{"method", "tools/list"}});
+	QStringList names;
+	for (const QJsonValue tool : reply.value("result").toObject()
+		.value("tools").toArray())
+		names << tool.toObject().value("name").toString();
+	for (const QString &name : names)
+		BOOST_CHECK_MESSAGE(Commands::scope_of(name) == ScopeRead,
+			name.toStdString());
+	BOOST_CHECK(names.contains("app_info"));
+	BOOST_CHECK(!names.contains("start_capture"));
+	BOOST_CHECK(!names.contains("save_capture"));
+
+	reply = send("/rpc", {{"jsonrpc", "2.0"}, {"id", 2},
+		{"method", "start_capture"}, {"params", QJsonObject({
+			{"device_id", device_id}, {"mode", "timed"}, {"sample_count", 10}})}});
+	BOOST_CHECK(reply.value("error").toObject().value("data").toObject()
+		.value("class").toString() == ErrorForbidden);
+	BOOST_CHECK(reply.value("error").toObject().value("message").toString()
+		.contains("capture"));
+
+	reply = send("/mcp", {{"jsonrpc", "2.0"}, {"id", 3},
+		{"method", "tools/call"}, {"params", QJsonObject({
+			{"name", "save_capture"}, {"arguments", QJsonObject({
+				{"capture_id", 1}, {"path", "x.sr"}})}})}});
+	BOOST_CHECK(reply.value("result").toObject().value("isError").toBool());
+	BOOST_CHECK(reply.value("result").toObject().value("content").toArray()
+		.at(0).toObject().value("text").toString().startsWith("forbidden"));
+
+	reply = send("/rpc", {{"jsonrpc", "2.0"}, {"id", 4},
+		{"method", "app_info"}});
+	BOOST_CHECK(reply.contains("result"));
+}
+
+BOOST_AUTO_TEST_CASE(PathsStayInTheFolder)
+{
+	const QString folder = temp.path() + "/allowed";
+	BOOST_REQUIRE(QDir().mkpath(folder));
+
+	Caller caller;
+	caller.name = "paths";
+	caller.scopes = TokenStore::all_scopes();
+	caller.folder = folder;
+
+	const auto call = [&](const QString &name, const QJsonObject &parameters) {
+		error = CommandError();
+		return commands->execute(name, parameters, error, caller).toObject();
+	};
+
+	const int id = capture();
+
+	QJsonObject result = call("save_capture", {{"capture_id", id},
+		{"path", "inside.sr"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(QFile::exists(folder + "/inside.sr"));
+	BOOST_CHECK(result.value("path").toString() == folder + "/inside.sr");
+
+	call("save_capture", {{"capture_id", id}, {"path", "inside.sr"}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
+	BOOST_CHECK(error.message.contains("overwrite"));
+	call("save_capture", {{"capture_id", id}, {"path", "inside.sr"},
+		{"overwrite", true}});
+	BOOST_CHECK_MESSAGE(!error.failed(), error.message.toStdString());
+
+	call("save_capture", {{"capture_id", id}, {"path", "../outside.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	BOOST_CHECK(!QFile::exists(temp.path() + "/outside.sr"));
+	call("save_capture", {{"capture_id", id},
+		{"path", temp.path() + "/outside.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+
+	// Links out of the folder.
+	BOOST_REQUIRE(QFile::link(temp.path(), folder + "/up"));
+	call("export_decoder_table", {{"capture_id", id}, {"decoder_id", 1},
+		{"path", "up/table.csv"}});
+	BOOST_CHECK(!QFile::exists(temp.path() + "/table.csv"));
+	call("export_raw_data", {{"capture_id", id}, {"path", "up/raw.bin"},
+		{"format", "binary"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	BOOST_REQUIRE(QFile::link(temp.path() + "/target.bin", folder + "/out.bin"));
+	call("export_raw_data", {{"capture_id", id}, {"path", "out.bin"},
+		{"format", "binary"}, {"overwrite", true}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	BOOST_CHECK(!QFile::exists(temp.path() + "/target.bin"));
+
+	// Reading.
+	call("save_capture", {{"capture_id", id}, {"path", "inside2.sr"}});
+	QFile::copy(folder + "/inside.sr", temp.path() + "/secret.sr");
+	call("load_capture", {{"path", "../secret.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	call("load_capture", {{"path", "up/secret.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	result = call("load_capture", {{"path", "inside.sr"}});
+	BOOST_CHECK_MESSAGE(!error.failed(), error.message.toStdString());
+	call("load_capture", {{"path", "missing.sr"}});
+	BOOST_CHECK(error.error_class == ErrorLoadFailed);
+
+	caller.folder = temp.path() + "/does-not-exist";
+	call("save_capture", {{"capture_id", id}, {"path", "x.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
 }
 
 BOOST_AUTO_TEST_SUITE_END()

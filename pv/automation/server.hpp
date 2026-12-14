@@ -29,6 +29,12 @@ class QHttpServer;
 
 namespace pv {
 namespace automation {
+class TokenStore;
+}
+}
+
+namespace pv {
+namespace automation {
 
 class Server : public QObject
 {
@@ -36,7 +42,7 @@ class Server : public QObject
 
 public:
 	Server(DeviceManager &device_manager, SessionHost &host,
-		QObject *parent = nullptr);
+		TokenStore &tokens, QObject *parent = nullptr);
 	~Server();
 
 	bool listen(quint16 port);

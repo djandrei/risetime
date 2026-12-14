@@ -21,6 +21,7 @@
 #include <cmath>
 
 #include <QCoreApplication>
+#include <QDir>
 #include <QElapsedTimer>
 #include <QFile>
 #include <QFileInfo>
@@ -43,6 +44,8 @@
 #include <pv/data/signalbase.hpp>
 #include <pv/data/signaldata.hpp>
 
+#include "tokenstore.hpp"
+
 #ifdef ENABLE_DECODE
 #include <libsigrokdecode/libsigrokdecode.h>
 #include <pv/data/decodesignal.hpp>
@@ -64,7 +67,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "1.0.0";
+const char *const InterfaceVersion = "2.0.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -72,6 +75,7 @@ const char *const ErrorDevice = "device_error";
 const char *const ErrorOutOfMemory = "out_of_memory";
 const char *const ErrorLoadFailed = "load_failed";
 const char *const ErrorExportFailed = "export_failed";
+const char *const ErrorForbidden = "forbidden";
 
 static const int DefaultWaitTimeout = 60000;
 static const int DecodeWaitTimeout = 120000;
@@ -171,7 +175,9 @@ const vector<Command>& Commands::commands()
 		{"load_capture", "Open a capture file in a new session.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file.", {capture_id,
-			{"path", "string", true, "File to write.", {}}}},
+			{"path", "string", true, "File to write.", {}},
+			{"overwrite", "boolean", false, "Replace the file if it exists; "
+				"false if not given.", {}}}},
 		{"close_capture", "Close a session.", {capture_id}},
 		{"add_decoder", "Add a protocol decoder to a capture.", {capture_id,
 			{"decoder", "string", true, "Decoder id, for example uart.", {}},
@@ -188,7 +194,9 @@ const vector<Command>& Commands::commands()
 				"vcd or binary.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}},
-			{"downsample_ratio", "integer", false, "Keep every Nth sample.", {}}}},
+			{"downsample_ratio", "integer", false, "Keep every Nth sample.", {}},
+			{"overwrite", "boolean", false, "Replace the file if it exists; "
+				"false if not given.", {}}}},
 		{"export_decoder_table", "Export a decoder's annotations as CSV.",
 			{capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
@@ -196,7 +204,9 @@ const vector<Command>& Commands::commands()
 			{"columns", "array", false, "Columns to write, in order.", TableColumns},
 			{"filter", "string", false, "Only rows containing this text.", {}},
 			{"iso_timestamps", "boolean", false, "Write the time column as "
-				"ISO 8601 UTC timestamps.", {}}}}
+				"ISO 8601 UTC timestamps.", {}},
+			{"overwrite", "boolean", false, "Replace the file if it exists; "
+				"false if not given.", {}}}}
 	};
 
 	return list;
@@ -338,8 +348,49 @@ Commands::~Commands()
 		entry.second.session->stop_capture();
 }
 
+Caller Caller::unrestricted()
+{
+	Caller caller;
+	caller.name = "in-process";
+	caller.scopes = TokenStore::all_scopes();
+	caller.restricted = false;
+	return caller;
+}
+
+bool Caller::has_scope(const QString &scope) const
+{
+	return !restricted || scopes.contains(scope);
+}
+
+QString Commands::scope_of(const QString &name)
+{
+	static const map<QString, QString> scopes = {
+		{"app_info", ScopeRead},
+		{"list_devices", ScopeRead},
+		{"wait_capture", ScopeRead},
+		{"start_capture", ScopeCapture},
+		{"stop_capture", ScopeCapture},
+		{"close_capture", ScopeCapture},
+		{"add_decoder", ScopeCapture},
+		{"remove_decoder", ScopeCapture},
+		{"load_capture", ScopeFiles},
+		{"save_capture", ScopeFiles},
+		{"export_raw_data", ScopeFiles},
+		{"export_decoder_table", ScopeFiles}
+	};
+
+	const auto entry = scopes.find(name);
+	return (entry == scopes.end()) ? QString(ScopeCapture) : entry->second;
+}
+
 QJsonValue Commands::execute(const QString &name,
 	const QJsonObject &parameters, CommandError &error)
+{
+	return execute(name, parameters, error, Caller::unrestricted());
+}
+
+QJsonValue Commands::execute(const QString &name,
+	const QJsonObject &parameters, CommandError &error, const Caller &caller)
 {
 	const Command *const command = find_command(name);
 	if (!command) {
@@ -347,11 +398,24 @@ QJsonValue Commands::execute(const QString &name,
 		return QJsonValue();
 	}
 
+	const QString scope = scope_of(name);
+	if (!caller.has_scope(scope)) {
+		fail(error, ErrorForbidden, tr("The token \"%1\" does not have the "
+			"scope \"%2\" that %3 needs.").arg(caller.name, scope, name));
+		return QJsonValue();
+	}
+
 	if (!validate(*command, parameters, error))
 		return QJsonValue();
 
+	// Commands that wait handle other requests meanwhile, so the caller is
+	// saved and restored around each command.
+	const Caller previous = caller_;
+	caller_ = caller;
+
+	QJsonValue result;
 	try {
-		return (this->*handlers_.at(name))(parameters, error);
+		result = (this->*handlers_.at(name))(parameters, error);
 	} catch (const Error &e) {
 		fail(error, ErrorDevice, e.what());
 	} catch (const std::bad_alloc&) {
@@ -360,7 +424,74 @@ QJsonValue Commands::execute(const QString &name,
 		fail(error, ErrorDevice, tr("Internal error: %1").arg(e.what()));
 	}
 
-	return QJsonValue();
+	caller_ = previous;
+	return error.failed() ? QJsonValue() : result;
+}
+
+static bool inside(const QString &path, const QString &folder)
+{
+	if (folder == "/")
+		return path.startsWith("/");
+
+	return (path == folder) || path.startsWith(folder + "/");
+}
+
+bool Commands::resolve_path(const QString &path, PathUse use, bool overwrite,
+	QString &resolved, CommandError &error) const
+{
+	if (path.isEmpty())
+		return fail(error, ErrorInvalidRequest, tr("path: the path is empty."));
+
+	QString absolute = path;
+	QString folder;
+
+	if (caller_.restricted) {
+		folder = QFileInfo(caller_.folder).canonicalFilePath();
+		if (caller_.folder.isEmpty() || folder.isEmpty())
+			return fail(error, ErrorForbidden, tr("path: the folder of the token "
+				"\"%1\" (%2) does not exist.").arg(caller_.name, caller_.folder));
+		absolute = QDir(folder).absoluteFilePath(path);
+	}
+
+	const QFileInfo info(absolute);
+
+	if (use == PathUse::Read) {
+		if (!info.exists())
+			return fail(error, ErrorLoadFailed,
+				tr("path: the file %1 does not exist.").arg(path));
+
+		resolved = info.canonicalFilePath();
+		if (caller_.restricted && !inside(resolved, folder))
+			return fail(error, ErrorForbidden, tr("path: %1 is outside the "
+				"folder %2 of the token \"%3\".").arg(path, folder, caller_.name));
+		return true;
+	}
+
+	const QString parent = QFileInfo(info.absolutePath()).canonicalFilePath();
+	if (parent.isEmpty())
+		return fail(error, ErrorExportFailed,
+			tr("path: the folder %1 does not exist.").arg(info.absolutePath()));
+
+	if (caller_.restricted && !inside(parent, folder))
+		return fail(error, ErrorForbidden, tr("path: %1 is outside the folder "
+			"%2 of the token \"%3\".").arg(path, folder, caller_.name));
+
+	resolved = QDir(parent).absoluteFilePath(info.fileName());
+	const QFileInfo target(resolved);
+
+	if (caller_.restricted && target.isSymLink())
+		return fail(error, ErrorForbidden, tr("path: %1 is a symbolic link; "
+			"files are not written through links.").arg(path));
+
+	if ((target.exists() || target.isSymLink()) && !overwrite)
+		return fail(error, ErrorExportFailed, tr("path: the file %1 exists; "
+			"pass overwrite: true to replace it.").arg(path));
+
+	if (target.isDir())
+		return fail(error, ErrorExportFailed,
+			tr("path: %1 is a folder.").arg(path));
+
+	return true;
 }
 
 bool Commands::wait_until(const std::function<bool ()> &condition,
@@ -840,11 +971,10 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 QJsonValue Commands::load_capture(const QJsonObject &parameters,
 	CommandError &error)
 {
-	const QString path = parameters.value("path").toString();
-	if (!QFile::exists(path)) {
-		fail(error, ErrorLoadFailed, tr("path: the file %1 does not exist.").arg(path));
+	QString path;
+	if (!resolve_path(parameters.value("path").toString(), PathUse::Read,
+		false, path, error))
 		return QJsonValue();
-	}
 
 	shared_ptr<Device> device;
 	try {
@@ -964,7 +1094,10 @@ QJsonValue Commands::save_capture(const QJsonObject &parameters,
 	if (!capture)
 		return QJsonValue();
 
-	const QString path = parameters.value("path").toString();
+	QString path;
+	if (!resolve_path(parameters.value("path").toString(), PathUse::Write,
+		parameters.value("overwrite").toBool(false), path, error))
+		return QJsonValue();
 	if (!store(*capture->session, device_manager_, path, "srzip", {0, 0}, 1, error))
 		return QJsonValue();
 
@@ -1022,7 +1155,10 @@ QJsonValue Commands::export_raw_data(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
-	const QString path = parameters.value("path").toString();
+	QString path;
+	if (!resolve_path(parameters.value("path").toString(), PathUse::Write,
+		parameters.value("overwrite").toBool(false), path, error))
+		return QJsonValue();
 	if (!store(*capture->session, device_manager_, path,
 		parameters.value("format").toString(), range, ratio, error))
 		return QJsonValue();
@@ -1297,7 +1433,10 @@ QJsonValue Commands::export_decoder_table(const QJsonObject &parameters,
 			return a->start_sample() < b->start_sample();
 		});
 
-	const QString path = parameters.value("path").toString();
+	QString path;
+	if (!resolve_path(parameters.value("path").toString(), PathUse::Write,
+		parameters.value("overwrite").toBool(false), path, error))
+		return QJsonValue();
 	QFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate)) {
 		fail(error, ErrorExportFailed,

@@ -34,6 +34,7 @@
 
 #include <QCheckBox>
 #include <QDebug>
+#include <QDir>
 #include <QFile>
 #include <QFileInfo>
 #include <QMessageBox>
@@ -58,6 +59,7 @@
 #include <QLabel>
 #include <QStatusBar>
 #include "pv/automation/server.hpp"
+#include "pv/automation/tokenstore.hpp"
 #include "pv/session.hpp"
 #endif
 #include "pv/devicemanager.hpp"
@@ -181,11 +183,58 @@ void usage()
 #ifdef ENABLE_AUTOMATION
 		"  -A, --automation                Start the automation server on the loopback address\n"
 		"  -P, --automation-port           Port of the automation server\n"
+		"      --automation-token-file     Accept the token in this file for this run\n"
+		"                                  (the file must not be readable by others)\n"
+		"      --automation-folder         Folder for file paths of that token\n"
+		"                                  (default: the current folder)\n"
 #endif
 		"\n", PV_BIN_NAME);
 }
 
 #ifdef ENABLE_AUTOMATION
+static const int AutomationTokenFileOption = 0x100;
+static const int AutomationFolderOption = 0x101;
+
+/**
+ * Reads a token secret from a file and accepts it for this run with every
+ * scope. Refuses files that other users can read or write.
+ */
+static bool load_automation_token(const QString &path, const QString &folder)
+{
+	QFile file(path);
+	const QFileDevice::Permissions others = QFileDevice::ReadGroup |
+		QFileDevice::WriteGroup | QFileDevice::ReadOther |
+		QFileDevice::WriteOther;
+
+	if (!file.open(QIODevice::ReadOnly)) {
+		qWarning().noquote() << "ERROR: the automation token file" << path
+			<< "could not be read.";
+		return false;
+	}
+
+	if (file.permissions() & others) {
+		qWarning().noquote() << "ERROR: the automation token file" << path
+			<< "can be read or written by other users; use mode 0600.";
+		return false;
+	}
+
+	const QString secret = QString::fromLatin1(file.readAll()).trimmed();
+	const QString token_folder = folder.isEmpty() ?
+		QDir::currentPath() : QDir(folder).absolutePath();
+
+	if (!pv::automation::TokenStore::global().add_ephemeral(secret,
+		QApplication::tr("Token file %1").arg(QFileInfo(path).fileName()),
+		pv::automation::TokenStore::all_scopes(), token_folder)) {
+		qWarning().noquote() << "ERROR: the automation token file" << path
+			<< "does not hold a Risetime token (rt_ followed by 43 characters).";
+		return false;
+	}
+
+	qInfo().noquote() << "Automation: accepting the token in" << path
+		<< "for this run, with the folder" << token_folder;
+	return true;
+}
+
 class WindowSessionHost : public pv::automation::SessionHost
 {
 public:
@@ -215,6 +264,8 @@ int main(int argc, char *argv[])
 #ifdef ENABLE_AUTOMATION
 	bool automation_requested = false;
 	int automation_port = 0;
+	QString automation_token_file;
+	QString automation_folder;
 #endif
 	shared_ptr<pv::backend::Backend> sigrok_backend;
 	std::vector< shared_ptr<pv::backend::Backend> > backends;
@@ -256,6 +307,8 @@ int main(int argc, char *argv[])
 #ifdef ENABLE_AUTOMATION
 			{"automation", no_argument, nullptr, 'A'},
 			{"automation-port", required_argument, nullptr, 'P'},
+			{"automation-token-file", required_argument, nullptr, AutomationTokenFileOption},
+			{"automation-folder", required_argument, nullptr, AutomationFolderOption},
 #endif
 			{nullptr, 0, nullptr, 0}
 		};
@@ -331,6 +384,14 @@ int main(int argc, char *argv[])
 				qDebug() << "ERROR: invalid automation port.";
 				return 1;
 			}
+			break;
+
+		case AutomationTokenFileOption:
+			automation_token_file = QString::fromLocal8Bit(optarg);
+			break;
+
+		case AutomationFolderOption:
+			automation_folder = QString::fromLocal8Bit(optarg);
 			break;
 #endif
 		}
@@ -475,9 +536,15 @@ int main(int argc, char *argv[])
 
 				if (automation_requested ||
 					automation_settings.value("Automation/enabled", false).toBool()) {
+					if (!automation_token_file.isEmpty() &&
+						!load_automation_token(automation_token_file,
+							automation_folder))
+						return 1;
+
 					automation_host.reset(new WindowSessionHost(w));
 					automation_server.reset(new pv::automation::Server(
-						device_manager, *automation_host));
+						device_manager, *automation_host,
+						pv::automation::TokenStore::global()));
 
 					if (automation_server->listen(automation_port)) {
 						w.statusBar()->addPermanentWidget(new QLabel(

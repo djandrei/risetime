@@ -7,7 +7,9 @@ import tempfile
 import time
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from automation_integration import RpcClient, free_port, port_open
+import automation_integration
+from automation_integration import (RpcClient, free_port, new_token, port_open,
+                                    write_token_file)
 
 
 def main():
@@ -21,6 +23,11 @@ def main():
         installed = os.path.join(data_home, 'Risetime', 'Risetime', 'extensions',
                                  'decoders', 'my_decoder')
         shutil.copytree(template, installed)
+        # File paths must lie in the token's folder.
+        shutil.copy(example, directory)
+        example = os.path.join(directory, 'uart-hello.sr')
+        automation_integration.TOKEN = new_token()
+        token_file = write_token_file(directory, automation_integration.TOKEN)
 
         port = free_port()
         environment = dict(os.environ, QT_QPA_PLATFORM='offscreen',
@@ -29,7 +36,8 @@ def main():
         environment.pop('SIGROKDECODE_DIR', None)
         process = subprocess.Popen(
             [binary, '-c', '-D', '-d', 'demo', '--automation',
-             '--automation-port', str(port)],
+             '--automation-port', str(port), '--automation-token-file',
+             token_file, '--automation-folder', directory],
             env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         try:
             deadline = time.time() + 30

@@ -17,12 +17,14 @@
 
 #include "requesthandler.hpp"
 
+#include <QDebug>
 #include <QJsonArray>
 #include <QJsonDocument>
 
 #include <config.h>
 
 #include "commands.hpp"
+#include "tokenstore.hpp"
 
 namespace pv {
 namespace automation {
@@ -82,8 +84,10 @@ static QJsonObject rpc_result(const QJsonValue &id, const QJsonValue &result)
 	return response;
 }
 
-RequestHandler::RequestHandler(Commands &commands, quint16 port) :
+RequestHandler::RequestHandler(Commands &commands, TokenStore &tokens,
+	quint16 port) :
 	commands_(commands),
+	tokens_(tokens),
 	port_(port)
 {
 }
@@ -132,10 +136,44 @@ bool RequestHandler::rejected(const HttpRequest &request,
 	return false;
 }
 
+bool RequestHandler::authenticate(const HttpRequest &request, Caller &caller,
+	HttpResponse &response)
+{
+	const QByteArray header = request.headers.value("authorization").trimmed();
+	QString secret;
+	if (header.toLower().startsWith("bearer "))
+		secret = QString::fromLatin1(header.mid(7).trimmed());
+	else if (!header.isEmpty())
+		secret = "?"; // Some other scheme: reported as malformed.
+
+	TokenInfo info;
+	const TokenStore::Check result = tokens_.check(secret, info);
+	if (result == TokenStore::Check::Valid) {
+		caller.name = info.name;
+		caller.scopes = info.scopes;
+		caller.folder = info.folder;
+		caller.restricted = true;
+		return true;
+	}
+
+	if (result != TokenStore::Check::Missing)
+		qWarning().noquote() << "Automation: refused a request with token"
+			<< (TokenStore::well_formed(secret) ?
+				secret.mid(3, 8) + "..." : QString("(malformed)"));
+
+	response = {401, "text/plain", TokenStore::describe(result).toUtf8(),
+		{{"WWW-Authenticate", "Bearer realm=\"Risetime\""}}};
+	return false;
+}
+
 HttpResponse RequestHandler::handle(const HttpRequest &request)
 {
 	HttpResponse response;
 	if (rejected(request, response))
+		return response;
+
+	Caller caller;
+	if (!authenticate(request, caller, response))
 		return response;
 
 	QJsonObject reply;
@@ -155,9 +193,9 @@ HttpResponse RequestHandler::handle(const HttpRequest &request)
 		reply = rpc_error(QJsonValue(), InvalidRequest,
 			"The request must be one JSON-RPC 2.0 object with a method.");
 	else if (request.path == "/rpc")
-		reply = handle_rpc(document.object(), respond);
+		reply = handle_rpc(document.object(), caller, respond);
 	else
-		reply = handle_mcp(request, document.object(), respond, status);
+		reply = handle_mcp(request, document.object(), caller, respond, status);
 
 	if (!respond)
 		return {202, "text/plain", ""};
@@ -167,7 +205,7 @@ HttpResponse RequestHandler::handle(const HttpRequest &request)
 }
 
 QJsonObject RequestHandler::handle_rpc(const QJsonObject &message,
-	bool &respond)
+	const Caller &caller, bool &respond)
 {
 	const QJsonValue id = message.value("id");
 	const QString method = message.value("method").toString();
@@ -187,9 +225,11 @@ QJsonObject RequestHandler::handle_rpc(const QJsonObject &message,
 			"params must be an object of named parameters.",
 			ErrorInvalidRequest);
 
+	qInfo().noquote() << "Automation:" << caller.name << "runs" << method;
+
 	CommandError error;
-	const QJsonValue result =
-		commands_.execute(method, message.value("params").toObject(), error);
+	const QJsonValue result = commands_.execute(method,
+		message.value("params").toObject(), error, caller);
 
 	if (error.failed())
 		return rpc_error(id, (error.error_class == ErrorInvalidRequest) ?
@@ -206,10 +246,13 @@ static QJsonObject server_info()
 	return info;
 }
 
-QJsonObject RequestHandler::list_tools(bool modern) const
+QJsonObject RequestHandler::list_tools(const Caller &caller, bool modern) const
 {
 	QJsonArray tools;
 	for (const Command &command : Commands::commands()) {
+		if (!caller.has_scope(Commands::scope_of(command.name)))
+			continue;
+
 		QJsonObject tool;
 		tool["name"] = command.name;
 		tool["description"] = command.description;
@@ -222,13 +265,13 @@ QJsonObject RequestHandler::list_tools(bool modern) const
 	if (modern) {
 		result["resultType"] = "complete";
 		result["ttlMs"] = ToolListLifetime;
-		result["cacheScope"] = "public";
+		result["cacheScope"] = "private";
 	}
 	return result;
 }
 
 QJsonObject RequestHandler::call_tool(const QJsonValue &id,
-	const QJsonObject &params, bool modern)
+	const QJsonObject &params, const Caller &caller, bool modern)
 {
 	const QString name = params.value("name").toString();
 	if (!Commands::find_command(name))
@@ -239,9 +282,11 @@ QJsonObject RequestHandler::call_tool(const QJsonValue &id,
 		return rpc_error(id, InvalidParams,
 			"arguments must be an object.", ErrorInvalidRequest);
 
+	qInfo().noquote() << "Automation:" << caller.name << "runs" << name;
+
 	CommandError error;
-	const QJsonValue value =
-		commands_.execute(name, params.value("arguments").toObject(), error);
+	const QJsonValue value = commands_.execute(name,
+		params.value("arguments").toObject(), error, caller);
 
 	QJsonObject text;
 	text["type"] = "text";
@@ -265,7 +310,8 @@ QJsonObject RequestHandler::call_tool(const QJsonValue &id,
 }
 
 QJsonObject RequestHandler::handle_modern_mcp(const HttpRequest &request,
-	const QJsonObject &message, bool &respond, int &status)
+	const QJsonObject &message, const Caller &caller, bool &respond,
+	int &status)
 {
 	const QJsonValue id = message.value("id");
 	const QString method = message.value("method").toString();
@@ -328,7 +374,7 @@ QJsonObject RequestHandler::handle_modern_mcp(const HttpRequest &request,
 			return mismatch(QString("Mcp-Name header value '%1' does not match "
 				"body value '%2'").arg(header_name, name));
 
-		return call_tool(id, params, true);
+		return call_tool(id, params, caller, true);
 	}
 
 	if (method == "server/discover") {
@@ -349,14 +395,15 @@ QJsonObject RequestHandler::handle_modern_mcp(const HttpRequest &request,
 	}
 
 	if (method == "tools/list")
-		return rpc_result(id, list_tools(true));
+		return rpc_result(id, list_tools(caller, true));
 
 	status = 404;
 	return rpc_error(id, MethodNotFound, QString("Unknown method %1.").arg(method));
 }
 
 QJsonObject RequestHandler::handle_mcp(const HttpRequest &request,
-	const QJsonObject &message, bool &respond, int &status)
+	const QJsonObject &message, const Caller &caller, bool &respond,
+	int &status)
 {
 	const QJsonValue id = message.value("id");
 	const QString method = message.value("method").toString();
@@ -370,7 +417,7 @@ QJsonObject RequestHandler::handle_mcp(const HttpRequest &request,
 
 	if ((method != "initialize") && (modern_body ||
 		(!header_version.isEmpty() && !LegacyVersions.contains(header_version))))
-		return handle_modern_mcp(request, message, respond, status);
+		return handle_modern_mcp(request, message, caller, respond, status);
 
 	if (method == "initialize") {
 		const QString requested = params.value("protocolVersion").toString();
@@ -397,10 +444,10 @@ QJsonObject RequestHandler::handle_mcp(const HttpRequest &request,
 	}
 
 	if (method == "tools/list")
-		return rpc_result(id, list_tools(false));
+		return rpc_result(id, list_tools(caller, false));
 
 	if (method == "tools/call")
-		return call_tool(id, params, false);
+		return call_tool(id, params, caller, false);
 
 	return rpc_error(id, MethodNotFound,
 		QString("Unknown method %1.").arg(method));
