@@ -1,0 +1,168 @@
+# Risetime
+
+Risetime is a graphical program for logic analyzers and oscilloscopes. It records, analyzes,
+decodes and exports logic and analog data.
+
+It is derived from [PulseView](https://sigrok.org/wiki/PulseView), the graphical frontend of the
+sigrok suite, and uses libsigrok and libsigrokdecode for its devices and protocol decoders. It
+adds the features of DreamSourceLab's DSView, including an optional second device library for
+DreamSourceLab instruments (DSLogic, DSCope), and an automation server that scripts and AI tools
+can drive.
+
+The name refers to the rise-time measurement: how long an edge takes to go from 10% to 90% of its
+swing.
+
+![Risetime decoding an I²C capture with the 24xx EEPROM decoder stacked on the I²C decoder](manual/images/pv_decoders_3.png)
+
+
+## Features
+
+- Devices: logic analyzers, oscilloscopes and mixed-signal devices supported by libsigrok, and,
+  when built with `-DENABLE_DSL=ON`, DreamSourceLab devices with their logic analyzer,
+  oscilloscope and data acquisition modes.
+- Capture modes and triggers: single, repetitive and loop capture, glitch filter, simple, pulse
+  and protocol triggers.
+- Protocol decoding with the libsigrokdecode decoders and decoder stacking, plus decoders ported
+  from DSView (`decoders/`).
+- Measurement, search and analysis: measure panel, search panel, cursors and markers, spectrum,
+  X-Y and terminal views, decoder table.
+- Extensions: measurements and decoders written in Python (`extensions/`).
+- Automation: JSON-RPC and MCP (Model Context Protocol) server on the loopback address, for
+  scripts and AI tools (`-DENABLE_AUTOMATION=ON`).
+- Import and export in the sigrok formats.
+
+The user manual in `manual/` describes each feature.
+
+
+## Building
+
+Requirements:
+
+- libsigrok and its C++ bindings (0.5.2 or later), libsigrokdecode (0.5.2 or later)
+- Qt 6.2 or later (or Qt 5.3 or later) with the Svg and LinguistTools modules
+- glibmm, Boost, FFTW3, libzip, Python 3 with its development files
+- CMake and a C++17 compiler
+
+```
+cmake -B build
+cmake --build build
+cmake --install build
+```
+
+| Option | Effect |
+|---|---|
+| `-DENABLE_DSL=ON` | Build the backend for DreamSourceLab devices. Linux only. |
+| `-DENABLE_AUTOMATION=ON` | Build the automation server. Needs Qt 6.4 or later with the Qt HttpServer module. |
+| `-DENABLE_DECODE=OFF` | Build without protocol decoders and extensions. |
+| `-DENABLE_TESTS=ON` | Build the test program, `build/test/risetime-test`. |
+
+On Linux, a program not run as root can only open USB devices that udev rules allow; libsigrok
+ships rules for the devices it supports. DreamSourceLab devices need firmware files that are not
+part of Risetime. The installation chapter of the manual covers both.
+
+
+## Automation
+
+Started with `risetime --automation`, Risetime runs a server on `127.0.0.1:47810`:
+
+- `/rpc`: JSON-RPC 2.0 over HTTP, for scripts;
+- `/mcp`: an MCP server over Streamable HTTP, for AI tools.
+
+The server has no password, so any program on the computer can reach it while it runs. The
+automation chapter of the manual lists the commands.
+
+
+## Status
+
+Risetime is built and packaged on Linux only (tarball and `.deb` through `cpack`). Windows and
+macOS builds have not been made.
+
+
+## Copyright and license
+
+Risetime is licensed under the terms of the GNU General Public License (GPL), version 3 or later.
+
+While some individual source code files are licensed under the GPLv2+, and
+some files are licensed under the GPLv3+ or MIT, this doesn't change the fact
+that the program as a whole is licensed under the terms of the GPLv3+ (e.g.
+also due to the fact that it links against GPLv3+ libraries).
+
+Please see the individual source files for the full list of copyright holders.
+
+The DreamSourceLab device library in `third_party/dsl/` comes from DSView; its origin, commit and
+licences are listed in `third_party/dsl/README`.
+
+
+## Copyright notices
+
+A copyright notice indicating a range of years, must be interpreted as having
+had copyrightable material added in each of those years.
+
+Example:
+
+```
+ Copyright (C) 2010-2013 Contributor Name
+```
+
+is to be interpreted as
+
+```
+ Copyright (C) 2010,2011,2012,2013 Contributor Name
+```
+
+
+## Resource authors and licenses
+
+```
+icons/application-exit.png,
+icons/document-new.png,
+icons/document-open.png,
+icons/document-save-as.png,
+icons/edit-paste.svg,
+icons/help-browser.png,
+icons/media-playback-pause.png,
+icons/media-playback-start.png,
+icons/preferences-system.png,
+icons/search.svg,
+icons/window-new.png,
+icons/zoom-fit-best.png,
+icons/zoom-in.png,
+icons/zoom-out.png: Tango Icon Library
+  http://tango.freedesktop.org/Tango_Desktop_Project
+  License:
+    Public Domain
+
+icons/information.svg: Bobarino
+  https://en.wikipedia.org/wiki/File:Information.svg
+  License:
+    GFDL 1.2 or later / CC-BY-SA 3.0
+    https://en.wikipedia.org/wiki/File:Information.svg#Licensing
+
+icons/add-math-channel.svg: Inductiveload
+  https://en.wikipedia.org/wiki/File:Icon_Mathematical_Plot.svg
+  License:
+    Public Domain
+
+QDarkStyleSheet: Colin Duquesnoy
+  https://github.com/ColinDuquesnoy/QDarkStyleSheet
+  License:
+    CC-BY 4.0
+    https://github.com/ColinDuquesnoy/QDarkStyleSheet/blob/master/LICENSE.md
+
+DarkStyle: Juergen Skrotzky
+  https://github.com/Jorgen-VikingGod/Qt-Frameless-Window-DarkStyle
+  License:
+    MIT license
+    https://github.com/Jorgen-VikingGod/Qt-Frameless-Window-DarkStyle#licence
+
+QHexView: Victor Anjin
+  https://github.com/virinext/QHexView
+  License:
+    MIT license
+    https://github.com/virinext/QHexView/blob/master/LICENSE
+
+ExprTk: Arash Partow
+  https://www.partow.net/programming/exprtk/index.html
+  License:
+    MIT license
+```
