@@ -26,6 +26,7 @@
 
 #include <QApplication>
 #include <QDir>
+#include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
 #include <QJsonArray>
@@ -54,6 +55,7 @@
 #include <pv/data/terminaltext.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/mainwindow.hpp>
+#include <pv/views/terminal/view.hpp>
 #include <pv/views/trace/view.hpp>
 #include <pv/session.hpp>
 #include <pv/util.hpp>
@@ -126,6 +128,16 @@ public:
 	}
 
 	vector< std::function<void (shared_ptr<pv::Session>)> > closing;
+
+	bool show_terminal(shared_ptr<pv::Session> session,
+		const pv::data::DecodeSignal *decoder) override
+	{
+		(void)session;
+		terminals_shown.push_back(decoder);
+		return true;
+	}
+
+	vector<const pv::data::DecodeSignal*> terminals_shown;
 
 	vector< shared_ptr<pv::Session> > sessions;
 	int closed = 0;
@@ -256,6 +268,15 @@ struct AutomationFixture
 	QString token_id;
 };
 
+/// Logic samples (bit 0) that carry text as 100 kBd UART at 1 MHz.
+vector<uint8_t> uart_samples(const QByteArray &text)
+{
+	vector<uint8_t> data(1000 + text.size() * 120 + 1000, 1);
+	for (int k = 0; k < text.size(); k++)
+		append_uart_byte(data, 1000 + k * 120, (uint8_t)text[k]);
+	return data;
+}
+
 /**
  * Acts on the modal dialogs that open while a function runs: each step
  * gets the next dialog and must close it.
@@ -320,7 +341,7 @@ BOOST_AUTO_TEST_CASE(CommandTable)
 		"load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
 		"export_decoder_table", "get_decoder_rows", "get_decoder_text",
-		"export_decoder_output"};
+		"show_terminal", "export_decoder_output"};
 
 	QStringList names;
 	for (const Command &command : Commands::commands()) {
@@ -1852,6 +1873,157 @@ BOOST_AUTO_TEST_CASE(DecoderDataInline)
 }
 #endif
 
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(TerminalOpensForAgents)
+{
+	Caller agent;
+	agent.name = "agent";
+	agent.scopes = TokenStore::all_scopes();
+	agent.folder = temp.path();
+	const auto as_agent = [&](const QString &name, const QJsonObject &parameters) {
+		error = CommandError();
+		return commands->execute(name, parameters, error, agent).toObject();
+	};
+
+	const int id = as_agent("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", 8000}}).value("capture_id").toInt();
+	as_agent("wait_capture", {{"capture_id", id}});
+
+	// A decoder without text output does not open it.
+	as_agent("add_decoder", {{"capture_id", id}, {"decoder", "timing"},
+		{"channels", QJsonObject({{"data", "D1"}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(host->terminals_shown.empty());
+
+	const int uart = as_agent("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}}).value("decoder_id").toInt();
+	BOOST_REQUIRE_EQUAL(host->terminals_shown.size(), 1u);
+
+	// Once per capture; the tool shows it again on request.
+	as_agent("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D1"}})}});
+	BOOST_CHECK_EQUAL(host->terminals_shown.size(), 1u);
+	const QJsonObject shown = as_agent("show_terminal", {{"capture_id", id},
+		{"decoder_id", uart}});
+	BOOST_CHECK(shown.value("shown").toBool());
+	BOOST_CHECK_EQUAL(host->terminals_shown.size(), 2u);
+	as_agent("show_terminal", {{"capture_id", id}});
+	BOOST_CHECK_EQUAL(host->terminals_shown.size(), 3u);
+
+	// In-process callers (no token) do not open views.
+	const int own = capture();
+	run("add_decoder", {{"capture_id", own}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D0"}})}});
+	BOOST_CHECK_EQUAL(host->terminals_shown.size(), 3u);
+	run("show_terminal", {{"capture_id", own}, {"decoder_id", 12345}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+}
+
+BOOST_AUTO_TEST_CASE(TerminalViewFollowsACapture)
+{
+	// Coloured text in UART bytes, sent in four parts while the view runs.
+	const QByteArray log = "U-Boot 2024\r\n\x1b[1;31mERROR\x1b[0m: no disk\r\n"
+		"Starting kernel \xc3\xa9t\xc3\xa9\r\n[    0.000] Linux\r\n";
+	data = uart_samples(log);
+	const size_t part = data.size() / 4;
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		for (int k = 0; k < 4; k++) {
+			const size_t length = (k == 3) ? data.size() - 3 * part : part;
+			sink.feed_logic(data.data() + k * part, length, 1);
+			std::this_thread::sleep_for(std::chrono::milliseconds(400));
+		}
+		sink.feed_end();
+	};
+
+	const QJsonObject started = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int id = started.value("capture_id").toInt();
+	const shared_ptr<pv::Session> session = host->sessions.back();
+
+	QMainWindow window;
+	const shared_ptr<pv::views::trace::View> trace =
+		make_shared<pv::views::trace::View>(*session, true);
+	session->register_view(trace);
+	const shared_ptr<pv::views::terminal::View> view =
+		make_shared<pv::views::terminal::View>(*session, false, &window);
+	window.setCentralWidget(view.get());
+	session->register_view(view);
+	window.resize(900, 300);
+	window.show();
+
+	window.findChild<QComboBox*>("encoding")->setCurrentIndex(1); // UTF-8
+	const QJsonObject added = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	shared_ptr<pv::data::DecodeSignal> uart_signal;
+	for (const shared_ptr<pv::data::SignalBase> &base : session->signalbases())
+		if (dynamic_pointer_cast<pv::data::DecodeSignal>(base))
+			uart_signal = dynamic_pointer_cast<pv::data::DecodeSignal>(base);
+	BOOST_REQUIRE(uart_signal);
+	BOOST_REQUIRE(view->select_decoder(uart_signal.get()));
+	BOOST_CHECK(window.findChild<QComboBox*>("source")->currentText()
+		.contains("RX"));
+
+	// Text appears while the capture runs.
+	QString partial;
+	QElapsedTimer clock;
+	clock.start();
+	while (partial.isEmpty() && (clock.elapsed() < 5000) &&
+		(run("capture_status", {{"capture_id", id}}).value("state")
+			.toString() == "running")) {
+		QApplication::processEvents(QEventLoop::AllEvents, 10);
+		std::this_thread::sleep_for(std::chrono::milliseconds(10));
+		partial = view->text();
+	}
+	BOOST_TEST_MESSAGE("text while running: " << partial.toStdString());
+	BOOST_CHECK(partial.startsWith("U-Boot"));
+
+	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
+	run("get_decoder_text", {{"capture_id", id},
+		{"decoder_id", added.value("decoder_id")}});
+	for (int i = 0; i < 100; i++)
+		QApplication::processEvents(QEventLoop::AllEvents, 10);
+
+	const QString appended = view->text();
+	view->update_text();
+	BOOST_CHECK_MESSAGE(appended == view->text(), "appended:\n" <<
+		appended.toStdString() << "\nrebuilt:\n" << view->text().toStdString());
+	BOOST_CHECK(view->text() == QString::fromUtf8("U-Boot 2024\nERROR: no disk\n"
+		"Starting kernel \xc3\xa9t\xc3\xa9\n[    0.000] Linux\n"));
+	save_picture(&window, "terminal-view.png");
+
+	// Lines map to samples; a line's time comes from its first byte.
+	uint64_t sample = 0;
+	BOOST_REQUIRE(view->line_sample(1, sample));
+	// Line 1 starts with a colour sequence; its time is that of "E", byte 20.
+	BOOST_CHECK_GE(sample, 1000u + 20 * 120);
+	BOOST_CHECK_LT(sample, 1000u + 21 * 120);
+	BOOST_CHECK(!view->line_sample(99, sample));
+
+	window.findChild<QCheckBox*>("timestamps")->setChecked(true);
+	BOOST_CHECK(view->text().startsWith("[    0.001"));
+	BOOST_CHECK(view->text().contains("] ERROR: no disk"));
+
+	// Double-click target: the trace view gets cursors on the line.
+	BOOST_CHECK(view->jump_to_line(1));
+	BOOST_CHECK(trace->cursors_shown());
+	BOOST_CHECK(!view->jump_to_line(99));
+
+	// Scrolling up turns following off.
+	BOOST_CHECK(view->follow());
+	view->set_follow(false);
+	BOOST_CHECK(!view->follow());
+
+	session->deregister_view(view);
+	session->deregister_view(trace);
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(SaveListsItsFiles)
 {
 	const int id = capture();
@@ -1940,6 +2112,55 @@ BOOST_AUTO_TEST_CASE(EscapeSequences)
 		"\\x1B[1;31mERROR\\x1B[0m \\x1B]0;title\\x07ok\\x1B(Bx\\x1B[3");
 	BOOST_CHECK_EQUAL(pv::data::escape_sequence_length(coloured, 0), 7u);
 	BOOST_CHECK_EQUAL(pv::data::escape_sequence_length(bytes_of("\x1b["), 0), 0u);
+}
+
+BOOST_AUTO_TEST_CASE(ColoursAndHeldBytes)
+{
+	using pv::data::TextState;
+	using pv::data::TextStyle;
+
+	const vector<uint8_t> bytes = bytes_of(
+		"a\x1b[1;31mb\x1b[0;92;44mc\x1b[39;49;22md\x1b[38;5;200me");
+	vector<TextStyle> styles;
+	QString text;
+	TextState state;
+	pv::data::convert_bytes(bytes, 0, bytes.size(), TextEncoding::Ascii,
+		EscapeMode::Colour, state, [&](const QString &piece,
+			const TextStyle &style, size_t) {
+			text += piece;
+			styles.push_back(style);
+		}, false);
+	BOOST_CHECK(text == "abcde");
+	BOOST_REQUIRE_EQUAL(styles.size(), 5u);
+	BOOST_CHECK(styles[0] == TextStyle());
+	BOOST_CHECK(styles[1].bold && (styles[1].foreground == 1));
+	BOOST_CHECK(!styles[2].bold && (styles[2].foreground == 10) &&
+		(styles[2].background == 4));
+	BOOST_CHECK(styles[3] == TextStyle());
+	BOOST_CHECK(styles[4] == TextStyle());
+
+	// Bytes that arrive in pieces give the same text as all at once.
+	const vector<uint8_t> log = bytes_of(
+		"ok\r\n\x1b[32mgreen\x1b[0m \xc3\xa9\xe2\x82\xac\r\nend");
+	for (const TextEncoding encoding : {TextEncoding::Ascii, TextEncoding::Utf8})
+		for (size_t step = 1; step <= 5; step++) {
+			QString whole, pieces;
+			TextState one, many;
+			const auto collect = [](QString &target) {
+				return [&target](const QString &piece, const TextStyle&, size_t) {
+					target += piece;
+				};
+			};
+			pv::data::convert_bytes(log, 0, log.size(), encoding,
+				EscapeMode::Colour, one, collect(whole), false);
+			size_t done = 0;
+			for (size_t available = step; done < log.size();
+				available = std::min(log.size(), available + step))
+				done = pv::data::convert_bytes(log, done, available, encoding,
+					EscapeMode::Colour, many, collect(pieces),
+					available < log.size());
+			BOOST_CHECK_MESSAGE(whole == pieces, "step " << step);
+		}
 }
 
 BOOST_AUTO_TEST_CASE(PagesJoinUp)

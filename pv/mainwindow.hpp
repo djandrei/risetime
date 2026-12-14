@@ -134,6 +134,14 @@ public Q_SLOTS:
 	/// Opens the settings dialog, optionally at the Automation page.
 	void show_settings(bool automation_page = false);
 
+public:
+	/**
+	 * Opens or raises the session's Terminal view, shows the first output of
+	 * the decoder and follows new text. False if the view cannot show it.
+	 */
+	bool show_terminal(shared_ptr<Session> session,
+		const data::DecodeSignal *decoder);
+
 private Q_SLOTS:
 	void on_add_view(ViewType type, Session *session);
 

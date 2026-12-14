@@ -253,6 +253,12 @@ public:
 		window_.remove_session(session);
 	}
 
+	bool show_terminal(shared_ptr<pv::Session> session,
+		const pv::data::DecodeSignal *decoder) override
+	{
+		return window_.show_terminal(session, decoder);
+	}
+
 	void watch_closing(QObject *context,
 		std::function<void (shared_ptr<pv::Session>)> callback) override
 	{

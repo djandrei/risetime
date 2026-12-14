@@ -105,6 +105,18 @@ public:
 	 * The connection ends when context is destroyed. Hosts without a
 	 * window never call it.
 	 */
+	/**
+	 * Opens or raises the session's terminal view on the decoder's first
+	 * output. False if there is no window or the decoder has no output.
+	 */
+	virtual bool show_terminal(std::shared_ptr<Session> session,
+		const data::DecodeSignal *decoder)
+	{
+		(void)session;
+		(void)decoder;
+		return false;
+	}
+
 	virtual void watch_closing(QObject *context,
 		std::function<void (std::shared_ptr<Session>)> callback)
 	{
@@ -156,6 +168,7 @@ private:
 		std::shared_ptr<EndFacts> end;
 		std::map<int, std::shared_ptr<data::DecodeSignal>> decoders;
 		std::map<int, QJsonObject> decoder_settings;
+		bool terminal_shown = false;
 		QString mode;
 		QString owner;
 		QString saved_path;
@@ -204,6 +217,7 @@ private:
 		CommandError &error);
 	QJsonValue export_decoder_output(const QJsonObject &parameters,
 		CommandError &error);
+	QJsonValue show_terminal(const QJsonObject &parameters, CommandError &error);
 
 	std::shared_ptr<data::DecodeSignal> find_decoder(const Capture &capture,
 		const QJsonObject &parameters, CommandError &error) const;

@@ -156,6 +156,144 @@ static QString hex_dump(const vector<uint8_t> &bytes, uint64_t first_offset)
 	return text;
 }
 
+bool TextStyle::operator==(const TextStyle &other) const
+{
+	return (foreground == other.foreground) &&
+		(background == other.background) && (bold == other.bold);
+}
+
+bool TextStyle::operator!=(const TextStyle &other) const
+{
+	return !(*this == other);
+}
+
+/// Applies the parameters of an SGR sequence (ESC [ ... m) to a style.
+static void apply_sgr(const vector<uint8_t> &bytes, size_t first, size_t last,
+	TextStyle &style)
+{
+	vector<int> values(1, 0);
+	for (size_t i = first; i < last; i++) {
+		if ((bytes[i] >= '0') && (bytes[i] <= '9'))
+			values.back() = values.back() * 10 + (bytes[i] - '0');
+		else if (bytes[i] == ';')
+			values.push_back(0);
+		else
+			return; // private or unusual parameters: ignored
+	}
+
+	for (size_t i = 0; i < values.size(); i++) {
+		const int value = values[i];
+		if (value == 0)
+			style = TextStyle();
+		else if (value == 1)
+			style.bold = true;
+		else if (value == 22)
+			style.bold = false;
+		else if ((value >= 30) && (value <= 37))
+			style.foreground = value - 30;
+		else if ((value >= 90) && (value <= 97))
+			style.foreground = value - 90 + 8;
+		else if (value == 39)
+			style.foreground = -1;
+		else if ((value >= 40) && (value <= 47))
+			style.background = value - 40;
+		else if ((value >= 100) && (value <= 107))
+			style.background = value - 100 + 8;
+		else if (value == 49)
+			style.background = -1;
+		else if ((value == 38) || (value == 48)) {
+			// 256-colour and RGB forms are skipped with their arguments.
+			if ((i + 1 < values.size()) && (values[i + 1] == 5))
+				i += 2;
+			else if ((i + 1 < values.size()) && (values[i + 1] == 2))
+				i += 4;
+		}
+	}
+}
+
+size_t convert_bytes(const vector<uint8_t> &bytes, size_t start, size_t end,
+	TextEncoding encoding, EscapeMode escapes, TextState &state,
+	const TextOutput &output, bool hold_incomplete)
+{
+	char escaped[8];
+	size_t i = start;
+	end = std::min(end, bytes.size());
+
+	while (i < end) {
+		const uint8_t byte = bytes[i];
+
+		if ((byte == Escape) && (escapes != EscapeMode::Keep)) {
+			const size_t length = escape_sequence_length(bytes, i);
+			if ((length == 0) || (i + length > end)) {
+				if (hold_incomplete)
+					return i;
+				return end; // cut off for good: dropped
+			}
+			if ((escapes == EscapeMode::Colour) && (bytes[i + 1] == '[') &&
+				(bytes[i + length - 1] == 'm'))
+				apply_sgr(bytes, i + 2, i + length - 1, state.style);
+			i += length;
+			state.after_carriage_return = false;
+			continue;
+		}
+
+		if (byte == '\n') {
+			if (!state.after_carriage_return)
+				output("\n", state.style, i);
+			state.after_carriage_return = false;
+			i++;
+			continue;
+		}
+
+		state.after_carriage_return = (byte == '\r');
+
+		if (byte == '\r') {
+			output("\n", state.style, i);
+			i++;
+			continue;
+		}
+
+		if ((byte == '\t') || ((byte >= 0x20) && (byte < 0x7f))) {
+			output(QString(QChar(byte)), state.style, i);
+			i++;
+			continue;
+		}
+
+		if ((encoding == TextEncoding::Utf8) && (byte >= 0x80)) {
+			const size_t length = utf8_length(bytes, i);
+			if (length && (i + length <= end)) {
+				output(QString::fromUtf8(
+					reinterpret_cast<const char*>(bytes.data() + i), length),
+					state.style, i);
+				i += length;
+				continue;
+			}
+			// A character that may still be completed by later bytes.
+			const size_t expected = (byte >= 0xf0) ? 4 : (byte >= 0xe0) ? 3 :
+				(byte >= 0xc0) ? 2 : 1;
+			if (hold_incomplete && (expected > 1) && (i + expected > end)) {
+				bool continuations = true;
+				for (size_t k = i + 1; k < end; k++)
+					continuations = continuations && ((bytes[k] & 0xc0) == 0x80);
+				if (continuations)
+					return i;
+			}
+		}
+
+		if ((encoding == TextEncoding::Latin1) && (byte >= 0xa0)) {
+			output(QString(QChar(byte)), state.style, i);
+			i++;
+			continue;
+		}
+
+		snprintf(escaped, sizeof(escaped), "\\x%02X", byte);
+		output(QString::fromLatin1(escaped), state.style, i);
+		i++;
+	}
+
+	return i;
+}
+
 QString bytes_to_text(const vector<uint8_t> &bytes, TextEncoding encoding,
 	EscapeMode escapes, uint64_t first_offset)
 {
@@ -163,62 +301,12 @@ QString bytes_to_text(const vector<uint8_t> &bytes, TextEncoding encoding,
 		return hex_dump(bytes, first_offset);
 
 	QString text;
-	bool after_carriage_return = false;
-	char escaped[8];
-	size_t i = 0;
-
-	while (i < bytes.size()) {
-		const uint8_t byte = bytes[i];
-
-		if ((byte == Escape) && (escapes == EscapeMode::Strip)) {
-			const size_t length = escape_sequence_length(bytes, i);
-			i += length ? length : bytes.size() - i;
-			after_carriage_return = false;
-			continue;
-		}
-
-		if (byte == '\n') {
-			if (!after_carriage_return)
-				text += '\n';
-			after_carriage_return = false;
-			i++;
-			continue;
-		}
-
-		after_carriage_return = (byte == '\r');
-
-		if (byte == '\r') {
-			text += '\n';
-			i++;
-			continue;
-		}
-
-		if ((byte == '\t') || ((byte >= 0x20) && (byte < 0x7f))) {
-			text += QChar(byte);
-			i++;
-			continue;
-		}
-
-		if ((encoding == TextEncoding::Utf8) && (byte >= 0x80)) {
-			const size_t length = utf8_length(bytes, i);
-			if (length) {
-				text += QString::fromUtf8(
-					reinterpret_cast<const char*>(bytes.data() + i), length);
-				i += length;
-				continue;
-			}
-		}
-
-		if ((encoding == TextEncoding::Latin1) && (byte >= 0xa0)) {
-			text += QChar(byte);
-			i++;
-			continue;
-		}
-
-		snprintf(escaped, sizeof(escaped), "\\x%02X", byte);
-		text += escaped;
-		i++;
-	}
+	TextState state;
+	convert_bytes(bytes, 0, bytes.size(), encoding,
+		(escapes == EscapeMode::Keep) ? EscapeMode::Keep : EscapeMode::Strip,
+		state, [&](const QString &piece, const TextStyle&, size_t) {
+			text += piece;
+		}, false);
 
 	return text;
 }

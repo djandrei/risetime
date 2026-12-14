@@ -57,7 +57,30 @@ image::rt_xy_view.png[]
 === Terminal view
 
 The _Terminal View_ shows the bytes that decoders output, such as the data of a UART decoder,
-as text in the order of their samples.
+as text in the order of their samples: a serial console or a boot log. While a capture runs,
+new text is added as it is decoded.
+
+image::rt_terminal_view.png[]
+
+Its tool bar has:
+
+* _Source_: one output of one decoder, or the first output of every decoder.
+* The encoding: _ASCII_, _UTF-8_, _Latin-1_ or _Hex_ (a dump with offsets). Bytes that the
+  encoding cannot show, control bytes included, are written as `\xNN`.
+* What to do with terminal escape sequences: _Show colours_ applies their colours and bold,
+  as a Linux or U-Boot console prints them; _Strip escapes_ removes them; _Show escapes_ writes
+  them out, with ESC as `\x1B`.
+* _Timestamps_: the time of each line's first character, from the start of the capture.
+* _Follow_: keeps the newest line in view. Scrolling up turns it off; the End key turns it on.
+* _Wrap_, a search field (Ctrl+F, with _Previous_ and _Next_), _Copy all_ and _Save as text..._
+  (UTF-8).
+
+Double-clicking a line moves the trace view to it and puts the cursors on the line. Selecting
+lines shows the time span they cover.
+
+When an automation client adds a decoder with text output to its capture, the capture's Terminal
+View opens by itself and follows the text, so the person at the computer sees what the agent
+captures (see <<automation,Automation>>).
 
 === Decoder values
 

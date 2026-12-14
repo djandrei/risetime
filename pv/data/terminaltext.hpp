@@ -20,6 +20,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -37,8 +38,45 @@ struct TerminalEvent
 
 enum class TextEncoding { Ascii, Utf8, Latin1, Hex };
 
-/// What happens to terminal escape sequences (ESC [ ... m and the like).
-enum class EscapeMode { Strip, Keep };
+/**
+ * What happens to terminal escape sequences (ESC [ ... m and the like):
+ * removed, kept as text (ESC written as \x1B), or, for Colour, removed after
+ * their colours and bold are applied to the text style.
+ */
+enum class EscapeMode { Strip, Keep, Colour };
+
+/// Colours are 0-15 (the 8 basic colours, then their bright forms); -1 is
+/// the default.
+struct TextStyle
+{
+	int foreground = -1;
+	int background = -1;
+	bool bold = false;
+
+	bool operator==(const TextStyle &other) const;
+	bool operator!=(const TextStyle &other) const;
+};
+
+/// What a conversion carries over to the bytes that follow.
+struct TextState
+{
+	bool after_carriage_return = false;
+	TextStyle style;
+};
+
+/// Receives each piece of text (a character, \xNN or a line break "\n")
+/// with its style and the index of the byte it comes from.
+typedef std::function<void (const QString &text, const TextStyle &style,
+	size_t byte_index)> TextOutput;
+
+/**
+ * Converts bytes[start, end) in any encoding but Hex, continuing from
+ * state. With hold_incomplete, an escape sequence or UTF-8 character that
+ * is cut off at end is left for later. Returns where it stopped.
+ */
+size_t convert_bytes(const std::vector<uint8_t> &bytes, size_t start,
+	size_t end, TextEncoding encoding, EscapeMode escapes, TextState &state,
+	const TextOutput &output, bool hold_incomplete);
 
 /// Names used by the automation interface: ascii, utf-8, latin-1, hex.
 QStringList text_encoding_names();

@@ -858,6 +858,40 @@ void MainWindow::on_settings_clicked()
 	show_settings(false);
 }
 
+bool MainWindow::show_terminal(shared_ptr<Session> session,
+	const data::DecodeSignal *decoder)
+{
+#ifdef ENABLE_DECODE
+	shared_ptr<views::ViewBase> view;
+	for (const shared_ptr<views::ViewBase> &candidate : session->views())
+		if (candidate->get_type() == views::ViewTypeTerminal)
+			view = candidate;
+
+	if (!view)
+		view = add_view(views::ViewTypeTerminal, *session);
+
+	const shared_ptr<views::terminal::View> terminal =
+		dynamic_pointer_cast<views::terminal::View>(view);
+	if (!terminal)
+		return false;
+
+	const bool selected = terminal->select_decoder(decoder);
+	terminal->set_follow(true);
+
+	for (auto &entry : view_docks_)
+		if (entry.second == view) {
+			entry.first->show();
+			entry.first->raise();
+		}
+
+	return selected;
+#else
+	(void)session;
+	(void)decoder;
+	return false;
+#endif
+}
+
 void MainWindow::show_settings(bool automation_page)
 {
 	dialogs::Settings dlg(device_manager_);

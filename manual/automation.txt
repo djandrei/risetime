@@ -1,3 +1,4 @@
+[[automation,Automation]]
 == Automation
 
 Risetime can be driven by other programs through a local server. It offers the same commands in

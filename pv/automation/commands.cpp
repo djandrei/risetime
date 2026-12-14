@@ -276,6 +276,12 @@ const vector<Command>& Commands::commands()
 				"not to split a line ending, character or escape sequence.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
+		{"show_terminal", "Open or raise the Terminal view of a capture in the "
+			"Risetime window, showing a decoder's text output (for example a "
+			"UART boot log) to the person at the computer. It opens by itself "
+			"when a decoder with text output is added.", {capture_id,
+			{"decoder_id", "integer", false, "Decoder to show; the first "
+				"decoder with an output if not given.", {}}}},
 		{"export_decoder_output", "Write the raw bytes of a decoder output to "
 			"a file.", {capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
@@ -430,6 +436,7 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	handlers_["get_decoder_rows"] = &Commands::get_decoder_rows;
 	handlers_["get_decoder_text"] = &Commands::get_decoder_text;
 	handlers_["export_decoder_output"] = &Commands::export_decoder_output;
+	handlers_["show_terminal"] = &Commands::show_terminal;
 }
 
 Commands::~Commands()
@@ -472,6 +479,7 @@ QString Commands::scope_of(const QString &name)
 		{"export_decoder_table", ScopeFiles},
 		{"get_decoder_rows", ScopeRead},
 		{"get_decoder_text", ScopeRead},
+		{"show_terminal", ScopeRead},
 		{"export_decoder_output", ScopeFiles}
 	};
 
@@ -1805,6 +1813,12 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 	for (const DecoderOutput &output : decoder_outputs(*signal))
 		outputs.append(output.name);
 
+	// The person working with an agent sees decoded text in the window as
+	// soon as there is some; a view the user closed is not reopened here.
+	if (!outputs.isEmpty() && caller_.restricted && !capture->terminal_shown)
+		capture->terminal_shown =
+			host_.show_terminal(capture->session, signal.get());
+
 	QJsonObject result;
 	result["decoder_id"] = id;
 	result["outputs"] = outputs;
@@ -2286,6 +2300,42 @@ QJsonValue Commands::export_decoder_output(const QJsonObject &parameters,
 	result["bytes"] = (double)bytes.size();
 	result["output"] = chosen->name;
 	result["complete"] = complete;
+	return result;
+#else
+	(void)parameters;
+	fail(error, ErrorInvalidRequest,
+		tr("This build has no protocol decoder support."));
+	return QJsonValue();
+#endif
+}
+
+QJsonValue Commands::show_terminal(const QJsonObject &parameters,
+	CommandError &error)
+{
+#ifdef ENABLE_DECODE
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+
+	shared_ptr<data::DecodeSignal> signal;
+	if (parameters.contains("decoder_id")) {
+		signal = find_decoder(*capture, parameters, error);
+		if (!signal)
+			return QJsonValue();
+	} else
+		for (const auto &entry : capture->decoders)
+			if (!signal && !decoder_outputs(*entry.second).empty())
+				signal = entry.second;
+
+	if (!signal || decoder_outputs(*signal).empty()) {
+		fail(error, ErrorInvalidRequest, tr("decoder_id: the capture has no "
+			"decoder with a text output; add one first, for example uart."));
+		return QJsonValue();
+	}
+
+	QJsonObject result;
+	result["shown"] = host_.show_terminal(capture->session, signal.get());
+	capture->terminal_shown = capture->terminal_shown || result["shown"].toBool();
 	return result;
 #else
 	(void)parameters;
