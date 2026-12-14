@@ -547,9 +547,25 @@ int main(int argc, char *argv[])
 						pv::automation::TokenStore::global()));
 
 					if (automation_server->listen(automation_port)) {
-						w.statusBar()->addPermanentWidget(new QLabel(
-							QApplication::tr("Automation on 127.0.0.1:%1")
-								.arg(automation_server->port())));
+						QLabel *const label = new QLabel();
+						const quint16 port = automation_server->port();
+						const auto update_label = [label, port]() {
+							const int count =
+								pv::automation::TokenStore::global().usable_count();
+							label->setText(count == 0 ?
+								QApplication::tr("Automation on 127.0.0.1:%1 · "
+									"<a href=\"tokens\">no token</a> — agents "
+									"cannot connect").arg(port) :
+								QApplication::tr("Automation on 127.0.0.1:%1 · "
+									"<a href=\"tokens\">%n token(s)</a>", "", count)
+									.arg(port));
+						};
+						update_label();
+						QObject::connect(&pv::automation::TokenStore::global(),
+							&pv::automation::TokenStore::changed, label, update_label);
+						QObject::connect(label, &QLabel::linkActivated, &w,
+							[&w]() { w.show_settings(true); });
+						w.statusBar()->addPermanentWidget(label);
 						qInfo() << "Automation server listening on 127.0.0.1 port"
 							<< automation_server->port();
 					} else {

@@ -55,6 +55,8 @@ public:
 	QWidget *get_automation_form(QWidget *parent);
 #endif
 	void refresh_extension_list();
+	/// Opens the Automation page; does nothing in builds without it.
+	void show_automation_page();
 	QWidget *get_about_page(QWidget *parent) const;
 	QWidget *get_logging_page(QWidget *parent) const;
 
@@ -118,6 +120,7 @@ private:
 
 private:
 	QListWidget *extension_list_ = nullptr;
+	int automation_row_ = -1;
 };
 
 } // namespace dialogs

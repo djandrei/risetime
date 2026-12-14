@@ -122,6 +122,10 @@ public Q_SLOTS:
 	void on_run_stop_clicked();
 	void on_session_error_raised(const QString text, const QString info_text);
 
+public Q_SLOTS:
+	/// Opens the settings dialog, optionally at the Automation page.
+	void show_settings(bool automation_page = false);
+
 private Q_SLOTS:
 	void on_add_view(ViewType type, Session *session);
 

@@ -805,7 +805,14 @@ void MainWindow::on_new_session_clicked()
 
 void MainWindow::on_settings_clicked()
 {
+	show_settings(false);
+}
+
+void MainWindow::show_settings(bool automation_page)
+{
 	dialogs::Settings dlg(device_manager_);
+	if (automation_page)
+		dlg.show_automation_page();
 	dlg.exec();
 }
 

@@ -593,11 +593,13 @@ if(ENABLE_AUTOMATION)
 		pv/automation/requesthandler.cpp
 		pv/automation/server.cpp
 		pv/automation/tokenstore.cpp
+		pv/dialogs/automationtoken.cpp
 	)
 	list(APPEND pulseview_HEADERS
 		pv/automation/commands.hpp
 		pv/automation/server.hpp
 		pv/automation/tokenstore.hpp
+		pv/dialogs/automationtoken.hpp
 	)
 endif()
 

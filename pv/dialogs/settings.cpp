@@ -19,6 +19,8 @@
 
 #ifdef ENABLE_AUTOMATION
 #include <pv/automation/requesthandler.hpp>
+#include <pv/automation/tokenstore.hpp>
+#include <pv/dialogs/automationtoken.hpp>
 #endif
 #include <pv/extensions/extension.hpp>
 #include "config.h"
@@ -181,6 +183,7 @@ void Settings::create_pages()
 	automationButton->setText(tr("Automation"));
 	automationButton->setTextAlignment(Qt::AlignVCenter);
 	automationButton->setFlags(Qt::ItemIsSelectable | Qt::ItemIsEnabled);
+	automation_row_ = page_list->row(automationButton);
 #endif
 
 	// About page
@@ -625,10 +628,12 @@ QWidget *Settings::get_automation_form(QWidget *parent)
 	QVBoxLayout *form_layout = new QVBoxLayout(form);
 
 	QLabel *const hint = new QLabel(tr("The automation server lets other "
-		"programs on this computer control Risetime: start captures, load, "
-		"save and export files. It listens on the loopback address only and "
-		"has no password; any program run by any user of this computer can "
-		"reach it. Changes apply when Risetime is started again."), form);
+		"programs on this computer, such as AI agents and scripts, control "
+		"Risetime: start captures, decode, load, save and export files. It "
+		"listens on the loopback address only. Every request needs one of the "
+		"tokens below; each token allows only what is ticked for it, and only "
+		"files in its folder. Starting the server and the port apply when "
+		"Risetime is started again; token changes apply at once."), form);
 	hint->setWordWrap(true);
 	form_layout->addWidget(hint);
 
@@ -651,7 +656,11 @@ QWidget *Settings::get_automation_form(QWidget *parent)
 		[](int value) { QSettings().setValue("Automation/port", value); });
 	port_layout->addRow(tr("Port"), port);
 	form_layout->addLayout(port_layout);
-	form_layout->addStretch();
+
+	QLabel *const tokens_title = new QLabel(tr("<b>Tokens</b>"), form);
+	form_layout->addWidget(tokens_title);
+	form_layout->addWidget(new TokenManager(automation::TokenStore::global(),
+		settings.value("Automation/port", automation::DefaultPort).toInt(), form), 1);
 
 	return form;
 }
@@ -885,6 +894,12 @@ void Settings::reject()
 	settings.undo_tracked_changes();
 
 	QDialog::reject();
+}
+
+void Settings::show_automation_page()
+{
+	if (automation_row_ >= 0)
+		page_list->setCurrentRow(automation_row_);
 }
 
 void Settings::on_page_changed(QListWidgetItem *current, QListWidgetItem *previous)

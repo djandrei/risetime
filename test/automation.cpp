@@ -37,9 +37,19 @@
 #include <QNetworkReply>
 #include <QNetworkRequest>
 #include <QSettings>
+#include <QCheckBox>
+#include <QComboBox>
+#include <QDateEdit>
+#include <QLineEdit>
+#include <QMessageBox>
+#include <QPushButton>
+#include <QStackedWidget>
+#include <QTableWidget>
+#include <QTimer>
 #include <QTcpSocket>
 #include <QTemporaryDir>
 
+#include <pv/application.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/session.hpp>
 #include <pv/util.hpp>
@@ -47,6 +57,8 @@
 #include <pv/automation/requesthandler.hpp>
 #include <pv/automation/server.hpp>
 #include <pv/automation/tokenstore.hpp>
+#include <pv/dialogs/automationtoken.hpp>
+#include <pv/dialogs/settings.hpp>
 #include <pv/backend/sigrok/sigrokbackend.hpp>
 
 #include "backend/fakebackend.hpp"
@@ -123,7 +135,14 @@ struct AutomationFixture
 			static char *argv[] = {arg0, nullptr};
 			if (!getenv("QT_QPA_PLATFORM"))
 				setenv("QT_QPA_PLATFORM", "offscreen", 1);
-			new QApplication(argc, argv);
+			// The settings dialog needs Risetime's Application; it is used
+			// when pictures are taken, as in analysispanels.cpp.
+			if (getenv("RISETIME_SCREENSHOT_DIR")) {
+				new Application(argc, argv);
+				QCoreApplication::setOrganizationName("RisetimeTest");
+				QCoreApplication::setApplicationName("RisetimeTest");
+			} else
+				new QApplication(argc, argv);
 		}
 
 #ifdef ENABLE_DECODE
@@ -203,6 +222,52 @@ struct AutomationFixture
 	QString secret;
 	QString token_id;
 };
+
+/**
+ * Acts on the modal dialogs that open while a function runs: each step
+ * gets the next dialog and must close it.
+ */
+class ModalDriver
+{
+public:
+	typedef std::function<void (QWidget*)> Step;
+
+	explicit ModalDriver(const vector<Step> &steps) :
+		steps_(steps)
+	{
+		QObject::connect(&timer_, &QTimer::timeout, [this]() {
+			QWidget *const dialog = QApplication::activeModalWidget();
+			if (dialog && (dialog != last_) && (next_ < steps_.size())) {
+				last_ = dialog;
+				steps_[next_++](dialog);
+			} else if (!dialog)
+				last_ = nullptr;
+		});
+		timer_.start(10);
+	}
+
+	size_t done() const { return next_; }
+
+private:
+	vector<Step> steps_;
+	size_t next_ = 0;
+	QWidget *last_ = nullptr;
+	QTimer timer_;
+};
+
+void click_yes(QWidget *dialog)
+{
+	QMessageBox *const box = qobject_cast<QMessageBox*>(dialog);
+	BOOST_REQUIRE(box);
+	box->button(QMessageBox::Yes)->click();
+}
+
+void save_picture(QWidget *widget, const QString &name)
+{
+	const QByteArray directory = qgetenv("RISETIME_SCREENSHOT_DIR");
+	if (!directory.isEmpty())
+		widget->grab().save(QString::fromLocal8Bit(directory) + "/" + name);
+}
 
 QByteArray read_file(const QString &path)
 {
@@ -1278,6 +1343,190 @@ BOOST_AUTO_TEST_CASE(PathsStayInTheFolder)
 	caller.folder = temp.path() + "/does-not-exist";
 	call("save_capture", {{"capture_id", id}, {"path", "x.sr"}});
 	BOOST_CHECK(error.error_class == ErrorForbidden);
+}
+
+BOOST_AUTO_TEST_CASE(TokenEditDialogFields)
+{
+	using pv::dialogs::TokenEditDialog;
+
+	TokenEditDialog dialog;
+	QLineEdit *const name = dialog.findChild<QLineEdit*>("name");
+	QLineEdit *const folder = dialog.findChild<QLineEdit*>("folder");
+	QComboBox *const expiry = dialog.findChild<QComboBox*>("expiry");
+	QDateEdit *const date = dialog.findChild<QDateEdit*>("date");
+	BOOST_REQUIRE(name && folder && expiry && date);
+
+	BOOST_CHECK(dialog.folder() == TokenEditDialog::default_folder());
+	BOOST_CHECK(dialog.scopes() == TokenStore::all_scopes());
+	BOOST_CHECK(!dialog.expires().isValid());
+	BOOST_CHECK(!dialog.check_and_prepare().isEmpty()); // no name
+
+	name->setText("  agent  ");
+	folder->setText(temp.path() + "/new/folder");
+	BOOST_CHECK(dialog.check_and_prepare().isEmpty());
+	BOOST_CHECK(QDir(temp.path() + "/new/folder").exists());
+	BOOST_CHECK(dialog.name() == "agent");
+
+	folder->setText("relative/folder");
+	BOOST_CHECK(!dialog.check_and_prepare().isEmpty());
+	folder->setText("~/somewhere");
+	BOOST_CHECK(dialog.folder() == QDir::homePath() + "/somewhere");
+	folder->setText(temp.path());
+
+	for (const char *box : {"scope_read", "scope_capture", "scope_files"})
+		dialog.findChild<QCheckBox*>(box)->setChecked(false);
+	BOOST_CHECK(!dialog.check_and_prepare().isEmpty());
+	dialog.findChild<QCheckBox*>("scope_files")->setChecked(true);
+	BOOST_CHECK(dialog.scopes() == QStringList({ScopeFiles}));
+
+	expiry->setCurrentIndex(TokenEditDialog::Days7);
+	const qint64 seven = QDateTime::currentDateTimeUtc().secsTo(dialog.expires());
+	BOOST_CHECK(std::abs(seven - 7 * 86400) < 60);
+	expiry->setCurrentIndex(TokenEditDialog::OnDate);
+	BOOST_CHECK(date->isEnabled());
+	date->setDate(QDate::currentDate().addDays(-1));
+	BOOST_CHECK(!dialog.check_and_prepare().isEmpty());
+	date->setDate(QDate::currentDate().addDays(3));
+	BOOST_CHECK(dialog.check_and_prepare().isEmpty());
+	BOOST_CHECK(dialog.expires().toLocalTime().date() == QDate::currentDate().addDays(3));
+
+	// Editing shows the stored values.
+	TokenInfo info;
+	BOOST_REQUIRE(tokens->find(token_id, info));
+	info.expires = QDateTime::currentDateTimeUtc().addDays(10);
+	TokenEditDialog edit(info);
+	BOOST_CHECK(edit.name() == "test token");
+	BOOST_CHECK(edit.folder() == temp.path());
+	BOOST_CHECK(edit.scopes() == TokenStore::all_scopes());
+	BOOST_CHECK(edit.findChild<QComboBox*>("expiry")->currentIndex() ==
+		TokenEditDialog::OnDate);
+
+	using pv::dialogs::TokenSecretDialog;
+	const QString command = TokenSecretDialog::claude_command(secret, 4711);
+	BOOST_CHECK(command.contains("http://127.0.0.1:4711/mcp"));
+	BOOST_CHECK(command.contains("Authorization: Bearer " + secret));
+	BOOST_CHECK(TokenSecretDialog::curl_command(secret, 4711)
+		.contains("Authorization: Bearer " + secret));
+	TokenSecretDialog shown("test token", secret, 4711);
+	BOOST_CHECK(shown.findChild<QLineEdit*>("secret")->text() == secret);
+	save_picture(&shown, "token-secret-dialog.png");
+}
+
+BOOST_AUTO_TEST_CASE(TokenManagerActions)
+{
+	using pv::dialogs::TokenEditDialog;
+	using pv::dialogs::TokenManager;
+	using pv::dialogs::TokenSecretDialog;
+
+	TokenManager manager(*tokens, 4711);
+	QTableWidget *const table = manager.table();
+	BOOST_REQUIRE_EQUAL(table->rowCount(), 1);
+	BOOST_CHECK(table->item(0, 0)->text() == "test token");
+	BOOST_CHECK(table->item(0, 1)->text() == "rt_" + secret.mid(3, 8) + "...");
+	BOOST_CHECK(!manager.findChild<QPushButton*>("edit")->isEnabled());
+
+	// Enabled box.
+	TokenInfo info;
+	table->item(0, 6)->setCheckState(Qt::Unchecked);
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Disabled);
+	BOOST_REQUIRE_EQUAL(table->rowCount(), 1);
+	table->item(0, 6)->setCheckState(Qt::Checked);
+	BOOST_CHECK(tokens->check(secret, info) == TokenStore::Check::Valid);
+
+	// New.
+	QString created;
+	{
+		ModalDriver driver({
+			[&](QWidget *dialog) {
+				TokenEditDialog *const edit = qobject_cast<TokenEditDialog*>(dialog);
+				BOOST_REQUIRE(edit);
+				edit->findChild<QLineEdit*>("name")->setText("new agent");
+				edit->findChild<QLineEdit*>("folder")->setText(temp.path() + "/agent");
+				edit->findChild<QCheckBox*>("scope_files")->setChecked(false);
+				edit->accept();
+			},
+			[&](QWidget *dialog) {
+				TokenSecretDialog *const shown =
+					qobject_cast<TokenSecretDialog*>(dialog);
+				BOOST_REQUIRE(shown);
+				created = shown->secret();
+				shown->accept();
+			}});
+		manager.on_new();
+		BOOST_CHECK_EQUAL(driver.done(), 2u);
+	}
+	BOOST_REQUIRE_EQUAL(table->rowCount(), 2);
+	BOOST_REQUIRE(tokens->check(created, info) == TokenStore::Check::Valid);
+	BOOST_CHECK(info.name == "new agent");
+	BOOST_CHECK(info.scopes == QStringList({ScopeRead, ScopeCapture}));
+	BOOST_CHECK(QDir(temp.path() + "/agent").exists());
+
+	// Edit the selected row.
+	table->selectRow(1);
+	BOOST_CHECK(manager.findChild<QPushButton*>("edit")->isEnabled());
+	{
+		ModalDriver driver({[&](QWidget *dialog) {
+			TokenEditDialog *const edit = qobject_cast<TokenEditDialog*>(dialog);
+			BOOST_REQUIRE(edit);
+			BOOST_CHECK(edit->name() == "new agent");
+			edit->findChild<QLineEdit*>("name")->setText("renamed agent");
+			edit->accept();
+		}});
+		manager.on_edit();
+	}
+	BOOST_REQUIRE(tokens->check(created, info) == TokenStore::Check::Valid);
+	BOOST_CHECK(info.name == "renamed agent");
+	BOOST_CHECK(table->item(1, 0)->text() == "renamed agent");
+
+	// Regenerate.
+	QString renewed;
+	table->selectRow(1);
+	{
+		ModalDriver driver({click_yes, [&](QWidget *dialog) {
+			TokenSecretDialog *const shown = qobject_cast<TokenSecretDialog*>(dialog);
+			BOOST_REQUIRE(shown);
+			renewed = shown->secret();
+			shown->accept();
+		}});
+		manager.on_regenerate();
+	}
+	BOOST_CHECK(tokens->check(created, info) == TokenStore::Check::Unknown);
+	BOOST_CHECK(tokens->check(renewed, info) == TokenStore::Check::Valid);
+
+	// Delete, after confirming.
+	table->selectRow(1);
+	{
+		ModalDriver driver({click_yes});
+		manager.on_delete();
+	}
+	BOOST_CHECK(tokens->check(renewed, info) == TokenStore::Check::Unknown);
+	BOOST_CHECK_EQUAL(table->rowCount(), 1);
+
+	// Tokens from the command line are listed but cannot be changed.
+	tokens->add_ephemeral(TokenStore::generate_secret(), "file", {ScopeRead}, "/tmp");
+	BOOST_REQUIRE_EQUAL(table->rowCount(), 2);
+	BOOST_CHECK(table->item(1, 0)->text().contains("this run only"));
+	table->selectRow(1);
+	BOOST_CHECK(!manager.findChild<QPushButton*>("delete")->isEnabled());
+}
+
+BOOST_AUTO_TEST_CASE(SettingsAutomationPage)
+{
+	Application *const application =
+		qobject_cast<Application*>(QApplication::instance());
+	if (!application) {
+		BOOST_TEST_MESSAGE("not run: needs RISETIME_SCREENSHOT_DIR");
+		return;
+	}
+
+	application->collect_version_info(*manager);
+	pv::dialogs::Settings settings(*manager);
+	settings.show_automation_page();
+	QStackedWidget *const pages = settings.findChild<QStackedWidget*>();
+	BOOST_REQUIRE(pages);
+	BOOST_CHECK(pages->currentWidget()->findChild<pv::dialogs::TokenManager*>());
+	settings.resize(900, 560);
+	save_picture(&settings, "settings-automation.png");
 }
 
 BOOST_AUTO_TEST_SUITE_END()
