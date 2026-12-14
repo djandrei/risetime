@@ -505,8 +505,13 @@ string HardwareDevice::full_name() const
 		parts.push_back(device_->model());
 	if (device_->version().length() > 0)
 		parts.push_back(device_->version());
-	if (device_->serial_number().length() > 0)
-		parts.push_back("[S/N: " + device_->serial_number() + "]");
+	// Some drivers report the model as the serial number (the fx2lafw
+	// Saleae Logic clones); it is not repeated.
+	const string serial = device_->serial_number();
+	if ((serial.length() > 0) && (serial != device_->model()) &&
+		(serial != device_->vendor()) &&
+		(serial != device_->vendor() + " " + device_->model()))
+		parts.push_back("[S/N: " + serial + "]");
 	if (device_->connection_id().length() > 0)
 		parts.push_back("(" + device_->connection_id() + ")");
 	return join(parts, " ");

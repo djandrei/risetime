@@ -253,6 +253,11 @@ public:
 		window_.remove_session(session);
 	}
 
+	bool any_capturing() const override
+	{
+		return window_.any_session_capturing();
+	}
+
 	bool show_terminal(shared_ptr<pv::Session> session,
 		const pv::data::DecodeSignal *decoder) override
 	{

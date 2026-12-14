@@ -367,6 +367,9 @@ list<shared_ptr<Device>> FakeBackend::scan(const string &driver,
 	if (driver != "fake")
 		return result;
 
+	if (!scan_warning.isEmpty() && log_callback)
+		log_callback(2, scan_warning);
+
 	last_scan_options = options;
 
 	result.push_back(make_shared<FakeDevice>(this, "LA8", 8, 0));
@@ -422,8 +425,9 @@ void FakeBackend::set_log_level(int)
 {
 }
 
-void FakeBackend::set_log_callback(LogCallback)
+void FakeBackend::set_log_callback(LogCallback callback)
 {
+	log_callback = callback;
 }
 
 vector<pair<QString, QString>> FakeBackend::version_info() const

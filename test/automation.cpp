@@ -63,6 +63,8 @@
 #include <pv/automation/requesthandler.hpp>
 #include <pv/automation/server.hpp>
 #include <pv/automation/tokenstore.hpp>
+#include <pv/automation/usbcheck.hpp>
+#include <pv/logging.hpp>
 #include <pv/dialogs/automationtoken.hpp>
 #include <pv/dialogs/settings.hpp>
 #include <pv/backend/sigrok/sigrokbackend.hpp>
@@ -2121,6 +2123,129 @@ BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 	BOOST_CHECK(error.message.contains("D0, D1"));
 	run("analyze_channels", {{"capture_id", id}, {"start_ms", 3}, {"end_ms", 1}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+}
+
+BOOST_AUTO_TEST_CASE(RescanAndScanProblems)
+{
+	// What Logging::attach_backend() does with warnings, without the log
+	// window, which needs Logging::init().
+	fake->set_log_callback([](int level, const QString &message) {
+		if ((level >= 1) && (level <= 2))
+			pv::logging.add_device_problem(message);
+	});
+	fake->scan_warning = "fake: Failed to open potential device with "
+		"VID:PID 0925:3881: LIBUSB_ERROR_ACCESS.";
+
+	const size_t scans = fake->scanned_drivers.size();
+	QJsonObject result = run("list_devices", {});
+	BOOST_CHECK_EQUAL(fake->scanned_drivers.size(), scans);
+
+	result = run("list_devices", {{"rescan", true}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_GT(fake->scanned_drivers.size(), scans);
+	const QJsonArray problems = result.value("problems").toArray();
+	BOOST_REQUIRE_EQUAL(problems.size(), 1);
+	BOOST_CHECK(problems[0].toObject().value("driver").toString() == "fake");
+	BOOST_CHECK(problems[0].toObject().value("message").toString()
+		.contains("LIBUSB_ERROR_ACCESS"));
+	bool listed = false;
+	for (const QJsonValue entry : result.value("devices").toArray())
+		listed = listed || (entry.toObject().value("name").toString() == "Fake LA8");
+	BOOST_CHECK(listed);
+
+	// A clean scan clears them.
+	fake->scan_warning.clear();
+	result = run("list_devices", {{"rescan", true}});
+	BOOST_CHECK(result.value("problems").toArray().isEmpty());
+
+	// Rescanning needs the capture scope and no running capture.
+	Caller reader;
+	reader.name = "reader";
+	reader.scopes = {ScopeRead};
+	reader.folder = temp.path();
+	error = CommandError();
+	commands->execute("list_devices", {{"rescan", true}}, error, reader);
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	error = CommandError();
+	commands->execute("list_devices", {}, error, reader);
+	BOOST_CHECK(!error.failed());
+
+	for (const shared_ptr<Device> &d : manager->devices())
+		if (d->full_name() == "Fake LA8")
+			device = dynamic_pointer_cast<FakeDevice>(d);
+	int index = 0;
+	for (const shared_ptr<Device> &d : manager->devices()) {
+		if (d == device)
+			device_id = QString::number(index);
+		index++;
+	}
+	endless = true;
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		while (device->stop_count == 0) {
+			sink.feed_logic(data.data(), data.size(), 1);
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "manual"}, {"buffer_mb", 1}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	// The fake device clears its stop count when it starts running.
+	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 150}});
+	run("list_devices", {{"rescan", true}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("running"));
+	run("stop_capture", {{"capture_id", id}});
+	run("list_devices", {{"rescan", true}});
+	BOOST_CHECK(!error.failed());
+}
+
+BOOST_AUTO_TEST_CASE(UnsupportedUsbDevices)
+{
+	const QString sysfs = temp.path() + "/sys";
+	const QString rules = temp.path() + "/rules";
+	BOOST_REQUIRE(QDir().mkpath(rules));
+	const auto write = [](const QString &path, const QByteArray &text) {
+		QDir().mkpath(QFileInfo(path).path());
+		QFile file(path);
+		BOOST_REQUIRE(file.open(QIODevice::WriteOnly));
+		file.write(text);
+	};
+	write(rules + "/60-libsigrok.rules",
+		"# Saleae Logic\n"
+		"ATTRS{idVendor}==\"0925\", ATTRS{idProduct}==\"3881\", ENV{ID_SIGROK}=\"1\"\n"
+		"# Saleae Logic16, Logic Pro 16\n"
+		"ATTRS{idVendor}==\"21a9\", ATTRS{idProduct}==\"1001\", ENV{ID_SIGROK}=\"1\"\n"
+		"ATTRS{idVendor}==\"21a9\", ATTRS{idProduct}==\"1006\", ENV{ID_SIGROK}=\"1\"\n");
+	write(rules + "/99-other.rules",
+		"ATTRS{idVendor}==\"1234\", ATTRS{idProduct}==\"0001\"\n");
+	const auto device = [&](const QString &name, const QByteArray &vendor,
+		const QByteArray &product, const QByteArray &label) {
+		write(sysfs + "/" + name + "/idVendor", vendor + "\n");
+		write(sysfs + "/" + name + "/idProduct", product + "\n");
+		write(sysfs + "/" + name + "/product", label + "\n");
+	};
+	device("1-10.4", "21a9", "1005", "WestBridge");   // Logic Pro 8
+	device("1-10.5", "0925", "3881", "Saleae Logic"); // supported
+	device("1-3", "1532", "008c", "Mouse");           // not an instrument maker
+	device("1-4", "1234", "0002", "Other");           // vendor only in other rules
+	write(sysfs + "/usb1/idVendor", "1d6b\n");        // no product file
+
+	bool found = false;
+	const QJsonArray result = find_unsupported_usb(sysfs, {rules}, found);
+	BOOST_CHECK(found);
+	BOOST_REQUIRE_EQUAL(result.size(), 1);
+	const QJsonObject entry = result[0].toObject();
+	BOOST_CHECK(entry.value("usb_id").toString() == "21a9:1005");
+	BOOST_CHECK(entry.value("product").toString() == "WestBridge");
+	BOOST_CHECK(entry.value("bus_path").toString() == "1-10.4");
+
+	BOOST_CHECK(find_unsupported_usb(sysfs, {temp.path() + "/none"}, found)
+		.isEmpty());
+	BOOST_CHECK(!found);
+	BOOST_CHECK(default_udev_rule_folders().contains("/etc/udev/rules.d"));
 }
 
 BOOST_AUTO_TEST_CASE(SaveListsItsFiles)

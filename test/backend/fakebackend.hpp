@@ -198,6 +198,9 @@ public:
 	std::vector<std::pair<QString, QString>> driver_list() const override;
 
 	std::vector<std::string> last_scan_options;
+	/// Logged as a warning on each scan when not empty.
+	QString scan_warning;
+	backend::LogCallback log_callback;
 	std::vector<std::string> scanned_drivers;
 	std::vector<std::string> driver_names = {"fake"};
 	std::vector<std::string> superseded;

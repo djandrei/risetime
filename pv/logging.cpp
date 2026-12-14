@@ -85,8 +85,10 @@ void Logging::attach_backend(pv::backend::Backend *backend)
 
 	backend->set_log_level(log_level_);
 	backend->set_log_callback([](int level, const QString &message) {
-		(void)level;
 		logging.log(message, LogSource_sr);
+		// libsigrok levels: 1 error, 2 warning.
+		if ((level >= 1) && (level <= 2))
+			logging.add_device_problem(message);
 	});
 }
 
@@ -113,6 +115,25 @@ void Logging::set_log_level(int level)
 #ifdef ENABLE_DECODE
 	srd_log_loglevel_set(level);
 #endif
+}
+
+QStringList Logging::device_problems() const
+{
+	lock_guard<mutex> log_lock(log_mutex_);
+	return device_problems_;
+}
+
+void Logging::clear_device_problems()
+{
+	lock_guard<mutex> log_lock(log_mutex_);
+	device_problems_.clear();
+}
+
+void Logging::add_device_problem(const QString &text)
+{
+	lock_guard<mutex> log_lock(log_mutex_);
+	if (device_problems_.size() < 100)
+		device_problems_.append(text.trimmed());
 }
 
 QString Logging::get_log() const

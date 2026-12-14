@@ -36,6 +36,7 @@
 #include <config.h>
 
 #include <pv/devicemanager.hpp>
+#include <pv/logging.hpp>
 #include <pv/session.hpp>
 #include <pv/storesession.hpp>
 #include <pv/util.hpp>
@@ -50,6 +51,7 @@
 #include <pv/data/signaldata.hpp>
 
 #include "tokenstore.hpp"
+#include "usbcheck.hpp"
 
 #include <pv/data/logic.hpp>
 #include <pv/data/logicanalysis.hpp>
@@ -174,7 +176,15 @@ const vector<Command>& Commands::commands()
 
 	static const vector<Command> list = {
 		{"app_info", "Application version and automation interface version.", {}},
-		{"list_devices", "Connected devices with identifier, name and driver.", {}},
+		{"list_devices", "Connected devices with identifier, name and driver, "
+			"warnings the device libraries gave while scanning (problems, for "
+			"example a device that could not be opened for lack of permission) "
+			"and, on Linux, USB devices of instrument makers that no driver "
+			"supports (unsupported_usb). Devices are found when Risetime "
+			"starts; rescan looks again.", {
+			{"rescan", "boolean", false, "Scan for devices again first; needs "
+				"the capture scope and no capture running. false if not "
+				"given.", {}}}},
 		{"start_capture", "Open a session on a device and start a capture.", {
 			{"device_id", "string", true, "Identifier from list_devices.", {}},
 			{"mode", "string", true, "manual: runs until stop_capture; "
@@ -908,8 +918,27 @@ QJsonValue Commands::app_info(const QJsonObject &parameters,
 QJsonValue Commands::list_devices(const QJsonObject &parameters,
 	CommandError &error)
 {
-	(void)parameters;
-	(void)error;
+	if (parameters.value("rescan").toBool(false)) {
+		if (!caller_.has_scope(ScopeCapture)) {
+			fail(error, ErrorForbidden, tr("rescan: the token \"%1\" does not "
+				"have the scope \"capture\" that a rescan needs.").arg(caller_.name));
+			return QJsonValue();
+		}
+
+		bool running = host_.any_capturing();
+		for (const auto &entry : captures_)
+			running = running ||
+				(entry.second.session && !capture_finished(entry.second));
+		if (running) {
+			fail(error, ErrorInvalidRequest, tr("rescan: a capture is running; "
+				"devices cannot be scanned again until it ends."));
+			return QJsonValue();
+		}
+
+		logging.clear_device_problems();
+		for (const shared_ptr<backend::Backend> &backend : device_manager_.backends())
+			device_manager_.rescan_backend(backend.get());
+	}
 
 	QJsonArray devices;
 	int index = 0;
@@ -924,8 +953,24 @@ QJsonValue Commands::list_devices(const QJsonObject &parameters,
 		devices.append(entry);
 	}
 
+	QJsonArray problems;
+	for (const QString &message : logging.device_problems()) {
+		const int colon = message.indexOf(": ");
+		QJsonObject problem;
+		problem["driver"] = (colon > 0) ? message.left(colon) : QString();
+		problem["message"] = (colon > 0) ? message.mid(colon + 2) : message;
+		problems.append(problem);
+	}
+
 	QJsonObject result;
 	result["devices"] = devices;
+	result["problems"] = problems;
+#ifdef __linux__
+	bool rules_found = false;
+	result["unsupported_usb"] = find_unsupported_usb("/sys/bus/usb/devices",
+		default_udev_rule_folders(), rules_found);
+	result["usb_rules_found"] = rules_found;
+#endif
 	return result;
 }
 

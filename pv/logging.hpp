@@ -70,6 +70,12 @@ public:
 
 	void log(const QString &text, int source);
 
+	/// Warnings and errors from the device libraries since the last call of
+	/// clear_device_problems(), at most 100 of them.
+	QStringList device_problems() const;
+	void clear_device_problems();
+	void add_device_problem(const QString &text);
+
 	static void log_pv(QtMsgType type, const QMessageLogContext &context, const QString &msg);
 
 #ifdef ENABLE_DECODE
@@ -87,6 +93,7 @@ private:
 	int log_level_;
 	std::vector<pv::backend::Backend*> backends_;
 	QStringList buffer_;
+	QStringList device_problems_;
 	mutable mutex log_mutex_;
 };
 

@@ -142,6 +142,9 @@ public:
 	bool show_terminal(shared_ptr<Session> session,
 		const data::DecodeSignal *decoder);
 
+	/// True while a session captures or waits for a trigger.
+	bool any_session_capturing() const;
+
 private Q_SLOTS:
 	void on_add_view(ViewType type, Session *session);
 

@@ -593,6 +593,7 @@ if(ENABLE_AUTOMATION)
 		pv/automation/requesthandler.cpp
 		pv/automation/server.cpp
 		pv/automation/tokenstore.cpp
+		pv/automation/usbcheck.cpp
 		pv/dialogs/automationtoken.cpp
 	)
 	list(APPEND pulseview_HEADERS

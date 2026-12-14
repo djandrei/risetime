@@ -212,6 +212,7 @@ if(ENABLE_AUTOMATION)
 		${PROJECT_SOURCE_DIR}/pv/automation/requesthandler.cpp
 		${PROJECT_SOURCE_DIR}/pv/automation/server.cpp
 		${PROJECT_SOURCE_DIR}/pv/automation/tokenstore.cpp
+		${PROJECT_SOURCE_DIR}/pv/automation/usbcheck.cpp
 		${PROJECT_SOURCE_DIR}/pv/dialogs/automationtoken.cpp
 		automation.cpp
 	)

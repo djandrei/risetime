@@ -117,6 +117,12 @@ public:
 		return false;
 	}
 
+	/// True while any session the host knows of captures.
+	virtual bool any_capturing() const
+	{
+		return false;
+	}
+
 	virtual void watch_closing(QObject *context,
 		std::function<void (std::shared_ptr<Session>)> callback)
 	{

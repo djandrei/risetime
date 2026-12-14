@@ -858,6 +858,14 @@ void MainWindow::on_settings_clicked()
 	show_settings(false);
 }
 
+bool MainWindow::any_session_capturing() const
+{
+	for (const shared_ptr<Session> &session : sessions_)
+		if (session->get_capture_state() != Session::Stopped)
+			return true;
+	return false;
+}
+
 bool MainWindow::show_terminal(shared_ptr<Session> session,
 	const data::DecodeSignal *decoder)
 {
