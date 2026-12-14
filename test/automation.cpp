@@ -52,6 +52,7 @@
 #include <QTemporaryDir>
 
 #include <pv/application.hpp>
+#include <pv/data/logic.hpp>
 #include <pv/data/terminaltext.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/mainwindow.hpp>
@@ -225,6 +226,31 @@ struct AutomationFixture
 		tokens.reset(new TokenStore());
 		secret = tokens->create("test token", TokenStore::all_scopes(),
 			temp.path(), QDateTime(), &token_id);
+	}
+
+	~AutomationFixture()
+	{
+#ifdef ENABLE_DECODE
+		// libsigrokdecode can crash when one decoder is destroyed while
+		// another still decodes, so let every decoder finish first.
+		QElapsedTimer timer;
+		timer.start();
+		for (const shared_ptr<pv::Session> &session : host->sessions) {
+			int64_t samples = 0;
+			for (const shared_ptr<pv::data::SignalBase> &base : session->signalbases())
+				if (base->logic_data())
+					samples = std::max(samples,
+						(int64_t)base->logic_data()->max_sample_count());
+			for (const shared_ptr<pv::data::SignalBase> &base : session->signalbases()) {
+				const shared_ptr<pv::data::DecodeSignal> signal =
+					dynamic_pointer_cast<pv::data::DecodeSignal>(base);
+				while (signal && signal->get_error_message().isEmpty() &&
+					(signal->get_decoded_sample_count(0, false) < samples) &&
+					(timer.elapsed() < 10000))
+					QApplication::processEvents(QEventLoop::AllEvents, 10);
+			}
+		}
+#endif
 	}
 
 	QJsonObject run(const QString &name, const QJsonObject &parameters)
@@ -1622,9 +1648,20 @@ BOOST_AUTO_TEST_CASE(CaptureEndReasons)
 
 	endless = true;
 
+	// The fake device clears its stop count when it starts running; a stop
+	// before that would be lost, so tests wait until it sends samples.
+	const auto wait_for_samples = [&](int capture) {
+		QElapsedTimer clock;
+		clock.start();
+		while ((status(capture).value("samples").toDouble() == 0) &&
+			(clock.elapsed() < 5000))
+			QApplication::processEvents(QEventLoop::AllEvents, 10);
+	};
+
 	// Stopped by the client.
 	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
 		{"buffer_mb", 1}}).value("capture_id").toInt();
+	wait_for_samples(id);
 	result = status(id);
 	BOOST_CHECK(result.value("state").toString() == "running");
 	BOOST_CHECK(result.value("end_reason").toString() == "none");
@@ -1635,7 +1672,7 @@ BOOST_AUTO_TEST_CASE(CaptureEndReasons)
 	// Stopped in the window (Run/Stop button).
 	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
 		{"buffer_mb", 1}}).value("capture_id").toInt();
-	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50}});
+	wait_for_samples(id);
 	host->sessions.back()->stop_capture();
 	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 5000}});
 	BOOST_CHECK(result.value("finished").toBool());
@@ -1645,7 +1682,7 @@ BOOST_AUTO_TEST_CASE(CaptureEndReasons)
 	// Closed in the window while running: the record stays.
 	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
 		{"buffer_mb", 1}}).value("capture_id").toInt();
-	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50}});
+	wait_for_samples(id);
 	host->close_in_window(host->sessions.back());
 	result = status(id);
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
