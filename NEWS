@@ -1,3 +1,31 @@
+Risetime 0.1.0 (unreleased)
+---------------------------
+
+ * Automation interface 2.0.0. It is not compatible with 1.0.0: every request
+   to /rpc and /mcp needs a token ("Authorization: Bearer rt_...").
+   - Tokens are created, edited, regenerated, disabled and deleted on the
+     Automation page of the settings, and are shown only once. Each allows
+     reading, capturing and file access separately, limits file paths to its
+     folder, and can expire. --automation-token-file gives a token for one run.
+   - Captures report why they ended (end_reason), keep a record when closed,
+     and have ids that are not reused after a restart; new tools
+     list_captures and capture_status. Tabs of agents' captures show a robot
+     and ask before closing.
+   - Decoded data is returned in the reply: get_decoder_rows and
+     get_decoder_text (ASCII, UTF-8, Latin-1 or hex, in pages);
+     export_decoder_output writes a decoder's raw bytes.
+   - analyze_channels finds active channels and guesses UART baud rates.
+   - list_devices can rescan and reports scan problems, such as missing
+     USB permissions, and unsupported USB instruments.
+   - save_capture writes the .pvs setup file only when asked (with_setup),
+     and file tools refuse to replace files without overwrite and list the
+     files they wrote.
+ * The Terminal View shows decoded text while a capture runs, with
+   encodings, terminal colours, timestamps, follow, search and saving, and
+   double-click to the waveform. It opens by itself when an automation client
+   decodes text, so the person at the computer sees the boot log the agent
+   captures.
+
 0.4.0 (2017-06-12)
 ------------------
 

@@ -1,8 +1,8 @@
 [[automation,Automation]]
 == Automation
 
-Risetime can be driven by other programs through a local server. It offers the same commands in
-two forms on one port:
+Risetime can be driven by other programs, such as AI agents and scripts, through a local server.
+It offers the same commands in two forms on one port:
 
 * a JSON-RPC 2.0 interface over HTTP, at the path `/rpc`, for scripts in any language;
 * a Model Context Protocol (MCP) server over the Streamable HTTP transport, at the path `/mcp`,
@@ -10,8 +10,9 @@ two forms on one port:
   its protocol version and there is no handshake, and it also accepts clients that start with
   the `initialize` handshake of versions 2025-11-25, 2025-06-18 and 2025-03-26.
 
-The server is only part of builds made with `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later
-with the Qt HttpServer module.
+Every request needs an automation token. The server is only part of builds made with
+`-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
+interface version is 2.0.0; version 1.0.0 had no tokens.
 
 === Switching it on
 
@@ -21,51 +22,119 @@ The server is off by default. Start Risetime with
 
 or tick _Start the automation server with Risetime_ on the _Automation_ page of the settings.
 The port is 47810 unless `--automation-port` or the settings page gives another one. While the
-server runs, the status bar shows its address.
+server runs, the status bar shows its address and the number of usable tokens; with none, it
+says that agents cannot connect. Its link opens the _Automation_ page.
 
-For unattended use, add Qt's `offscreen` platform plugin:
+=== Tokens
 
-	QT_QPA_PLATFORM=offscreen risetime --automation -c
+A token is a secret of the form `rt_` followed by 43 letters, digits, `-` and `_`. A client sends
+it with every request in the header
 
-Close every capture with `close_capture` before ending Risetime; a session with unsaved data makes
-it ask for confirmation when it is closed.
+	Authorization: Bearer rt_...
 
-=== Security
+A request without a valid token gets HTTP status 401 and a short explanation; the reason does not
+say whether a given token exists.
 
-The server gives whoever can reach it control of your devices and lets them read and write files
-with your rights.
+Tokens are managed in the table on the _Automation_ page of the settings:
 
-* It listens on the loopback address 127.0.0.1 only; there is no setting to change that.
-* It has no password. Any program run by any user of the computer can reach it.
-* Requests that carry an `Origin` header, or a `Host` header other than `127.0.0.1` or `localhost`
-  with the server's port, are refused. This keeps web pages in a browser from using it.
-* It cannot install or enable extensions and cannot add decoder search paths.
+* _New..._ asks for a name (so you can tell later who uses it), what the token allows, a folder
+  and an expiry date (never, in 7, 30 or 90 days, or a date). The token is then shown once, with
+  buttons that copy the token, a ready-made Claude Code command, or a `curl` example. Risetime
+  keeps only a fingerprint (a SHA-256 hash) of it and cannot show it again.
+* _Edit..._ changes the name, what it allows, the folder and the expiry, never the secret.
+* _Regenerate..._ replaces the secret and shows the new one once; the old one stops working.
+* _Delete_ removes it; the _Enabled_ box turns it off and on.
 
-=== Commands
+Changes take effect with the next request; the server need not be restarted. The table also
+shows the first characters of each token and when it was last used.
 
-Every command takes named parameters and returns an object.
+What a token allows (its scopes):
 
 [options="header",cols="1,3"]
 |===
-|Command|Parameters
-|`app_info`|none. Returns the application version and the interface version (1.0.0).
-|`list_devices`|none. Returns `devices`, each with `id`, `name`, `driver` and `is_demo`.
-|`start_capture`|`device_id`, `mode` (`manual`, `timed` or `triggered`); optional `samplerate`,
-`sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`.
-Returns `capture_id`.
-|`stop_capture`|`capture_id`.
-|`wait_capture`|`capture_id`; optional `timeout_ms` (60000 if not given). Returns `finished`
-and `samples`.
+|Scope|Commands
+|read|`app_info`, `list_devices`, `list_captures`, `capture_status`, `wait_capture`,
+`get_decoder_rows`, `get_decoder_text`, `analyze_channels`, `show_terminal`
+|capture|`start_capture`, `stop_capture`, `close_capture`, `add_decoder`, `remove_decoder`,
+`list_devices` with `rescan`
+|files|`load_capture`, `save_capture`, `export_raw_data`, `export_decoder_table`,
+`export_decoder_output`
+|===
+
+A client sees only the tools its token allows; any other command fails with the error class
+`forbidden`. File paths must lie in the token's folder (by default `~/Risetime`): relative paths
+are taken from it, symbolic links that lead out of it are refused, and files are not written
+through links.
+
+For unattended use, a token can be given in a file for one run, with every scope:
+
+	risetime --automation --automation-token-file token.txt --automation-folder captures
+
+The file must not be readable by other users (mode 0600). The token is not saved; the table
+lists it as _this run only_. Add Qt's `offscreen` platform plugin to run without a window:
+
+	QT_QPA_PLATFORM=offscreen risetime -c --automation --automation-token-file token.txt
+
+=== Security
+
+* The server listens on the loopback address 127.0.0.1 only; there is no setting to change that.
+* Every request needs a token; tokens can be limited in what they allow, in their folder and in
+  time, and can be turned off at once.
+* Requests that carry an `Origin` header, or a `Host` header other than `127.0.0.1` or
+  `localhost` with the server's port, are refused. This keeps web pages in a browser from using
+  it.
+* It cannot install or enable extensions and cannot add decoder search paths.
+* Each request is logged with the name of its token and the command; a refused token is logged
+  with its first characters only.
+
+A token is a password: anyone who has it can do what it allows, as you.
+
+=== Commands
+
+Every command takes named parameters and returns an object. Parameters in brackets are optional.
+
+[options="header",cols="1,3"]
+|===
+|Command|Parameters and result
+|`app_info`|Returns the application version, the interface version, `instance_id` (new on
+every start) and `first_capture_id` of this run.
+|`list_devices`|[`rescan`]. Returns `devices` (`id`, `name`, `driver`, `is_demo`), `problems` and,
+on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
+|`start_capture`|`device_id`, `mode` (`manual`, `timed` or `triggered`); [`samplerate`,
+`sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`]. Returns
+`capture_id`, the sample rate, requested samples, duration, enabled channels, buffer and
+`estimated_memory_bytes`.
+|`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
+|`wait_capture`|`capture_id`; [`timeout_ms`]. Returns `finished`, `samples`, `state`,
+`end_reason`, `requested_samples` and `memory_bytes`.
+|`list_captures`|Returns every capture of this run, open or closed, as `capture_status` does.
+|`capture_status`|`capture_id`. Returns the device, mode, `state`, `end_reason`, error, sample
+rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `owner`,
+`saved_path`, `memory_bytes` and times.
 |`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate` and `channels`.
-|`save_capture`|`capture_id`, `path`. Writes a sigrok session file.
+|`save_capture`|`capture_id`, `path`; [`with_setup`, `overwrite`]. Writes a sigrok session file
+and, with `with_setup`, a `.pvs` setup file next to it. Returns `files`.
 |`close_capture`|`capture_id`.
-|`add_decoder`|`capture_id`, `decoder`; optional `channels`, `options`, `stack_on`.
-Returns `decoder_id`.
+|`add_decoder`|`capture_id`, `decoder`; [`channels`, `options`, `stack_on`]. Returns
+`decoder_id` and the decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
 |`remove_decoder`|`capture_id`, `decoder_id`.
-|`export_raw_data`|`capture_id`, `path`, `format`; optional `start_ms`, `end_ms`,
-`downsample_ratio`.
-|`export_decoder_table`|`capture_id`, `decoder_id`, `path`; optional `columns`, `filter`,
-`iso_timestamps`.
+|`get_decoder_rows`|`capture_id`, `decoder_id`; [`offset`, `limit`, `classes`, `rows`, `filter`,
+`start_ms`, `end_ms`]. Returns `rows` (`sample`, `time`, `decoder`, `row`, `class`, `value`),
+`total`, `next_offset` and `complete`.
+|`get_decoder_text`|`capture_id`, `decoder_id`; [`output`, `encoding`, `escapes`, `offset`,
+`limit`, `start_ms`, `end_ms`]. Returns `text`, `bytes`, `total_bytes`, `next_offset`,
+`first_byte_time`, `last_byte_time`, `errors`, `outputs` and `complete`.
+|`analyze_channels`|`capture_id`; [`channels`, `start_ms`, `end_ms`]. Returns per channel the
+edges, idle level, shortest and typical pulse, frequency and duty cycle of periodic signals,
+and `uart_guess`.
+|`show_terminal`|`capture_id`; [`decoder_id`]. Opens or raises the capture's Terminal View.
+Returns `shown`.
+|`export_raw_data`|`capture_id`, `path`, `format`; [`start_ms`, `end_ms`, `downsample_ratio`,
+`overwrite`]. Returns `files`.
+|`export_decoder_table`|`capture_id`, `decoder_id`, `path`; [`columns`, `filter`,
+`iso_timestamps`, `overwrite`]. Returns `rows` and `files`.
+|`export_decoder_output`|`capture_id`, `decoder_id`, `path`; [`output`, `overwrite`]. Writes the
+raw bytes of a decoder output. Returns `bytes` and `files`.
 |===
 
 A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs until
@@ -80,36 +149,130 @@ or `duration_ms`, or
 	{"type": "pulse", "channel": "D0", "polarity": "high", "min_us": 10, "max_us": 100,
 	 "before_ms": 5, "after_ms": 20}
 
-The columns of the decoder table are `sample`, `time`, `decoder`, `row`, `class` and `value`.
+The tools that write files refuse to replace an existing file unless `overwrite` is `true`.
+
+=== Captures
+
+Capture ids are never used twice on the same computer: they continue across runs of Risetime.
+A call with an id from an earlier run says so, and `app_info` gives the first id of this run.
+
+A capture's `state` is `running`, `ended` or `closed`. Closed captures keep their record, so
+calls on them say when and by whom they were closed. `end_reason` tells why a capture ended:
+
+[options="header",cols="1,3"]
+|===
+|end_reason|Meaning
+|`none`|The capture is still running.
+|`completed`|The requested samples were captured, or the capture ended by itself.
+|`stopped_by_client`|A client called `stop_capture` or `close_capture`.
+|`stopped_in_window`|It was stopped with the _Run/Stop_ button.
+|`closed_in_window`|Its tab was closed while it ran.
+|`ended_early`|The device stopped before the requested samples without an error, for example
+an analyzer that cannot keep up with the sample rate over USB.
+|`device_error`|The device reported an error; `error` holds the message.
+|`out_of_memory`|The capture ran out of memory.
+|===
+
+The captures of an automation client show a small robot on their tab, with the token's name as
+tooltip. Closing such a tab, or Risetime while such captures are open, asks first.
+
+`wait_capture` without `timeout_ms` waits for the rest of a timed capture plus 5 s, and 30 s for
+other captures. Many AI tools cancel a tool call after about a minute, so a client should wait in
+steps of at most 50 s and call `capture_status` in between. `start_capture` refuses a capture
+whose estimated memory is larger than what the system reports as available.
+
+=== Reading decoded data
+
+`get_decoder_rows` and `get_decoder_text` return decoded data in the reply, so a client needs no
+file access. Both work while a capture runs (`complete` is then `false`); once it has ended they
+wait until the decoder has finished.
+
+`get_decoder_text` turns a decoder's bytes, such as a UART console or boot log, into text:
+
+* `encoding`: `ascii` (the default), `utf-8`, `latin-1` or `hex` (a dump with offsets). Bytes
+  that cannot be shown, control bytes included, are written as `\xNN`. CR, LF and CR LF end a
+  line.
+* `escapes`: `strip` (the default) removes terminal escape sequences such as colours; `keep`
+  writes them with ESC as `\x1B`.
+* `offset` and `limit` count bytes of decoder output. A page ends a little earlier or later so
+  as not to split a line ending, a character or an escape sequence, so pages joined give exactly
+  the whole text. `next_offset` is `null` on the last page.
+* `errors` counts the decoder's error annotations (framing, parity) in the page.
+
+The same conversion is used by the Terminal View, so the window and the client see the same text.
+
+=== Finding the signal
+
+`analyze_channels` tells which channels are active and what they carry, without decoding. For
+each logic channel it returns the number of edges, the idle level, the shortest and the typical
+(median) pulse, and for periodic signals the frequency and duty cycle. `uart_guess` gives the
+baud rate (the nearest standard rate), the measured rate and its difference, and the idle level;
+it is `null` when the pulses do not look like a UART. Call it before adding a `uart` decoder.
+
+=== The window
+
+When a client adds a decoder with text output to its capture, the capture's Terminal View opens
+by itself on that output and follows the text as it is decoded, so the person at the computer
+sees the boot log while the agent captures it. A view the user closed is not reopened by later
+decoders; `show_terminal` opens or raises it on request.
+
+[[automation_devices]]
+=== Devices
+
+Devices are found when Risetime starts. `list_devices` with `rescan` set to `true` scans again,
+for example after an analyzer was plugged in; it needs the `capture` scope and is refused while
+any capture runs.
+
+`problems` lists the warnings the device libraries gave while scanning, with the driver, for
+example an analyzer that could not be opened for lack of permission (`LIBUSB_ERROR_ACCESS`, see
+the installation chapter). On Linux, `unsupported_usb` lists attached USB devices of makers
+whose instruments libsigrok supports, but whose product it does not, such as a Saleae Logic Pro 8.
 
 === Errors
 
 A failed command returns a JSON-RPC error whose `data.class` is one of `invalid_request`,
-`device_missing`, `device_error`, `out_of_memory`, `load_failed` and `export_failed`. The message
-of an `invalid_request` names the parameter and, where there is a fixed set, the allowed values.
-In the MCP form a failed tool call returns `isError` with the class and message as text.
+`forbidden`, `device_missing`, `device_error`, `out_of_memory`, `load_failed` and
+`export_failed`. The message of an `invalid_request` names the parameter and, where there is a
+fixed set, the allowed values. In the MCP form a failed tool call returns `isError` with the
+class and message as text.
 
 === Example: a script
 
+	TOKEN=rt_...
 	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -H "Authorization: Bearer $TOKEN" \
 	  -d '{"jsonrpc": "2.0", "id": 1, "method": "list_devices"}'
 
 	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -H "Authorization: Bearer $TOKEN" \
 	  -d '{"jsonrpc": "2.0", "id": 2, "method": "start_capture",
 	       "params": {"device_id": "0", "mode": "timed", "duration_ms": 100}}'
 
 	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -H "Authorization: Bearer $TOKEN" \
 	  -d '{"jsonrpc": "2.0", "id": 3, "method": "wait_capture", "params": {"capture_id": 1}}'
 
 	curl -s http://127.0.0.1:47810/rpc -H 'Content-Type: application/json' \
+	  -H "Authorization: Bearer $TOKEN" \
 	  -d '{"jsonrpc": "2.0", "id": 4, "method": "save_capture",
-	       "params": {"capture_id": 1, "path": "/tmp/capture.sr"}}'
+	       "params": {"capture_id": 1, "path": "capture.sr"}}'
 
 === Example: an AI tool
 
-Give the tool the address of the MCP server as a Streamable HTTP server:
+Create a token and copy the Claude Code command from the dialog, or give the tool the address of
+the MCP server as a Streamable HTTP server with the header:
 
-	http://127.0.0.1:47810/mcp
+	claude mcp add --transport http risetime http://127.0.0.1:47810/mcp \
+	  --header "Authorization: Bearer rt_..."
 
-The tool then lists the commands above as tools and can run a capture, add a decoder and export
-the result.
+The tool then lists the commands its token allows as tools. Reading the boot log of a board
+through its serial console goes like this:
+
+. `list_devices` gives the analyzer's `device_id`.
+. `start_capture` with `mode` `timed` and a `duration_ms` long enough for the boot, then power
+  the board on.
+. `analyze_channels` finds the channel that carries the console and its baud rate.
+. `add_decoder` with `decoder` `uart`, `channels` `{"rx": "D1"}` and `options`
+  `{"baudrate": 115200}`; the Terminal View opens in the window and shows the log as it arrives.
+. `wait_capture` in steps until `state` is `ended`, then `get_decoder_text` page by page.
+. `save_capture` keeps the capture; `close_capture` ends it.

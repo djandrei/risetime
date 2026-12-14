@@ -38,6 +38,13 @@ The remaining parameters are mostly for debug purposes:
 	-D / --dont-scan	Don't auto-scan for devices
 	-c / --clean		Don't restore previous sessions on startup
 
+The automation server (see <<automation,Automation>>) has its own options:
+
+	-A / --automation		Start the automation server
+	-P / --automation-port		Its port (default 47810)
+	--automation-token-file		Accept the token in this file for this run
+	--automation-folder		Folder for file paths of that token (default: the current folder)
+
 Of these, -D / --dont-scan can be useful when Risetime gets stuck during the startup device scan.
 No such scan will be performed then, allowing the program to start up but you'll have to scan for
 your acquisition device(s) manually before you can use them.

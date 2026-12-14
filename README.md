@@ -68,8 +68,11 @@ Started with `risetime --automation`, Risetime runs a server on `127.0.0.1:47810
 - `/rpc`: JSON-RPC 2.0 over HTTP, for scripts;
 - `/mcp`: an MCP server over Streamable HTTP, for AI tools.
 
-The server has no password, so any program on the computer can reach it while it runs. The
-automation chapter of the manual lists the commands.
+Every request needs a token, created on the Automation page of the settings and sent as
+`Authorization: Bearer rt_...`. A token allows reading, capturing and file access separately,
+and file paths only in its own folder. Agents can capture, find a UART's channel and baud rate,
+and read decoded data such as a boot log directly; the Terminal View shows that log in the
+window as it arrives. The automation chapter of the manual lists the commands.
 
 
 ## Status

@@ -36,6 +36,13 @@ libsigrok ships udev rules for the devices it supports. For DreamSourceLab devic
 installs the file `60-risetime-dreamsourcelab.rules`; copy it to `/etc/udev/rules.d` if you
 installed to a prefix that udev does not read, then reconnect the device.
 
+Without these rules a device is found but cannot be opened: it is missing from the device list,
+and the log, like the `problems` of the automation command `list_devices`, shows a message such as
+`Failed to open potential device with VID:PID 0925:3881: LIBUSB_ERROR_ACCESS`. If the rules are
+not installed (for example after a system upgrade), copy `60-libsigrok.rules` and
+`61-libsigrok-uaccess.rules` from libsigrok to `/etc/udev/rules.d`, run
+`udevadm control --reload` and `udevadm trigger` as root, and reconnect the device.
+
 === Firmware for DreamSourceLab devices
 
 DreamSourceLab devices need firmware and FPGA files that are not part of Risetime. Place them in
