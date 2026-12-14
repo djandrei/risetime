@@ -72,3 +72,4 @@ test/cmake_install.cmake
 /build/
 
 __pycache__/
+/build-*/
