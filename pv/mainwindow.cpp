@@ -717,10 +717,14 @@ void MainWindow::closeEvent(QCloseEvent *event)
 	bool data_saved = true;
 	int owned = 0;
 
+	// Without a screen (QT_QPA_PLATFORM=offscreen) nobody can answer a
+	// question about automation captures, so it is not asked there.
+	const bool can_ask = QApplication::platformName() != "offscreen";
+
 	for (auto& entry : session_windows_) {
 		if (!entry.first->data_saved())
 			data_saved = false;
-		if (!entry.first->automation_owner().isEmpty())
+		if (can_ask && !entry.first->automation_owner().isEmpty())
 			owned++;
 	}
 
