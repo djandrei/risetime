@@ -862,6 +862,11 @@ void MainWindow::on_settings_clicked()
 	show_settings(false);
 }
 
+vector< shared_ptr<Session> > MainWindow::sessions() const
+{
+	return vector< shared_ptr<Session> >(sessions_.begin(), sessions_.end());
+}
+
 bool MainWindow::any_session_capturing() const
 {
 	for (const shared_ptr<Session> &session : sessions_)

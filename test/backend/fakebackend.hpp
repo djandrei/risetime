@@ -202,6 +202,8 @@ public:
 	std::vector<std::string> last_scan_options;
 	/// Logged as a warning on each scan when not empty.
 	QString scan_warning;
+	/// Logged as an error when a device fails to open, when not empty.
+	QString open_log;
 	backend::LogCallback log_callback;
 	std::vector<std::string> scanned_drivers;
 	std::vector<std::string> driver_names = {"fake"};

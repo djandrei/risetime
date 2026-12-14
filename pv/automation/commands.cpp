@@ -732,6 +732,7 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 void Commands::run_capture(Capture &capture)
 {
 	*capture.end = EndFacts();
+	capture.log_mark = logging.device_problems().size();
 	{
 		std::lock_guard<std::mutex> lock(*capture.mutex);
 		capture.error->clear();
@@ -749,6 +750,15 @@ QString Commands::capture_error(const Capture &capture) const
 {
 	std::lock_guard<std::mutex> lock(*capture.mutex);
 	return *capture.error;
+}
+
+QString Commands::capture_error_with_log(const Capture &capture) const
+{
+	const QString message = capture_error(capture);
+	const QStringList logged = logging.device_problems().mid(capture.log_mark);
+	if (message.isEmpty() || logged.isEmpty())
+		return message;
+	return tr("%1 (device library: %2)").arg(message, logged.join("; "));
 }
 
 bool Commands::capture_finished(const Capture &capture) const
@@ -833,7 +843,7 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 	result["mode"] = capture.mode;
 	result["state"] = state(capture);
 	result["end_reason"] = end_reason(capture);
-	const QString message = capture_error(capture);
+	const QString message = capture_error_with_log(capture);
 	if (!message.isEmpty())
 		result["error"] = message;
 	result["samplerate"] = configured_samplerate(session);
@@ -1239,17 +1249,39 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
+	const int problems_before = logging.device_problems().size();
+	const auto with_log = [&](const QString &reason) {
+		QString message = reason;
+		const QStringList logged = logging.device_problems().mid(problems_before);
+		if (!logged.isEmpty())
+			message = tr("%1 (device library: %2)").arg(message, logged.join("; "));
+
+		// Most devices can be open in one session only; a session of the
+		// user's, such as one restored at startup, may hold this one.
+		for (const shared_ptr<Session> &other : host_.all_sessions()) {
+			bool own = false;
+			for (const auto &entry : captures_)
+				own = own || (entry.second.session == other);
+			if (!own && other->device() &&
+				(other->device()->full_name() == device->full_name()))
+				message += tr(". The session \"%1\" in the Risetime window has "
+					"this device open; close that session or give it another "
+					"device, then try again.").arg(other->name());
+		}
+		return message;
+	};
+
 	try {
 		device->open();
 		device->close();
 	} catch (const Error &e) {
-		fail(error, ErrorDevice,
-			tr("The device could not be opened: %1").arg(e.what()));
+		fail(error, ErrorDevice, tr("The device could not be opened: %1")
+			.arg(with_log(e.what())));
 		return QJsonValue();
 	} catch (const QString &e) {
 		// HardwareDevice::open() reports libsigrok errors as a QString.
-		fail(error, ErrorDevice,
-			tr("The device could not be opened: %1").arg(e));
+		fail(error, ErrorDevice, tr("The device could not be opened: %1")
+			.arg(with_log(e)));
 		return QJsonValue();
 	}
 
@@ -1377,7 +1409,7 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	const QString message = capture_error(snapshot);
 	if (!message.isEmpty()) {
 		fail(error, message.contains("memory", Qt::CaseInsensitive) ?
-			ErrorOutOfMemory : ErrorDevice, message);
+			ErrorOutOfMemory : ErrorDevice, capture_error_with_log(snapshot));
 		return QJsonValue();
 	}
 

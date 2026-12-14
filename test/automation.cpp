@@ -132,6 +132,11 @@ public:
 
 	vector< std::function<void (shared_ptr<pv::Session>)> > closing;
 
+	vector< shared_ptr<pv::Session> > all_sessions() const override
+	{
+		return sessions;
+	}
+
 	bool show_terminal(shared_ptr<pv::Session> session,
 		const pv::data::DecodeSignal *decoder) override
 	{
@@ -2296,8 +2301,39 @@ BOOST_AUTO_TEST_CASE(DeviceThatCannotBeOpened)
 	BOOST_CHECK(error.message.contains("Unable to claim USB interface"));
 	BOOST_CHECK(host->sessions.empty());
 
+	// The device library's own lines are added to the reason.
+	fake->set_log_callback([](int level, const QString &message) {
+		if ((level >= 1) && (level <= 2))
+			pv::logging.add_device_problem(message);
+	});
+	fake->open_log = "fake: Unable to claim USB interface. Another program or "
+		"driver has already claimed it.";
+	device->open_error = "generic/unspecified error";
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 100}});
+	BOOST_CHECK(error.message.contains("generic/unspecified error"));
+	BOOST_CHECK(error.message.contains("already claimed"));
+	fake->open_log.clear();
+
 	device->open_error.clear();
 	capture();
+
+	// A session of the user's holding the device: devices that allow it
+	// are shared; when the open fails, the reason names that session.
+	const shared_ptr<pv::Session> users = make_shared<pv::Session>(*manager,
+		"Session 1");
+	users->set_device(device);
+	host->sessions.push_back(users);
+	capture();
+	device->open_error = "Unable to claim USB interface.";
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 100}});
+	BOOST_CHECK(error.error_class == ErrorDevice);
+	BOOST_CHECK(error.message.contains("Unable to claim USB interface"));
+	BOOST_CHECK(error.message.contains("session \"Session 1\""));
+	device->open_error.clear();
+	host->sessions.erase(std::find(host->sessions.begin(),
+		host->sessions.end(), users));
 }
 
 BOOST_AUTO_TEST_CASE(SaveListsItsFiles)

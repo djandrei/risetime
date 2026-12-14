@@ -145,6 +145,8 @@ public:
 	/// True while a session captures or waits for a trigger.
 	bool any_session_capturing() const;
 
+	vector< shared_ptr<Session> > sessions() const;
+
 private Q_SLOTS:
 	void on_add_view(ViewType type, Session *session);
 

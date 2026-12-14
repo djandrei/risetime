@@ -253,6 +253,11 @@ public:
 		window_.remove_session(session);
 	}
 
+	std::vector<shared_ptr<pv::Session>> all_sessions() const override
+	{
+		return window_.sessions();
+	}
+
 	bool any_capturing() const override
 	{
 		return window_.any_session_capturing();

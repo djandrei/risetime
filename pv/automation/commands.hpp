@@ -117,6 +117,12 @@ public:
 		return false;
 	}
 
+	/// All sessions the host knows of, the user's included.
+	virtual std::vector<std::shared_ptr<Session>> all_sessions() const
+	{
+		return {};
+	}
+
 	/// True while any session the host knows of captures.
 	virtual bool any_capturing() const
 	{
@@ -175,6 +181,7 @@ private:
 		std::map<int, std::shared_ptr<data::DecodeSignal>> decoders;
 		std::map<int, QJsonObject> decoder_settings;
 		bool terminal_shown = false;
+		int log_mark = 0; ///< Device library problems logged before the run.
 		QString mode;
 		QString owner;
 		QString saved_path;
@@ -193,6 +200,8 @@ private:
 	void run_capture(Capture &capture);
 	bool capture_finished(const Capture &capture) const;
 	QString capture_error(const Capture &capture) const;
+	/// The capture's error with the device library lines logged during it.
+	QString capture_error_with_log(const Capture &capture) const;
 	QString end_reason(const Capture &capture) const;
 	QString state(const Capture &capture) const;
 	QJsonObject describe(int id, const Capture &capture) const;
