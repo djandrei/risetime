@@ -550,6 +550,10 @@ QJsonValue Commands::execute(const QString &name,
 		fail(error, ErrorOutOfMemory, tr("Out of memory."));
 	} catch (const std::exception &e) {
 		fail(error, ErrorDevice, tr("Internal error: %1").arg(e.what()));
+	} catch (const QString &e) {
+		// Parts of the session and the sigrok backend throw QString; an
+		// uncaught one would end the program.
+		fail(error, ErrorDevice, e);
 	}
 
 	caller_ = previous;
@@ -1241,6 +1245,11 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	} catch (const Error &e) {
 		fail(error, ErrorDevice,
 			tr("The device could not be opened: %1").arg(e.what()));
+		return QJsonValue();
+	} catch (const QString &e) {
+		// HardwareDevice::open() reports libsigrok errors as a QString.
+		fail(error, ErrorDevice,
+			tr("The device could not be opened: %1").arg(e));
 		return QJsonValue();
 	}
 

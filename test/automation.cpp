@@ -2248,6 +2248,21 @@ BOOST_AUTO_TEST_CASE(UnsupportedUsbDevices)
 	BOOST_CHECK(default_udev_rule_folders().contains("/etc/udev/rules.d"));
 }
 
+BOOST_AUTO_TEST_CASE(DeviceThatCannotBeOpened)
+{
+	// libsigrok: "Unable to claim USB interface. Another program or driver
+	// has already claimed it." used to end the program.
+	device->open_error = "Unable to claim USB interface.";
+	QJsonObject result = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", 100}});
+	BOOST_CHECK(error.error_class == ErrorDevice);
+	BOOST_CHECK(error.message.contains("Unable to claim USB interface"));
+	BOOST_CHECK(host->sessions.empty());
+
+	device->open_error.clear();
+	capture();
+}
+
 BOOST_AUTO_TEST_CASE(SaveListsItsFiles)
 {
 	const int id = capture();

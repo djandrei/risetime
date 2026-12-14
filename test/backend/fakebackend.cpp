@@ -199,6 +199,9 @@ void FakeDevice::save_meta_to_settings(QSettings&)
 
 void FakeDevice::open()
 {
+	// Like HardwareDevice::open(), which reports libsigrok errors as QString.
+	if (!open_error.isEmpty())
+		throw open_error;
 	is_open = true;
 }
 

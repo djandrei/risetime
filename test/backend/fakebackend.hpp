@@ -133,6 +133,8 @@ public:
 	std::vector<std::string> actions_run;
 
 	bool is_open;
+	/// Thrown by open() when not empty.
+	QString open_error;
 	bool continuous;
 	bool supports_continuous;
 	int run_count;
