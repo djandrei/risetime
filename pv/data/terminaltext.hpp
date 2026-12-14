@@ -63,6 +63,9 @@ struct TextState
 	/// The CR or LF just converted, when the next byte may pair with it:
 	/// CR LF and LF CR are each one line break.
 	uint8_t line_break = 0;
+	/// True right after a line break: a CR there changes nothing, as on a
+	/// terminal. False at the start, since the column is not known.
+	bool line_start = false;
 	TextStyle style;
 };
 
