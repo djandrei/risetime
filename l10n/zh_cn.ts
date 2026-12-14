@@ -157,9 +157,23 @@
         <translation>DreamSourceLab 设备报告数据溢出</translation>
     </message>
     <message>
-        <location filename="../main.cpp" line="+484"/>
         <source>Automation on 127.0.0.1:%1</source>
-        <translation>自动化服务位于 127.0.0.1:%1</translation>
+        <translation type="vanished">自动化服务位于 127.0.0.1:%1</translation>
+    </message>
+    <message>
+        <location filename="../main.cpp" line="+226"/>
+        <source>Token file %1</source>
+        <translation>令牌文件 %1</translation>
+    </message>
+    <message>
+        <location line="+348"/>
+        <source>Automation on 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;no token&lt;/a&gt; — agents cannot connect</source>
+        <translation>自动化服务位于 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;无令牌&lt;/a&gt; — 智能体无法连接</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Automation on 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;tokens: %2&lt;/a&gt;</source>
+        <translation>自动化服务位于 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;令牌：%2&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -173,7 +187,7 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../main.cpp" line="-355"/>
+        <location filename="../main.cpp" line="-446"/>
         <source>Stack trace of previous crash:</source>
         <translation>跟踪上次崩溃日志：</translation>
     </message>
@@ -229,7 +243,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+3"/>
         <source>Trigger</source>
-        <translation type="unfinished">触发</translation>
+        <translation>触发</translation>
     </message>
     <message>
         <location line="+64"/>
@@ -237,7 +251,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>会话 %1</translation>
     </message>
     <message>
-        <location line="+177"/>
+        <location line="+187"/>
         <source>Create New Session</source>
         <translation>创建新会话</translation>
     </message>
@@ -268,20 +282,34 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>停止</translation>
     </message>
     <message>
-        <location line="+46"/>
-        <location line="+222"/>
-        <location line="+26"/>
+        <location line="+49"/>
+        <source>Controlled by the automation client &quot;%1&quot;</source>
+        <translation>由自动化客户端 &quot;%1&quot; 控制</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location line="+7"/>
+        <location line="+23"/>
         <source>Confirmation</source>
         <translation>确认</translation>
     </message>
     <message>
-        <location line="-247"/>
+        <location line="-29"/>
+        <source>This capture is controlled by the automation client &quot;%1&quot;. Closing it ends the capture for that client. Close anyway?</source>
+        <translation>此采集由自动化客户端 &quot;%1&quot; 控制。关闭它将结束该客户端的采集。是否关闭？</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Automation clients control open captures (%1); closing Risetime ends them. Close anyway?</source>
+        <translation>自动化客户端正在控制已打开的采集（%1 个）；关闭 Risetime 将结束这些采集。是否关闭？</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>There is unsaved data. Close anyway?</source>
         <translation>数据未保存。是否关闭？</translation>
     </message>
     <message>
-        <location line="+222"/>
-        <location line="+26"/>
+        <location line="-19"/>
         <source>This session contains unsaved data. Close it anyway?</source>
         <translation>此会话数据未保存。是否关闭？</translation>
     </message>
@@ -294,7 +322,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>无设备</translation>
     </message>
     <message>
-        <location line="+265"/>
+        <location line="+284"/>
         <source>Can&apos;t restore generated signal of unknown type %1 (%2)</source>
         <translation>无法还原生成的未知类型的信号 %1 (%2)</translation>
     </message>
@@ -388,7 +416,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::StoreSession</name>
     <message>
-        <location filename="../pv/storesession.cpp" line="+132"/>
+        <location filename="../pv/storesession.cpp" line="+149"/>
         <source>Can&apos;t save logic channel without data.</source>
         <translation>无法保存，逻辑通道内没有数据。</translation>
     </message>
@@ -409,7 +437,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
     <message>
         <location line="+11"/>
-        <location line="+100"/>
+        <location line="+94"/>
         <location line="+12"/>
         <source>Error while saving: </source>
         <translation>保存时出错： </translation>
@@ -418,7 +446,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::automation::Commands</name>
     <message>
-        <location filename="../pv/automation/commands.cpp" line="+277"/>
+        <location filename="../pv/automation/commands.cpp" line="+392"/>
         <source>%1: unknown parameter; the command takes none.</source>
         <translation>%1：未知参数；该命令不接受任何参数。</translation>
     </message>
@@ -443,17 +471,83 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>%1：不允许使用 &quot;%2&quot;；允许的值为 %3。</translation>
     </message>
     <message>
-        <location line="+38"/>
+        <location line="+102"/>
         <source>Unknown command %1.</source>
         <translation>未知命令 %1。</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+6"/>
+        <source>The token &quot;%1&quot; does not have the scope &quot;%2&quot; that %3 needs.</source>
+        <translation>令牌 &quot;%1&quot; 没有 %3 所需的权限 &quot;%2&quot;。</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Out of memory.</source>
         <translation>内存不足。</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+2"/>
+        <source>Internal error: %1</source>
+        <translation>内部错误：%1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>path: the path is empty.</source>
+        <translation>path：路径为空。</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>path: the folder of the token &quot;%1&quot; (%2) does not exist.</source>
+        <translation>path：令牌 &quot;%1&quot; 的文件夹 (%2) 不存在。</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+11"/>
+        <source>path: %1 is outside the folder %2 of the token &quot;%3&quot;.</source>
+        <translation>path：%1 位于令牌 &quot;%3&quot; 的文件夹 %2 之外。</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>path: the folder %1 does not exist.</source>
+        <translation>path：文件夹 %1 不存在。</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>path: %1 is a symbolic link; files are not written through links.</source>
+        <translation>path：%1 是符号链接；不会通过链接写入文件。</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>path: the file %1 exists; pass overwrite: true to replace it.</source>
+        <translation>path：文件 %1 已存在；传入 overwrite: true 以替换它。</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>path: %1 is a folder.</source>
+        <translation>path：%1 是文件夹。</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>capture_id: capture %1 was closed %2 at %3.</source>
+        <translation>capture_id：采集 %1 已于 %3 %2关闭。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>in the window</source>
+        <translation>在窗口中</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>by a client</source>
+        <translation>由客户端</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>capture_id: capture %1 belongs to an earlier run of Risetime; this run&apos;s captures start at %2.</source>
+        <translation>capture_id：采集 %1 属于 Risetime 之前的一次运行；本次运行的采集从 %2 开始编号。</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>capture_id: there is no capture %1; no capture is open.</source>
         <translation>capture_id：采集 %1 不存在；当前没有打开的采集。</translation>
     </message>
@@ -463,7 +557,17 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>capture_id：采集 %1 不存在；已打开的采集为 %2。</translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+237"/>
+        <source>rescan: the token &quot;%1&quot; does not have the scope &quot;capture&quot; that a rescan needs.</source>
+        <translation>rescan：令牌 &quot;%1&quot; 没有重新扫描所需的权限 &quot;capture&quot;。</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>rescan: a capture is running; devices cannot be scanned again until it ends.</source>
+        <translation>rescan：有采集正在进行；在其结束之前无法重新扫描设备。</translation>
+    </message>
+    <message>
+        <location line="+64"/>
         <source>%1: there is no channel &quot;%2&quot;; the channels are %3.</source>
         <translation>%1：通道 &quot;%2&quot; 不存在；可用通道为 %3。</translation>
     </message>
@@ -553,7 +657,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>设备不支持采样数 %1 (%2)。</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>trigger.conditions: at least one channel condition is needed; allowed conditions are %1.</source>
         <translation>trigger.conditions：至少需要一个通道条件；允许的条件为 %1。</translation>
     </message>
@@ -563,7 +667,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>trigger.conditions：%2 不允许使用 &quot;%1&quot;；允许的值为 %3。</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+50"/>
         <source>device_id: there is no device &quot;%1&quot;; no device is connected.</source>
         <translation>device_id：设备 &quot;%1&quot; 不存在；没有已连接的设备。</translation>
     </message>
@@ -583,17 +687,73 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>无法打开设备。</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+43"/>
+        <source>The capture needs about %1 MB, but the system reports only %2 MB available.</source>
+        <translation>采集大约需要 %1 MB，但系统报告仅有 %2 MB 可用。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
         <source>timeout_ms: the value must be 0 or more.</source>
         <translation>timeout_ms：值必须不小于 0。</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+694"/>
+        <source>decoder_id: there is no decoder %1 in this capture; it has none.</source>
+        <translation>decoder_id：此采集中没有解码器 %1；它没有任何解码器。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>decoder_id: there is no decoder %1 in this capture; its decoders are %2.</source>
+        <translation>decoder_id：此采集中没有解码器 %1；其解码器为 %2。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>start_ms: the value must be 0 or more.</source>
+        <translation>start_ms：值必须不小于 0。</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>offset: the value must be 0 or more.</source>
+        <translation>offset：值必须不小于 0。</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>limit: the value must be between 1 and %1.</source>
+        <translation>limit：值必须在 1 到 %1 之间。</translation>
+    </message>
+    <message>
+        <location line="+110"/>
+        <source>decoder_id: this decoder has no byte output; use get_decoder_rows.</source>
+        <translation>decoder_id：此解码器没有字节输出；请使用 get_decoder_rows。</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location line="+79"/>
+        <source>output: there is no output &quot;%1&quot;; the outputs are %2.</source>
+        <translation>output：输出 &quot;%1&quot; 不存在；可用输出为 %2。</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>decoder_id: this decoder has no byte output.</source>
+        <translation>decoder_id：此解码器没有字节输出。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>decoder_id: the capture has no decoder with a text output; add one first, for example uart.</source>
+        <translation>decoder_id：此采集中没有带文本输出的解码器；请先添加一个，例如 uart。</translation>
+    </message>
+    <message>
+        <location line="+177"/>
+        <source>channels: there is no logic channel &quot;%1&quot;; the logic channels are %2.</source>
+        <translation>channels：逻辑通道 &quot;%1&quot; 不存在；可用逻辑通道为 %2。</translation>
+    </message>
+    <message>
+        <location line="-1978"/>
         <source>path: the file %1 does not exist.</source>
         <translation>path：文件 %1 不存在。</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+823"/>
         <location line="+15"/>
         <source>The file %1 could not be opened: %2</source>
         <translation>无法打开文件 %1：%2</translation>
@@ -615,7 +775,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>无法读取文件 %1：%2</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+32"/>
         <source>format: &quot;%1&quot; is not an output module; allowed are %2.</source>
         <translation>format：&quot;%1&quot; 不是输出模块；允许的值为 %2。</translation>
     </message>
@@ -625,17 +785,19 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>采集仍在进行中。</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+93"/>
+        <location line="+526"/>
+        <location line="+382"/>
         <source>end_ms: the range must have start_ms of 0 or more and end_ms greater than start_ms.</source>
         <translation>end_ms：范围的 start_ms 必须不小于 0，且 end_ms 必须大于 start_ms。</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="-896"/>
         <source>downsample_ratio: the value must be 1 or more.</source>
         <translation>downsample_ratio：值必须不小于 1。</translation>
     </message>
     <message>
-        <location line="+47"/>
+        <location line="+122"/>
         <source>decoder: &quot;%1&quot; is not an installed decoder.</source>
         <translation>decoder：&quot;%1&quot; 不是已安装的解码器。</translation>
     </message>
@@ -680,33 +842,64 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>无法添加解码器。</translation>
     </message>
     <message>
-        <location line="+28"/>
-        <location line="+28"/>
-        <location line="+117"/>
+        <location line="+50"/>
+        <location line="+29"/>
+        <location line="+121"/>
+        <location line="+54"/>
+        <location line="+113"/>
+        <location line="+92"/>
+        <location line="+69"/>
+        <location line="+36"/>
         <source>This build has no protocol decoder support.</source>
         <translation>此版本不支持协议解码器。</translation>
     </message>
     <message>
-        <location line="-128"/>
-        <location line="+28"/>
+        <location line="-497"/>
+        <location line="+29"/>
         <source>decoder_id: there is no decoder %1 in this capture.</source>
         <translation>decoder_id：此采集中没有解码器 %1。</translation>
     </message>
     <message>
         <location line="+15"/>
+        <location line="+134"/>
         <source>The decoder reported: %1</source>
         <translation>解码器报告：%1</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-133"/>
+        <location line="+129"/>
         <source>The decoder did not finish in time.</source>
         <translation>解码器未能及时完成。</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="-99"/>
         <location line="+46"/>
+        <location line="+326"/>
         <source>path: the file %1 could not be written.</source>
         <translation>path：无法写入文件 %1。</translation>
+    </message>
+</context>
+<context>
+    <name>pv::automation::TokenStore</name>
+    <message>
+        <location filename="../pv/automation/tokenstore.cpp" line="+281"/>
+        <source>The token is valid.</source>
+        <translation>令牌有效。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>An automation token is required: send the header &quot;Authorization: Bearer &lt;token&gt;&quot;. Tokens are created on the Automation page of the Risetime settings.</source>
+        <translation>需要自动化令牌：请发送请求头 &quot;Authorization: Bearer &lt;token&gt;&quot;。令牌在 Risetime 设置的“自动化”页面中创建。</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The Authorization header does not hold a Risetime token (&quot;Bearer rt_...&quot;).</source>
+        <translation>Authorization 请求头中没有 Risetime 令牌 (&quot;Bearer rt_...&quot;)。</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>The token is not valid: it is unknown, disabled or expired.</source>
+        <translation>令牌无效：未知、已禁用或已过期。</translation>
     </message>
 </context>
 <context>
@@ -852,7 +1045,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>校准</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Disconnect all probes before an automatic calibration. After starting it, run a capture; the device calibrates while the capture runs. Save the result in the device when it is done.</source>
         <translation>自动校准前请断开所有探头。启动后运行一次采集，设备会在采集过程中完成校准。完成后请将结果保存到设备中。</translation>
     </message>
@@ -938,25 +1131,25 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::dialogs::Settings</name>
     <message>
-        <location filename="../pv/dialogs/settings.cpp" line="+142"/>
-        <location line="+99"/>
+        <location filename="../pv/dialogs/settings.cpp" line="+144"/>
+        <location line="+100"/>
         <source>General</source>
         <translation>常规</translation>
     </message>
     <message>
-        <location line="-90"/>
+        <location line="-91"/>
         <source>Views</source>
         <translation>显示</translation>
     </message>
     <message>
         <location line="+10"/>
-        <location line="+509"/>
+        <location line="+516"/>
         <source>Decoders</source>
         <translation>解码器</translation>
     </message>
     <message>
-        <location line="-499"/>
-        <location line="+371"/>
+        <location line="-506"/>
+        <location line="+372"/>
         <location line="+14"/>
         <location line="+32"/>
         <location line="+4"/>
@@ -967,12 +1160,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>扩展</translation>
     </message>
     <message>
-        <location line="-435"/>
+        <location line="-436"/>
         <source>Automation</source>
         <translation>自动化</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>About</source>
         <translation></translation>
     </message>
@@ -1195,7 +1388,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+1"/>
         <source>Remove</source>
-        <translation type="unfinished">删除</translation>
+        <translation>删除</translation>
     </message>
     <message>
         <location line="+31"/>
@@ -1269,12 +1462,11 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>删除扩展 %1 及其文件？</translation>
     </message>
     <message>
-        <location line="+16"/>
         <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
-        <translation>自动化服务器允许本机上的其他程序控制 Risetime：开始采集，加载、保存和导出文件。它仅监听回环地址且没有密码；本机任何用户运行的任何程序都可以访问它。更改将在下次启动 Risetime 时生效。</translation>
+        <translation type="vanished">自动化服务器允许本机上的其他程序控制 Risetime：开始采集，加载、保存和导出文件。它仅监听回环地址且没有密码；本机任何用户运行的任何程序都可以访问它。更改将在下次启动 Risetime 时生效。</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+28"/>
         <source>Start the automation server with Risetime</source>
         <translation>随 Risetime 启动自动化服务器</translation>
     </message>
@@ -1284,7 +1476,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>端口</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+30"/>
         <source>Allow configuration of &amp;initial signal state</source>
         <translation>允许配置初始信号状态</translation>
     </message>
@@ -1314,7 +1506,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</translation>
     </message>
     <message>
-        <location line="+209"/>
+        <location line="+215"/>
         <source>You selected a dark theme.
 Should I set the user-adjustable colors to better suit your choice?
 
@@ -1336,12 +1528,22 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
 请注意，Risetime 可能需要重新启动才能正确显示。</translation>
     </message>
     <message>
-        <location line="-214"/>
+        <location line="-220"/>
         <source>GNU GPL, version 3 or later</source>
         <translation></translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-94"/>
+        <source>The automation server lets other programs on this computer, such as AI agents and scripts, control Risetime: start captures, decode, load, save and export files. It listens on the loopback address only. Every request needs one of the tokens below; each token allows only what is ticked for it, and only files in its folder. Starting the server and the port apply when Risetime is started again; token changes apply at once.</source>
+        <translation>自动化服务器允许本机上的其他程序（如 AI 智能体和脚本）控制 Risetime：开始采集、解码，以及加载、保存和导出文件。它仅监听回环地址。每个请求都需要下列令牌之一；每个令牌只允许其已勾选的操作，并且只能访问其文件夹中的文件。服务器启动设置和端口将在下次启动 Risetime 时生效；令牌的更改立即生效。</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>&lt;b&gt;Tokens&lt;/b&gt;</source>
+        <translation>&lt;b&gt;令牌&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location line="+65"/>
         <source>Based on sigrok PulseView,</source>
         <translation>基于 sigrok PulseView，</translation>
     </message>
@@ -1434,7 +1636,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 PulseView可能需要重新启动才能正确显示。</translation>
     </message>
     <message>
-        <location line="+280"/>
+        <location line="+286"/>
         <source>Save Log</source>
         <translation>保存日志</translation>
     </message>
@@ -1485,6 +1687,256 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="+47"/>
         <source>Failed to save session.</source>
         <translation>未能保存会话。</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenEditDialog</name>
+    <message>
+        <location filename="../pv/dialogs/automationtoken.cpp" line="+63"/>
+        <source>New automation token</source>
+        <translation>新建自动化令牌</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Edit automation token</source>
+        <translation>编辑自动化令牌</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>For example: Claude Code, router bring-up</source>
+        <translation>例如：Claude Code、路由器调试</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>read: list devices and captures, read results</source>
+        <translation>read：列出设备和采集，读取结果</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>capture: start and stop captures, add decoders</source>
+        <translation>capture：开始和停止采集，添加解码器</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>files: load, save and export files in the folder</source>
+        <translation>files：在文件夹中加载、保存和导出文件</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Browse...</source>
+        <translation>浏览...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Never</source>
+        <translation>永不</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In 7 days</source>
+        <translation>7 天后</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In 30 days</source>
+        <translation>30 天后</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In 90 days</source>
+        <translation>90 天后</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>On a date</source>
+        <translation>指定日期</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows</source>
+        <translation>允许</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folder</source>
+        <translation>文件夹</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Expires</source>
+        <translation>过期时间</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>File paths given by the holder of this token must lie in the folder.</source>
+        <translation>此令牌持有者提供的文件路径必须位于该文件夹中。</translation>
+    </message>
+    <message>
+        <location line="+67"/>
+        <source>Give the token a name, so you can tell later who uses it.</source>
+        <translation>请为令牌命名，以便日后知道是谁在使用它。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Allow at least one thing.</source>
+        <translation>请至少允许一项。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The folder must be an absolute path.</source>
+        <translation>文件夹必须是绝对路径。</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The expiry date must be in the future.</source>
+        <translation>过期日期必须是将来的日期。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The folder %1 could not be created.</source>
+        <translation>无法创建文件夹 %1。</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Folder for this token&apos;s files</source>
+        <translation>用于此令牌文件的文件夹</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenManager</name>
+    <message>
+        <location line="+94"/>
+        <source>New...</source>
+        <translation>新建...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Edit...</source>
+        <translation>编辑...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Regenerate...</source>
+        <translation>重新生成...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete</source>
+        <translation>删除</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Name</source>
+        <translation>名称</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Token</source>
+        <translation>令牌</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Allows</source>
+        <translation>允许</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folder</source>
+        <translation>文件夹</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Expires</source>
+        <translation>过期时间</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Last used</source>
+        <translation>上次使用</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Enabled</source>
+        <translation>已启用</translation>
+    </message>
+    <message>
+        <location line="+63"/>
+        <source>%1 (this run only)</source>
+        <translation>%1（仅本次运行）</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>expired %1</source>
+        <translation>已于 %1 过期</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+2"/>
+        <source>never</source>
+        <translation>从不</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>command line</source>
+        <translation>命令行</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>Regenerate token</source>
+        <translation>重新生成令牌</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replace the secret of &quot;%1&quot;? Agents that use the current secret can no longer connect.</source>
+        <translation>替换 &quot;%1&quot; 的密钥？使用当前密钥的智能体将无法再连接。</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Delete token</source>
+        <translation>删除令牌</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete &quot;%1&quot;? Agents that use it can no longer connect.</source>
+        <translation>删除 &quot;%1&quot;？使用它的智能体将无法再连接。</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenSecretDialog</name>
+    <message>
+        <location line="-267"/>
+        <source>Automation token &quot;%1&quot;</source>
+        <translation>自动化令牌 &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>&lt;b&gt;Copy the token now.&lt;/b&gt; Risetime keeps only a fingerprint of it and cannot show it again. If it is lost, use Regenerate to replace it.</source>
+        <translation>&lt;b&gt;请立即复制令牌。&lt;/b&gt; Risetime 只保存令牌的指纹，无法再次显示。如果丢失，请使用“重新生成”替换它。</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Agents send it with every request in the header &lt;tt&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/tt&gt;.</source>
+        <translation>智能体在每个请求中通过请求头 &lt;tt&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/tt&gt; 发送它。</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Copy token</source>
+        <translation>复制令牌</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Copy Claude Code command</source>
+        <translation>复制 Claude Code 命令</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy curl example</source>
+        <translation>复制 curl 示例</translation>
     </message>
 </context>
 <context>
@@ -1688,7 +2140,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
 <context>
     <name>pv::subwindows::measure::SubWindow</name>
     <message>
-        <location filename="../pv/subwindows/measure/subwindow.cpp" line="+86"/>
+        <location filename="../pv/subwindows/measure/subwindow.cpp" line="+90"/>
         <source>Rising</source>
         <translation>上升沿</translation>
     </message>
@@ -1718,7 +2170,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <translation>任意</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+18"/>
         <source>Marker distances</source>
         <translation>标记间距</translation>
     </message>
@@ -1727,21 +2179,21 @@ PulseView可能需要重新启动才能正确显示。</translation>
         <location line="+19"/>
         <location line="+23"/>
         <location line="+20"/>
-        <location line="+25"/>
+        <location line="+26"/>
         <source>Add</source>
         <translation>添加</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-87"/>
         <location line="+19"/>
         <location line="+23"/>
         <location line="+20"/>
-        <location line="+25"/>
+        <location line="+26"/>
         <source>Remove</source>
-        <translation type="unfinished">删除</translation>
+        <translation>删除</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-87"/>
         <source>From</source>
         <translation>从</translation>
     </message>
@@ -1808,17 +2260,17 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="-8"/>
         <location line="+8"/>
-        <location line="+18"/>
+        <location line="+19"/>
         <source>Values</source>
         <translation>数值</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-21"/>
         <source>Range between the cursors (Shift-drag)</source>
         <translation>光标之间的范围（Shift+拖动）</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>Extension measurements</source>
         <translation>扩展测量</translation>
     </message>
@@ -2240,7 +2692,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="-13"/>
         <source>Decoder</source>
-        <translation type="unfinished">解码器</translation>
+        <translation>解码器</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2602,7 +3054,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+19"/>
         <source>Confirmation</source>
-        <translation type="unfinished">确认</translation>
+        <translation>确认</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2901,14 +3353,120 @@ PulseView可能需要重新启动才能正确显示。</translation>
 <context>
     <name>pv::views::terminal::View</name>
     <message>
-        <location filename="../pv/views/terminal/view.cpp" line="+84"/>
+        <location filename="../pv/views/terminal/view.cpp" line="+105"/>
+        <source>Timestamps</source>
+        <translation>时间戳</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Follow</source>
+        <translation>跟随</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Wrap</source>
+        <translation>自动换行</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>ASCII</source>
+        <translation>ASCII</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>UTF-8</source>
+        <translation>UTF-8</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Latin-1</source>
+        <translation>Latin-1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hex</source>
+        <translation>Hex</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show colours</source>
+        <translation>显示颜色</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Strip escapes</source>
+        <translation>去除转义序列</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show escapes</source>
+        <translation>显示转义序列</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Terminal escape sequences, such as the colours of a Linux or U-Boot console</source>
+        <translation>终端转义序列，例如 Linux 或 U-Boot 控制台的颜色</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Keep the newest line in view; scrolling up turns it off, the End key turns it on</source>
+        <translation>始终显示最新一行；向上滚动会关闭此功能，按 End 键会开启</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Find (Ctrl+F)</source>
+        <translation>查找 (Ctrl+F)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Source:</source>
         <translation>来源：</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+9"/>
+        <source>Previous</source>
+        <translation>上一个</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Next</source>
+        <translation>下一个</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy all</source>
+        <translation>全部复制</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save as text...</source>
+        <translation>另存为文本...</translation>
+    </message>
+    <message>
+        <location line="+77"/>
         <source>First output of every decoder</source>
         <translation>每个解码器的第一个输出</translation>
+    </message>
+    <message>
+        <location line="+347"/>
+        <location line="+9"/>
+        <source>Save text</source>
+        <translation>保存文本</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <source>Text files (*.txt *.log);;All files (*)</source>
+        <translation>文本文件 (*.txt *.log);;所有文件 (*)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>The file %1 could not be written.</source>
+        <translation>无法写入文件 %1。</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>  Selection: %1 s to %2 s</source>
+        <translation>  选区：%1 s 至 %2 s</translation>
     </message>
 </context>
 <context>
@@ -3269,7 +3827,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
     <message>
         <location line="+8"/>
         <source>Color</source>
-        <translation type="unfinished">颜色</translation>
+        <translation>颜色</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -3308,7 +3866,7 @@ PulseView可能需要重新启动才能正确显示。</translation>
 <context>
     <name>pv::views::trace::LogicSignal</name>
     <message>
-        <location filename="../pv/views/trace/logicsignal.cpp" line="+403"/>
+        <location filename="../pv/views/trace/logicsignal.cpp" line="+409"/>
         <source>Width: %1</source>
         <translation>脉宽：%1</translation>
     </message>
@@ -3867,7 +4425,7 @@ until (condition)
     <message>
         <location line="+1"/>
         <source>Logic</source>
-        <translation type="unfinished">逻辑</translation>
+        <translation>逻辑</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -4046,7 +4604,7 @@ until (condition)
         <translation>每格时间，例如 2 ms</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>Save a screenshot of the view...</source>
         <translation>保存视图截图...</translation>
     </message>

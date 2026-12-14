@@ -153,9 +153,23 @@
         <translation>DreamSourceLab デバイスがデータオーバーフローを報告しました</translation>
     </message>
     <message>
-        <location filename="../main.cpp" line="+484"/>
         <source>Automation on 127.0.0.1:%1</source>
-        <translation>オートメーション 127.0.0.1:%1</translation>
+        <translation type="vanished">オートメーション 127.0.0.1:%1</translation>
+    </message>
+    <message>
+        <location filename="../main.cpp" line="+226"/>
+        <source>Token file %1</source>
+        <translation>トークンファイル %1</translation>
+    </message>
+    <message>
+        <location line="+348"/>
+        <source>Automation on 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;no token&lt;/a&gt; — agents cannot connect</source>
+        <translation>オートメーション 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;トークンなし&lt;/a&gt; — エージェントは接続できません</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Automation on 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;tokens: %2&lt;/a&gt;</source>
+        <translation>オートメーション 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;トークン: %2&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -169,7 +183,7 @@
 <context>
     <name>QObject</name>
     <message>
-        <location filename="../main.cpp" line="-355"/>
+        <location filename="../main.cpp" line="-446"/>
         <source>Stack trace of previous crash:</source>
         <translation></translation>
     </message>
@@ -221,7 +235,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+3"/>
         <source>Trigger</source>
-        <translation type="unfinished">トリガー</translation>
+        <translation>トリガー</translation>
     </message>
     <message>
         <location line="+64"/>
@@ -229,7 +243,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>セッション %1</translation>
     </message>
     <message>
-        <location line="+177"/>
+        <location line="+187"/>
         <source>Create New Session</source>
         <translation>新規セッションを作成</translation>
     </message>
@@ -260,20 +274,34 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>停止</translation>
     </message>
     <message>
-        <location line="+46"/>
-        <location line="+222"/>
-        <location line="+26"/>
+        <location line="+49"/>
+        <source>Controlled by the automation client &quot;%1&quot;</source>
+        <translation>オートメーションクライアント &quot;%1&quot; が制御中</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location line="+7"/>
+        <location line="+23"/>
         <source>Confirmation</source>
         <translation>確認</translation>
     </message>
     <message>
-        <location line="-247"/>
+        <location line="-29"/>
+        <source>This capture is controlled by the automation client &quot;%1&quot;. Closing it ends the capture for that client. Close anyway?</source>
+        <translation>このキャプチャはオートメーションクライアント &quot;%1&quot; によって制御されています。閉じると、そのクライアントのキャプチャは終了します。閉じますか？</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Automation clients control open captures (%1); closing Risetime ends them. Close anyway?</source>
+        <translation>オートメーションクライアントが開いているキャプチャ (%1) を制御しています。Risetime を閉じるとそれらは終了します。閉じますか？</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>There is unsaved data. Close anyway?</source>
         <translation>保存されていないデータがあります。 閉じますか？</translation>
     </message>
     <message>
-        <location line="+222"/>
-        <location line="+26"/>
+        <location line="-19"/>
         <source>This session contains unsaved data. Close it anyway?</source>
         <translation>このセッションには、保存されていないデータが含まれています。 閉じますか？</translation>
     </message>
@@ -286,7 +314,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>デバイスなし</translation>
     </message>
     <message>
-        <location line="+265"/>
+        <location line="+284"/>
         <source>Can&apos;t restore generated signal of unknown type %1 (%2)</source>
         <translation>不明なタイプ%1 (%2)の生成された信号を復元できません</translation>
     </message>
@@ -380,7 +408,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::StoreSession</name>
     <message>
-        <location filename="../pv/storesession.cpp" line="+132"/>
+        <location filename="../pv/storesession.cpp" line="+149"/>
         <source>Can&apos;t save logic channel without data.</source>
         <translation>データなしでロジックチャネルを保存することはできません。</translation>
     </message>
@@ -401,7 +429,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
     <message>
         <location line="+11"/>
-        <location line="+100"/>
+        <location line="+94"/>
         <location line="+12"/>
         <source>Error while saving: </source>
         <translation>保存中のエラー：</translation>
@@ -410,7 +438,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::automation::Commands</name>
     <message>
-        <location filename="../pv/automation/commands.cpp" line="+277"/>
+        <location filename="../pv/automation/commands.cpp" line="+392"/>
         <source>%1: unknown parameter; the command takes none.</source>
         <translation>%1: 不明なパラメータです。このコマンドにパラメータはありません。</translation>
     </message>
@@ -435,17 +463,83 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>%1: &quot;%2&quot; は使用できません。使用できるのは %3 です。</translation>
     </message>
     <message>
-        <location line="+38"/>
+        <location line="+102"/>
         <source>Unknown command %1.</source>
         <translation>不明なコマンド %1 です。</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+6"/>
+        <source>The token &quot;%1&quot; does not have the scope &quot;%2&quot; that %3 needs.</source>
+        <translation>トークン &quot;%1&quot; には、%3 に必要な権限 &quot;%2&quot; がありません。</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Out of memory.</source>
         <translation>メモリが不足しています。</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+2"/>
+        <source>Internal error: %1</source>
+        <translation>内部エラー: %1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>path: the path is empty.</source>
+        <translation>path: パスが空です。</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>path: the folder of the token &quot;%1&quot; (%2) does not exist.</source>
+        <translation>path: トークン &quot;%1&quot; のフォルダー (%2) は存在しません。</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+11"/>
+        <source>path: %1 is outside the folder %2 of the token &quot;%3&quot;.</source>
+        <translation>path: %1 はトークン &quot;%3&quot; のフォルダー %2 の外にあります。</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>path: the folder %1 does not exist.</source>
+        <translation>path: フォルダー %1 は存在しません。</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>path: %1 is a symbolic link; files are not written through links.</source>
+        <translation>path: %1 はシンボリックリンクです。リンクを介してファイルを書き込むことはありません。</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>path: the file %1 exists; pass overwrite: true to replace it.</source>
+        <translation>path: ファイル %1 は既に存在します。置き換えるには overwrite: true を指定してください。</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>path: %1 is a folder.</source>
+        <translation>path: %1 はフォルダーです。</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>capture_id: capture %1 was closed %2 at %3.</source>
+        <translation>capture_id: キャプチャ %1 は %3 に%2閉じられました。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>in the window</source>
+        <translation>ウィンドウで</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>by a client</source>
+        <translation>クライアントによって</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>capture_id: capture %1 belongs to an earlier run of Risetime; this run&apos;s captures start at %2.</source>
+        <translation>capture_id: キャプチャ %1 は以前の Risetime の実行に属しています。今回の実行のキャプチャは %2 から始まります。</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>capture_id: there is no capture %1; no capture is open.</source>
         <translation>capture_id: キャプチャ %1 はありません。開いているキャプチャはありません。</translation>
     </message>
@@ -455,7 +549,17 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>capture_id: キャプチャ %1 はありません。開いているキャプチャは %2 です。</translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+237"/>
+        <source>rescan: the token &quot;%1&quot; does not have the scope &quot;capture&quot; that a rescan needs.</source>
+        <translation>rescan: トークン &quot;%1&quot; には、再スキャンに必要な権限 &quot;capture&quot; がありません。</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>rescan: a capture is running; devices cannot be scanned again until it ends.</source>
+        <translation>rescan: キャプチャが実行中です。終了するまでデバイスを再スキャンできません。</translation>
+    </message>
+    <message>
+        <location line="+64"/>
         <source>%1: there is no channel &quot;%2&quot;; the channels are %3.</source>
         <translation>%1: チャネル &quot;%2&quot; はありません。チャネルは %3 です。</translation>
     </message>
@@ -545,7 +649,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>デバイスはサンプル数 %1 を受け付けません (%2)。</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>trigger.conditions: at least one channel condition is needed; allowed conditions are %1.</source>
         <translation>trigger.conditions: 少なくとも1つのチャネル条件が必要です。使用できる条件は %1 です。</translation>
     </message>
@@ -555,7 +659,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>trigger.conditions: &quot;%1&quot; は %2 には使用できません。使用できるのは %3 です。</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+50"/>
         <source>device_id: there is no device &quot;%1&quot;; no device is connected.</source>
         <translation>device_id: デバイス &quot;%1&quot; はありません。接続されているデバイスはありません。</translation>
     </message>
@@ -575,17 +679,73 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>デバイスを開くことができませんでした。</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+43"/>
+        <source>The capture needs about %1 MB, but the system reports only %2 MB available.</source>
+        <translation>キャプチャには約 %1 MB 必要ですが、システムが報告する空き容量は %2 MB だけです。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
         <source>timeout_ms: the value must be 0 or more.</source>
         <translation>timeout_ms: 値は 0 以上である必要があります。</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+694"/>
+        <source>decoder_id: there is no decoder %1 in this capture; it has none.</source>
+        <translation>decoder_id: このキャプチャにデコーダー %1 はありません。デコーダーはありません。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>decoder_id: there is no decoder %1 in this capture; its decoders are %2.</source>
+        <translation>decoder_id: このキャプチャにデコーダー %1 はありません。デコーダーは %2 です。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>start_ms: the value must be 0 or more.</source>
+        <translation>start_ms: 値は 0 以上である必要があります。</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>offset: the value must be 0 or more.</source>
+        <translation>offset: 値は 0 以上である必要があります。</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>limit: the value must be between 1 and %1.</source>
+        <translation>limit: 値は 1 から %1 の範囲である必要があります。</translation>
+    </message>
+    <message>
+        <location line="+110"/>
+        <source>decoder_id: this decoder has no byte output; use get_decoder_rows.</source>
+        <translation>decoder_id: このデコーダーにはバイト出力がありません。get_decoder_rows を使用してください。</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location line="+79"/>
+        <source>output: there is no output &quot;%1&quot;; the outputs are %2.</source>
+        <translation>output: 出力 &quot;%1&quot; はありません。出力は %2 です。</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>decoder_id: this decoder has no byte output.</source>
+        <translation>decoder_id: このデコーダーにはバイト出力がありません。</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>decoder_id: the capture has no decoder with a text output; add one first, for example uart.</source>
+        <translation>decoder_id: このキャプチャにはテキスト出力を持つデコーダーがありません。先に追加してください (例: uart)。</translation>
+    </message>
+    <message>
+        <location line="+177"/>
+        <source>channels: there is no logic channel &quot;%1&quot;; the logic channels are %2.</source>
+        <translation>channels: ロジックチャネル &quot;%1&quot; はありません。ロジックチャネルは %2 です。</translation>
+    </message>
+    <message>
+        <location line="-1978"/>
         <source>path: the file %1 does not exist.</source>
         <translation>path: ファイル %1 は存在しません。</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+823"/>
         <location line="+15"/>
         <source>The file %1 could not be opened: %2</source>
         <translation>ファイル %1 を開けませんでした：%2</translation>
@@ -607,7 +767,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>ファイル %1 を読み込めませんでした：%2</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+32"/>
         <source>format: &quot;%1&quot; is not an output module; allowed are %2.</source>
         <translation>format: &quot;%1&quot; は出力モジュールではありません。使用できるのは %2 です。</translation>
     </message>
@@ -617,17 +777,19 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>キャプチャはまだ実行中です。</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+93"/>
+        <location line="+526"/>
+        <location line="+382"/>
         <source>end_ms: the range must have start_ms of 0 or more and end_ms greater than start_ms.</source>
         <translation>end_ms: 範囲は start_ms が 0 以上で、end_ms が start_ms より大きい必要があります。</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="-896"/>
         <source>downsample_ratio: the value must be 1 or more.</source>
         <translation>downsample_ratio: 値は 1 以上である必要があります。</translation>
     </message>
     <message>
-        <location line="+47"/>
+        <location line="+122"/>
         <source>decoder: &quot;%1&quot; is not an installed decoder.</source>
         <translation>decoder: &quot;%1&quot; はインストールされているデコーダーではありません。</translation>
     </message>
@@ -672,33 +834,64 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>デコーダーを追加できませんでした。</translation>
     </message>
     <message>
-        <location line="+28"/>
-        <location line="+28"/>
-        <location line="+117"/>
+        <location line="+50"/>
+        <location line="+29"/>
+        <location line="+121"/>
+        <location line="+54"/>
+        <location line="+113"/>
+        <location line="+92"/>
+        <location line="+69"/>
+        <location line="+36"/>
         <source>This build has no protocol decoder support.</source>
         <translation>このビルドはプロトコルデコーダーに対応していません。</translation>
     </message>
     <message>
-        <location line="-128"/>
-        <location line="+28"/>
+        <location line="-497"/>
+        <location line="+29"/>
         <source>decoder_id: there is no decoder %1 in this capture.</source>
         <translation>decoder_id: このキャプチャにデコーダー %1 はありません。</translation>
     </message>
     <message>
         <location line="+15"/>
+        <location line="+134"/>
         <source>The decoder reported: %1</source>
         <translation>デコーダーが報告しました：%1</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-133"/>
+        <location line="+129"/>
         <source>The decoder did not finish in time.</source>
         <translation>デコーダーが時間内に完了しませんでした。</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="-99"/>
         <location line="+46"/>
+        <location line="+326"/>
         <source>path: the file %1 could not be written.</source>
         <translation>path: ファイル %1 に書き込めませんでした。</translation>
+    </message>
+</context>
+<context>
+    <name>pv::automation::TokenStore</name>
+    <message>
+        <location filename="../pv/automation/tokenstore.cpp" line="+281"/>
+        <source>The token is valid.</source>
+        <translation>トークンは有効です。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>An automation token is required: send the header &quot;Authorization: Bearer &lt;token&gt;&quot;. Tokens are created on the Automation page of the Risetime settings.</source>
+        <translation>オートメーショントークンが必要です。ヘッダー &quot;Authorization: Bearer &lt;token&gt;&quot; を送信してください。トークンは Risetime の設定の「オートメーション」ページで作成します。</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The Authorization header does not hold a Risetime token (&quot;Bearer rt_...&quot;).</source>
+        <translation>Authorization ヘッダーに Risetime トークン (&quot;Bearer rt_...&quot;) が含まれていません。</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>The token is not valid: it is unknown, disabled or expired.</source>
+        <translation>トークンが無効です。不明、無効化済み、または期限切れです。</translation>
     </message>
 </context>
 <context>
@@ -844,7 +1037,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>校正</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Disconnect all probes before an automatic calibration. After starting it, run a capture; the device calibrates while the capture runs. Save the result in the device when it is done.</source>
         <translation>自動校正の前にすべてのプローブを外してください。開始後にキャプチャを実行すると、キャプチャ中にデバイスが校正されます。完了したら結果をデバイスに保存してください。</translation>
     </message>
@@ -930,25 +1123,25 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::dialogs::Settings</name>
     <message>
-        <location filename="../pv/dialogs/settings.cpp" line="+142"/>
-        <location line="+99"/>
+        <location filename="../pv/dialogs/settings.cpp" line="+144"/>
+        <location line="+100"/>
         <source>General</source>
         <translation>全般</translation>
     </message>
     <message>
-        <location line="-90"/>
+        <location line="-91"/>
         <source>Views</source>
         <translation>表示</translation>
     </message>
     <message>
         <location line="+10"/>
-        <location line="+509"/>
+        <location line="+516"/>
         <source>Decoders</source>
         <translation>デコーダー</translation>
     </message>
     <message>
-        <location line="-499"/>
-        <location line="+371"/>
+        <location line="-506"/>
+        <location line="+372"/>
         <location line="+14"/>
         <location line="+32"/>
         <location line="+4"/>
@@ -959,12 +1152,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>拡張機能</translation>
     </message>
     <message>
-        <location line="-435"/>
+        <location line="-436"/>
         <source>Automation</source>
         <translation>オートメーション</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>About</source>
         <translation></translation>
     </message>
@@ -1187,7 +1380,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+1"/>
         <source>Remove</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
         <location line="+31"/>
@@ -1261,12 +1454,11 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>拡張機能 %1 とそのファイルを削除しますか？</translation>
     </message>
     <message>
-        <location line="+16"/>
         <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
-        <translation>オートメーションサーバーを使用すると、このコンピューター上の他のプログラムから Risetime を制御できます（キャプチャの開始、ファイルの読み込み、保存、エクスポート）。ループバックアドレスでのみ待ち受け、パスワードはありません。このコンピューターのどのユーザーが実行するどのプログラムからもアクセスできます。変更は Risetime を次回起動したときに適用されます。</translation>
+        <translation type="vanished">オートメーションサーバーを使用すると、このコンピューター上の他のプログラムから Risetime を制御できます（キャプチャの開始、ファイルの読み込み、保存、エクスポート）。ループバックアドレスでのみ待ち受け、パスワードはありません。このコンピューターのどのユーザーが実行するどのプログラムからもアクセスできます。変更は Risetime を次回起動したときに適用されます。</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+28"/>
         <source>Start the automation server with Risetime</source>
         <translation>Risetime と一緒にオートメーションサーバーを起動する</translation>
     </message>
@@ -1276,7 +1468,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>ポート</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+30"/>
         <source>Allow configuration of &amp;initial signal state</source>
         <translation>初期信号状態の構成を許可する(&amp;i)</translation>
     </message>
@@ -1306,7 +1498,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</translation>
     </message>
     <message>
-        <location line="+209"/>
+        <location line="+215"/>
         <source>You selected a dark theme.
 Should I set the user-adjustable colors to better suit your choice?
 
@@ -1328,12 +1520,22 @@ Please keep in mind that Risetime may need a restart to display correctly.</sour
 正しく表示するには、Risetimeを再起動する必要がある場合があることに注意してください。</translation>
     </message>
     <message>
-        <location line="-214"/>
+        <location line="-220"/>
         <source>GNU GPL, version 3 or later</source>
         <translation></translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-94"/>
+        <source>The automation server lets other programs on this computer, such as AI agents and scripts, control Risetime: start captures, decode, load, save and export files. It listens on the loopback address only. Every request needs one of the tokens below; each token allows only what is ticked for it, and only files in its folder. Starting the server and the port apply when Risetime is started again; token changes apply at once.</source>
+        <translation>オートメーションサーバーを使用すると、AI エージェントやスクリプトなど、このコンピューター上の他のプログラムから Risetime を制御できます（キャプチャの開始、デコード、ファイルの読み込み、保存、エクスポート）。ループバックアドレスでのみ待ち受けます。すべてのリクエストには下のいずれかのトークンが必要です。各トークンで許可されるのはチェックされた操作だけで、扱えるのはそのフォルダー内のファイルだけです。サーバーの起動とポートは Risetime を次回起動したときに適用され、トークンの変更はすぐに適用されます。</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>&lt;b&gt;Tokens&lt;/b&gt;</source>
+        <translation>&lt;b&gt;トークン&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location line="+65"/>
         <source>Based on sigrok PulseView,</source>
         <translation>sigrok PulseView をベースにしています。</translation>
     </message>
@@ -1428,7 +1630,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 正しく表示するには、PulseViewを再起動する必要がある場合があることに注意してください。</translation>
     </message>
     <message>
-        <location line="+280"/>
+        <location line="+286"/>
         <source>Save Log</source>
         <translation>ログ保存</translation>
     </message>
@@ -1479,6 +1681,256 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location line="+47"/>
         <source>Failed to save session.</source>
         <translation>セッションの保存に失敗しました。</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenEditDialog</name>
+    <message>
+        <location filename="../pv/dialogs/automationtoken.cpp" line="+63"/>
+        <source>New automation token</source>
+        <translation>新しいオートメーショントークン</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Edit automation token</source>
+        <translation>オートメーショントークンを編集</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>For example: Claude Code, router bring-up</source>
+        <translation>例: Claude Code、ルーターの立ち上げ</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>read: list devices and captures, read results</source>
+        <translation>read: デバイスとキャプチャの一覧表示、結果の読み取り</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>capture: start and stop captures, add decoders</source>
+        <translation>capture: キャプチャの開始と停止、デコーダーの追加</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>files: load, save and export files in the folder</source>
+        <translation>files: フォルダー内のファイルの読み込み、保存、エクスポート</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Browse...</source>
+        <translation>参照...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Never</source>
+        <translation>無期限</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In 7 days</source>
+        <translation>7 日後</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In 30 days</source>
+        <translation>30 日後</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In 90 days</source>
+        <translation>90 日後</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>On a date</source>
+        <translation>日付を指定</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows</source>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folder</source>
+        <translation>フォルダー</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Expires</source>
+        <translation>有効期限</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>File paths given by the holder of this token must lie in the folder.</source>
+        <translation>このトークンの所有者が指定するファイルパスは、このフォルダー内にある必要があります。</translation>
+    </message>
+    <message>
+        <location line="+67"/>
+        <source>Give the token a name, so you can tell later who uses it.</source>
+        <translation>後で誰が使っているかわかるように、トークンに名前を付けてください。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Allow at least one thing.</source>
+        <translation>少なくとも 1 つを許可してください。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The folder must be an absolute path.</source>
+        <translation>フォルダーは絶対パスで指定する必要があります。</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The expiry date must be in the future.</source>
+        <translation>有効期限は未来の日付である必要があります。</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The folder %1 could not be created.</source>
+        <translation>フォルダー %1 を作成できませんでした。</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Folder for this token&apos;s files</source>
+        <translation>このトークンのファイル用フォルダー</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenManager</name>
+    <message>
+        <location line="+94"/>
+        <source>New...</source>
+        <translation>新規...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Edit...</source>
+        <translation>編集...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Regenerate...</source>
+        <translation>再生成...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete</source>
+        <translation>削除</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Name</source>
+        <translation>名前</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Token</source>
+        <translation>トークン</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Allows</source>
+        <translation>許可</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folder</source>
+        <translation>フォルダー</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Expires</source>
+        <translation>有効期限</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Last used</source>
+        <translation>最終使用</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Enabled</source>
+        <translation>有効</translation>
+    </message>
+    <message>
+        <location line="+63"/>
+        <source>%1 (this run only)</source>
+        <translation>%1 (今回の実行のみ)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>expired %1</source>
+        <translation>期限切れ %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+2"/>
+        <source>never</source>
+        <translation>なし</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>command line</source>
+        <translation>コマンドライン</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>Regenerate token</source>
+        <translation>トークンを再生成</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replace the secret of &quot;%1&quot;? Agents that use the current secret can no longer connect.</source>
+        <translation>&quot;%1&quot; のシークレットを置き換えますか？現在のシークレットを使用しているエージェントは接続できなくなります。</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Delete token</source>
+        <translation>トークンを削除</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete &quot;%1&quot;? Agents that use it can no longer connect.</source>
+        <translation>&quot;%1&quot; を削除しますか？これを使用しているエージェントは接続できなくなります。</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenSecretDialog</name>
+    <message>
+        <location line="-267"/>
+        <source>Automation token &quot;%1&quot;</source>
+        <translation>オートメーショントークン &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>&lt;b&gt;Copy the token now.&lt;/b&gt; Risetime keeps only a fingerprint of it and cannot show it again. If it is lost, use Regenerate to replace it.</source>
+        <translation>&lt;b&gt;今すぐトークンをコピーしてください。&lt;/b&gt; Risetime はトークンのフィンガープリントだけを保持するため、再表示できません。紛失した場合は「再生成」で置き換えてください。</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Agents send it with every request in the header &lt;tt&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/tt&gt;.</source>
+        <translation>エージェントはすべてのリクエストで、これをヘッダー &lt;tt&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/tt&gt; に入れて送信します。</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Copy token</source>
+        <translation>トークンをコピー</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Copy Claude Code command</source>
+        <translation>Claude Code コマンドをコピー</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy curl example</source>
+        <translation>curl の例をコピー</translation>
     </message>
 </context>
 <context>
@@ -1682,7 +2134,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 <context>
     <name>pv::subwindows::measure::SubWindow</name>
     <message>
-        <location filename="../pv/subwindows/measure/subwindow.cpp" line="+86"/>
+        <location filename="../pv/subwindows/measure/subwindow.cpp" line="+90"/>
         <source>Rising</source>
         <translation>立ち上がり</translation>
     </message>
@@ -1712,7 +2164,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <translation>任意</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+18"/>
         <source>Marker distances</source>
         <translation>マーカー間距離</translation>
     </message>
@@ -1721,21 +2173,21 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
         <location line="+19"/>
         <location line="+23"/>
         <location line="+20"/>
-        <location line="+25"/>
+        <location line="+26"/>
         <source>Add</source>
         <translation>追加</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-87"/>
         <location line="+19"/>
         <location line="+23"/>
         <location line="+20"/>
-        <location line="+25"/>
+        <location line="+26"/>
         <source>Remove</source>
-        <translation type="unfinished">削除</translation>
+        <translation>削除</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-87"/>
         <source>From</source>
         <translation>開始</translation>
     </message>
@@ -1802,17 +2254,17 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="-8"/>
         <location line="+8"/>
-        <location line="+18"/>
+        <location line="+19"/>
         <source>Values</source>
         <translation>値</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-21"/>
         <source>Range between the cursors (Shift-drag)</source>
         <translation>カーソル間の範囲（Shift+ドラッグ）</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>Extension measurements</source>
         <translation>拡張機能による測定</translation>
     </message>
@@ -2234,7 +2686,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="-13"/>
         <source>Decoder</source>
-        <translation type="unfinished">デコーダー</translation>
+        <translation>デコーダー</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2596,7 +3048,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+19"/>
         <source>Confirmation</source>
-        <translation type="unfinished">確認</translation>
+        <translation>確認</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2895,14 +3347,120 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 <context>
     <name>pv::views::terminal::View</name>
     <message>
-        <location filename="../pv/views/terminal/view.cpp" line="+84"/>
+        <location filename="../pv/views/terminal/view.cpp" line="+105"/>
+        <source>Timestamps</source>
+        <translation>タイムスタンプ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Follow</source>
+        <translation>追従</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Wrap</source>
+        <translation>折り返し</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>ASCII</source>
+        <translation>ASCII</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>UTF-8</source>
+        <translation>UTF-8</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Latin-1</source>
+        <translation>Latin-1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hex</source>
+        <translation>Hex</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show colours</source>
+        <translation>色を表示</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Strip escapes</source>
+        <translation>エスケープを除去</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show escapes</source>
+        <translation>エスケープを表示</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Terminal escape sequences, such as the colours of a Linux or U-Boot console</source>
+        <translation>Linux や U-Boot のコンソールの色などのターミナルエスケープシーケンス</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Keep the newest line in view; scrolling up turns it off, the End key turns it on</source>
+        <translation>最新の行を表示し続けます。上にスクロールするとオフになり、End キーでオンになります</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Find (Ctrl+F)</source>
+        <translation>検索 (Ctrl+F)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Source:</source>
         <translation>ソース:</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+9"/>
+        <source>Previous</source>
+        <translation>前へ</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Next</source>
+        <translation>次へ</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy all</source>
+        <translation>すべてコピー</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save as text...</source>
+        <translation>テキストとして保存...</translation>
+    </message>
+    <message>
+        <location line="+77"/>
         <source>First output of every decoder</source>
         <translation>各デコーダーの最初の出力</translation>
+    </message>
+    <message>
+        <location line="+347"/>
+        <location line="+9"/>
+        <source>Save text</source>
+        <translation>テキストを保存</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <source>Text files (*.txt *.log);;All files (*)</source>
+        <translation>テキストファイル (*.txt *.log);;すべてのファイル (*)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>The file %1 could not be written.</source>
+        <translation>ファイル %1 に書き込めませんでした。</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>  Selection: %1 s to %2 s</source>
+        <translation>  選択範囲: %1 s ～ %2 s</translation>
     </message>
 </context>
 <context>
@@ -3263,7 +3821,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
     <message>
         <location line="+8"/>
         <source>Color</source>
-        <translation type="unfinished">色</translation>
+        <translation>色</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -3302,7 +3860,7 @@ Please keep in mind that PulseView may need a restart to display correctly.</sou
 <context>
     <name>pv::views::trace::LogicSignal</name>
     <message>
-        <location filename="../pv/views/trace/logicsignal.cpp" line="+403"/>
+        <location filename="../pv/views/trace/logicsignal.cpp" line="+409"/>
         <source>Width: %1</source>
         <translation>幅: %1</translation>
     </message>
@@ -4040,7 +4598,7 @@ until (condition)
         <translation>1 div あたりの時間（例：2 ms）</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>Save a screenshot of the view...</source>
         <translation>ビューのスクリーンショットを保存...</translation>
     </message>

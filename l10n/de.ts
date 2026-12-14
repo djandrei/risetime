@@ -164,9 +164,23 @@
         <translation>Das DreamSourceLab-Gerät hat einen Datenüberlauf gemeldet</translation>
     </message>
     <message>
-        <location filename="../main.cpp" line="+484"/>
         <source>Automation on 127.0.0.1:%1</source>
-        <translation>Automatisierung auf 127.0.0.1:%1</translation>
+        <translation type="vanished">Automatisierung auf 127.0.0.1:%1</translation>
+    </message>
+    <message>
+        <location filename="../main.cpp" line="+226"/>
+        <source>Token file %1</source>
+        <translation>Token-Datei %1</translation>
+    </message>
+    <message>
+        <location line="+348"/>
+        <source>Automation on 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;no token&lt;/a&gt; — agents cannot connect</source>
+        <translation>Automatisierung auf 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;kein Token&lt;/a&gt; — Agenten können sich nicht verbinden</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Automation on 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;tokens: %2&lt;/a&gt;</source>
+        <translation>Automatisierung auf 127.0.0.1:%1 · &lt;a href=&quot;tokens&quot;&gt;Tokens: %2&lt;/a&gt;</translation>
     </message>
 </context>
 <context>
@@ -190,7 +204,7 @@
         <translation>Suche nach Geräten, die von Treiber %1 angesprochen werden können...</translation>
     </message>
     <message>
-        <location filename="../main.cpp" line="-355"/>
+        <location filename="../main.cpp" line="-446"/>
         <source>Stack trace of previous crash:</source>
         <translatorcomment>Internal message</translatorcomment>
         <translation></translation>
@@ -235,7 +249,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     <message>
         <location line="+3"/>
         <source>Trigger</source>
-        <translation type="unfinished">Trigger</translation>
+        <translation>Trigger</translation>
     </message>
     <message>
         <location line="+64"/>
@@ -243,7 +257,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Analysesitzung %1</translation>
     </message>
     <message>
-        <location line="+177"/>
+        <location line="+187"/>
         <source>Create New Session</source>
         <translation>Neue Analysesitzung</translation>
     </message>
@@ -263,36 +277,50 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Neu laden</translation>
     </message>
     <message>
-        <location line="+55"/>
-        <location line="+222"/>
-        <location line="+26"/>
+        <location line="+58"/>
+        <source>Controlled by the automation client &quot;%1&quot;</source>
+        <translation>Gesteuert vom Automatisierungs-Client &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <location line="+7"/>
+        <location line="+23"/>
         <source>Confirmation</source>
         <translation>Bestätigung</translation>
     </message>
     <message>
-        <location line="-247"/>
+        <location line="-29"/>
+        <source>This capture is controlled by the automation client &quot;%1&quot;. Closing it ends the capture for that client. Close anyway?</source>
+        <translation>Diese Aufzeichnung wird vom Automatisierungs-Client &quot;%1&quot; gesteuert. Das Schließen beendet die Aufzeichnung für diesen Client. Trotzdem schließen?</translation>
+    </message>
+    <message>
+        <location line="+24"/>
+        <source>Automation clients control open captures (%1); closing Risetime ends them. Close anyway?</source>
+        <translation>Automatisierungs-Clients steuern geöffnete Aufzeichnungen (%1); das Beenden von Risetime beendet sie. Trotzdem beenden?</translation>
+    </message>
+    <message>
+        <location line="+2"/>
         <source>There is unsaved data. Close anyway?</source>
         <translation>Es gibt noch ungespeicherte Daten. Trotzdem beenden?</translation>
     </message>
     <message>
-        <location line="-56"/>
+        <location line="-93"/>
         <location line="+3"/>
         <source>Run</source>
         <translation>Starten</translation>
     </message>
     <message>
-        <location line="-555"/>
+        <location line="-565"/>
         <source>Risetime</source>
         <translation>Risetime</translation>
     </message>
     <message>
-        <location line="+561"/>
+        <location line="+571"/>
         <source>Stop</source>
         <translation>Stoppen</translation>
     </message>
     <message>
-        <location line="+269"/>
-        <location line="+26"/>
+        <location line="+65"/>
         <source>This session contains unsaved data. Close it anyway?</source>
         <translation>Die Daten dieser Analysesitzung wurden nicht gespeichert. Trotzdem schließen?</translation>
     </message>
@@ -300,7 +328,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::Session</name>
     <message>
-        <location filename="../pv/session.cpp" line="+686"/>
+        <location filename="../pv/session.cpp" line="+705"/>
         <source>Failed to select device</source>
         <translation>Fehler beim Auswählen des Gerätes</translation>
     </message>
@@ -320,12 +348,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation type="vanished">Unerwartetes Importformat: %s</translation>
     </message>
     <message>
-        <location line="-585"/>
+        <location line="-604"/>
         <source>No device</source>
         <translation>Kein Gerät</translation>
     </message>
     <message>
-        <location line="+265"/>
+        <location line="+284"/>
         <source>Can&apos;t restore generated signal of unknown type %1 (%2)</source>
         <translation>Generiertes Signal unbekannten Typs %1 (%2) kann nicht wiederhergestellt werden</translation>
     </message>
@@ -404,7 +432,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::StoreSession</name>
     <message>
-        <location filename="../pv/storesession.cpp" line="+132"/>
+        <location filename="../pv/storesession.cpp" line="+149"/>
         <source>Can&apos;t save logic channel without data.</source>
         <translation>Kann Logikkanal nicht speichern, da er keine Daten beinhaltet.</translation>
     </message>
@@ -425,7 +453,7 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
     <message>
         <location line="+11"/>
-        <location line="+100"/>
+        <location line="+94"/>
         <location line="+12"/>
         <source>Error while saving: </source>
         <translation>Fehler beim Speichern: </translation>
@@ -434,7 +462,7 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::automation::Commands</name>
     <message>
-        <location filename="../pv/automation/commands.cpp" line="+277"/>
+        <location filename="../pv/automation/commands.cpp" line="+392"/>
         <source>%1: unknown parameter; the command takes none.</source>
         <translation>%1: Unbekannter Parameter; der Befehl akzeptiert keine Parameter.</translation>
     </message>
@@ -459,17 +487,83 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>%1: &quot;%2&quot; ist nicht erlaubt; erlaubt sind %3.</translation>
     </message>
     <message>
-        <location line="+38"/>
+        <location line="+102"/>
         <source>Unknown command %1.</source>
         <translation>Unbekannter Befehl %1.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="+6"/>
+        <source>The token &quot;%1&quot; does not have the scope &quot;%2&quot; that %3 needs.</source>
+        <translation>Das Token &quot;%1&quot; hat nicht die Berechtigung &quot;%2&quot;, die %3 benötigt.</translation>
+    </message>
+    <message>
+        <location line="+19"/>
         <source>Out of memory.</source>
         <translation>Nicht genügend Arbeitsspeicher vorhanden.</translation>
     </message>
     <message>
-        <location line="+48"/>
+        <location line="+2"/>
+        <source>Internal error: %1</source>
+        <translation>Interner Fehler: %1</translation>
+    </message>
+    <message>
+        <location line="+19"/>
+        <source>path: the path is empty.</source>
+        <translation>path: Der Pfad ist leer.</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>path: the folder of the token &quot;%1&quot; (%2) does not exist.</source>
+        <translation>path: Der Ordner des Tokens &quot;%1&quot; (%2) existiert nicht.</translation>
+    </message>
+    <message>
+        <location line="+14"/>
+        <location line="+11"/>
+        <source>path: %1 is outside the folder %2 of the token &quot;%3&quot;.</source>
+        <translation>path: %1 liegt außerhalb des Ordners %2 des Tokens &quot;%3&quot;.</translation>
+    </message>
+    <message>
+        <location line="-3"/>
+        <source>path: the folder %1 does not exist.</source>
+        <translation>path: Der Ordner %1 existiert nicht.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>path: %1 is a symbolic link; files are not written through links.</source>
+        <translation>path: %1 ist ein symbolischer Link; Dateien werden nicht über Links geschrieben.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>path: the file %1 exists; pass overwrite: true to replace it.</source>
+        <translation>path: Die Datei %1 existiert bereits; overwrite: true übergeben, um sie zu ersetzen.</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>path: %1 is a folder.</source>
+        <translation>path: %1 ist ein Ordner.</translation>
+    </message>
+    <message>
+        <location line="+46"/>
+        <source>capture_id: capture %1 was closed %2 at %3.</source>
+        <translation>capture_id: Die Aufzeichnung %1 wurde um %3 %2 geschlossen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>in the window</source>
+        <translation>im Fenster</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>by a client</source>
+        <translation>von einem Client</translation>
+    </message>
+    <message>
+        <location line="+6"/>
+        <source>capture_id: capture %1 belongs to an earlier run of Risetime; this run&apos;s captures start at %2.</source>
+        <translation>capture_id: Die Aufzeichnung %1 gehört zu einem früheren Lauf von Risetime; die Aufzeichnungen dieses Laufs beginnen bei %2.</translation>
+    </message>
+    <message>
+        <location line="+11"/>
         <source>capture_id: there is no capture %1; no capture is open.</source>
         <translation>capture_id: Es gibt keine Aufzeichnung %1; es ist keine Aufzeichnung geöffnet.</translation>
     </message>
@@ -479,7 +573,17 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>capture_id: Es gibt keine Aufzeichnung %1; geöffnete Aufzeichnungen sind %2.</translation>
     </message>
     <message>
-        <location line="+112"/>
+        <location line="+237"/>
+        <source>rescan: the token &quot;%1&quot; does not have the scope &quot;capture&quot; that a rescan needs.</source>
+        <translation>rescan: Das Token &quot;%1&quot; hat nicht die Berechtigung &quot;capture&quot;, die eine erneute Gerätesuche benötigt.</translation>
+    </message>
+    <message>
+        <location line="+10"/>
+        <source>rescan: a capture is running; devices cannot be scanned again until it ends.</source>
+        <translation>rescan: Eine Aufzeichnung läuft; Geräte können erst nach ihrem Ende erneut gesucht werden.</translation>
+    </message>
+    <message>
+        <location line="+64"/>
         <source>%1: there is no channel &quot;%2&quot;; the channels are %3.</source>
         <translation>%1: Es gibt keinen Kanal &quot;%2&quot;; die Kanäle sind %3.</translation>
     </message>
@@ -569,7 +673,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Das Gerät akzeptiert die Sample-Anzahl %1 nicht (%2).</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>trigger.conditions: at least one channel condition is needed; allowed conditions are %1.</source>
         <translation>trigger.conditions: Es wird mindestens eine Kanalbedingung benötigt; erlaubte Bedingungen sind %1.</translation>
     </message>
@@ -579,7 +683,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>trigger.conditions: &quot;%1&quot; ist für %2 nicht erlaubt; erlaubt sind %3.</translation>
     </message>
     <message>
-        <location line="+35"/>
+        <location line="+50"/>
         <source>device_id: there is no device &quot;%1&quot;; no device is connected.</source>
         <translation>device_id: Es gibt kein Gerät &quot;%1&quot;; es ist kein Gerät verbunden.</translation>
     </message>
@@ -599,17 +703,73 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Das Gerät konnte nicht geöffnet werden.</translation>
     </message>
     <message>
-        <location line="+53"/>
+        <location line="+43"/>
+        <source>The capture needs about %1 MB, but the system reports only %2 MB available.</source>
+        <translation>Die Aufzeichnung benötigt etwa %1 MB, aber das System meldet nur %2 MB verfügbar.</translation>
+    </message>
+    <message>
+        <location line="+59"/>
         <source>timeout_ms: the value must be 0 or more.</source>
         <translation>timeout_ms: Der Wert muss 0 oder größer sein.</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+694"/>
+        <source>decoder_id: there is no decoder %1 in this capture; it has none.</source>
+        <translation>decoder_id: In dieser Aufzeichnung gibt es keinen Protokolldekoder %1; sie hat keine.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>decoder_id: there is no decoder %1 in this capture; its decoders are %2.</source>
+        <translation>decoder_id: In dieser Aufzeichnung gibt es keinen Protokolldekoder %1; ihre Protokolldekoder sind %2.</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>start_ms: the value must be 0 or more.</source>
+        <translation>start_ms: Der Wert muss 0 oder größer sein.</translation>
+    </message>
+    <message>
+        <location line="+13"/>
+        <source>offset: the value must be 0 or more.</source>
+        <translation>offset: Der Wert muss 0 oder größer sein.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>limit: the value must be between 1 and %1.</source>
+        <translation>limit: Der Wert muss zwischen 1 und %1 liegen.</translation>
+    </message>
+    <message>
+        <location line="+110"/>
+        <source>decoder_id: this decoder has no byte output; use get_decoder_rows.</source>
+        <translation>decoder_id: Dieser Protokolldekoder hat keine Byte-Ausgabe; stattdessen get_decoder_rows verwenden.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <location line="+79"/>
+        <source>output: there is no output &quot;%1&quot;; the outputs are %2.</source>
+        <translation>output: Es gibt keine Ausgabe &quot;%1&quot;; die Ausgaben sind %2.</translation>
+    </message>
+    <message>
+        <location line="-1"/>
+        <source>decoder_id: this decoder has no byte output.</source>
+        <translation>decoder_id: Dieser Protokolldekoder hat keine Byte-Ausgabe.</translation>
+    </message>
+    <message>
+        <location line="+59"/>
+        <source>decoder_id: the capture has no decoder with a text output; add one first, for example uart.</source>
+        <translation>decoder_id: Die Aufzeichnung hat keinen Protokolldekoder mit Textausgabe; zuerst einen hinzufügen, zum Beispiel uart.</translation>
+    </message>
+    <message>
+        <location line="+177"/>
+        <source>channels: there is no logic channel &quot;%1&quot;; the logic channels are %2.</source>
+        <translation>channels: Es gibt keinen Logikkanal &quot;%1&quot;; die Logikkanäle sind %2.</translation>
+    </message>
+    <message>
+        <location line="-1978"/>
         <source>path: the file %1 does not exist.</source>
         <translation>path: Die Datei %1 existiert nicht.</translation>
     </message>
     <message>
-        <location line="+22"/>
+        <location line="+823"/>
         <location line="+15"/>
         <source>The file %1 could not be opened: %2</source>
         <translation>Die Datei %1 konnte nicht geöffnet werden: %2</translation>
@@ -631,7 +791,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Die Datei %1 konnte nicht gelesen werden: %2</translation>
     </message>
     <message>
-        <location line="+29"/>
+        <location line="+32"/>
         <source>format: &quot;%1&quot; is not an output module; allowed are %2.</source>
         <translation>format: &quot;%1&quot; ist kein Exportmodul; erlaubt sind %2.</translation>
     </message>
@@ -641,17 +801,19 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Die Aufzeichnung läuft noch.</translation>
     </message>
     <message>
-        <location line="+66"/>
+        <location line="+93"/>
+        <location line="+526"/>
+        <location line="+382"/>
         <source>end_ms: the range must have start_ms of 0 or more and end_ms greater than start_ms.</source>
         <translation>end_ms: Für den Bereich muss start_ms 0 oder größer und end_ms größer als start_ms sein.</translation>
     </message>
     <message>
-        <location line="+12"/>
+        <location line="-896"/>
         <source>downsample_ratio: the value must be 1 or more.</source>
         <translation>downsample_ratio: Der Wert muss 1 oder größer sein.</translation>
     </message>
     <message>
-        <location line="+47"/>
+        <location line="+122"/>
         <source>decoder: &quot;%1&quot; is not an installed decoder.</source>
         <translation>decoder: &quot;%1&quot; ist kein installierter Protokolldekoder.</translation>
     </message>
@@ -696,33 +858,64 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Der Protokolldekoder konnte nicht hinzugefügt werden.</translation>
     </message>
     <message>
-        <location line="+28"/>
-        <location line="+28"/>
-        <location line="+117"/>
+        <location line="+50"/>
+        <location line="+29"/>
+        <location line="+121"/>
+        <location line="+54"/>
+        <location line="+113"/>
+        <location line="+92"/>
+        <location line="+69"/>
+        <location line="+36"/>
         <source>This build has no protocol decoder support.</source>
         <translation>Diese Programmversion enthält keine Unterstützung für Protokolldekoder.</translation>
     </message>
     <message>
-        <location line="-128"/>
-        <location line="+28"/>
+        <location line="-497"/>
+        <location line="+29"/>
         <source>decoder_id: there is no decoder %1 in this capture.</source>
         <translation>decoder_id: In dieser Aufzeichnung gibt es keinen Protokolldekoder %1.</translation>
     </message>
     <message>
         <location line="+15"/>
+        <location line="+134"/>
         <source>The decoder reported: %1</source>
         <translation>Der Protokolldekoder meldete: %1</translation>
     </message>
     <message>
-        <location line="+1"/>
+        <location line="-133"/>
+        <location line="+129"/>
         <source>The decoder did not finish in time.</source>
         <translation>Der Protokolldekoder wurde nicht rechtzeitig fertig.</translation>
     </message>
     <message>
-        <location line="+27"/>
+        <location line="-99"/>
         <location line="+46"/>
+        <location line="+326"/>
         <source>path: the file %1 could not be written.</source>
         <translation>path: Die Datei %1 konnte nicht geschrieben werden.</translation>
+    </message>
+</context>
+<context>
+    <name>pv::automation::TokenStore</name>
+    <message>
+        <location filename="../pv/automation/tokenstore.cpp" line="+281"/>
+        <source>The token is valid.</source>
+        <translation>Das Token ist gültig.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>An automation token is required: send the header &quot;Authorization: Bearer &lt;token&gt;&quot;. Tokens are created on the Automation page of the Risetime settings.</source>
+        <translation>Ein Automatisierungs-Token ist erforderlich: den Header &quot;Authorization: Bearer &lt;token&gt;&quot; senden. Tokens werden auf der Seite Automatisierung der Risetime-Einstellungen erstellt.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>The Authorization header does not hold a Risetime token (&quot;Bearer rt_...&quot;).</source>
+        <translation>Der Authorization-Header enthält kein Risetime-Token (&quot;Bearer rt_...&quot;).</translation>
+    </message>
+    <message>
+        <location line="+7"/>
+        <source>The token is not valid: it is unknown, disabled or expired.</source>
+        <translation>Das Token ist ungültig: Es ist unbekannt, deaktiviert oder abgelaufen.</translation>
     </message>
 </context>
 <context>
@@ -868,7 +1061,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Kalibrierung</translation>
     </message>
     <message>
-        <location line="+4"/>
+        <location line="+5"/>
         <source>Disconnect all probes before an automatic calibration. After starting it, run a capture; the device calibrates while the capture runs. Save the result in the device when it is done.</source>
         <translation>Vor einer automatischen Kalibrierung alle Tastköpfe abziehen. Nach dem Start eine Aufzeichnung ausführen; das Gerät kalibriert, während die Aufzeichnung läuft. Danach das Ergebnis im Gerät speichern.</translation>
     </message>
@@ -954,25 +1147,25 @@ A human-readable form has been saved to disk and was written to the log. You may
 <context>
     <name>pv::dialogs::Settings</name>
     <message>
-        <location filename="../pv/dialogs/settings.cpp" line="+142"/>
-        <location line="+99"/>
+        <location filename="../pv/dialogs/settings.cpp" line="+144"/>
+        <location line="+100"/>
         <source>General</source>
         <translation>Allgemein</translation>
     </message>
     <message>
-        <location line="-90"/>
+        <location line="-91"/>
         <source>Views</source>
         <translation>Ansichten</translation>
     </message>
     <message>
         <location line="+10"/>
-        <location line="+509"/>
+        <location line="+516"/>
         <source>Decoders</source>
         <translation>Protokolldekoder</translation>
     </message>
     <message>
-        <location line="-499"/>
-        <location line="+371"/>
+        <location line="-506"/>
+        <location line="+372"/>
         <location line="+14"/>
         <location line="+32"/>
         <location line="+4"/>
@@ -983,12 +1176,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Erweiterungen</translation>
     </message>
     <message>
-        <location line="-435"/>
+        <location line="-436"/>
         <source>Automation</source>
         <translation>Automatisierung</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>About</source>
         <translation>Programmdetails</translation>
     </message>
@@ -1294,11 +1487,15 @@ A human-readable form has been saved to disk and was written to the log. You may
     </message>
     <message>
         <location line="+16"/>
-        <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
-        <translation>Über den Automatisierungsserver können andere Programme auf diesem Computer Risetime steuern: Aufzeichnungen starten, Dateien laden, speichern und exportieren. Er lauscht nur auf der Loopback-Adresse und hat kein Passwort; jedes Programm, das von einem beliebigen Benutzer dieses Computers ausgeführt wird, kann ihn erreichen. Änderungen werden beim nächsten Start von Risetime wirksam.</translation>
+        <source>The automation server lets other programs on this computer, such as AI agents and scripts, control Risetime: start captures, decode, load, save and export files. It listens on the loopback address only. Every request needs one of the tokens below; each token allows only what is ticked for it, and only files in its folder. Starting the server and the port apply when Risetime is started again; token changes apply at once.</source>
+        <translation>Über den Automatisierungsserver können andere Programme auf diesem Computer, etwa KI-Agenten und Skripte, Risetime steuern: Aufzeichnungen starten, dekodieren, Dateien laden, speichern und exportieren. Er lauscht nur auf der Loopback-Adresse. Jede Anfrage benötigt eines der unten aufgeführten Tokens; jedes Token erlaubt nur, was dafür angehakt ist, und nur Dateien in seinem Ordner. Das Starten des Servers und der Port werden beim nächsten Start von Risetime wirksam; Änderungen an Tokens sofort.</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <source>The automation server lets other programs on this computer control Risetime: start captures, load, save and export files. It listens on the loopback address only and has no password; any program run by any user of this computer can reach it. Changes apply when Risetime is started again.</source>
+        <translation type="vanished">Über den Automatisierungsserver können andere Programme auf diesem Computer Risetime steuern: Aufzeichnungen starten, Dateien laden, speichern und exportieren. Er lauscht nur auf der Loopback-Adresse und hat kein Passwort; jedes Programm, das von einem beliebigen Benutzer dieses Computers ausgeführt wird, kann ihn erreichen. Änderungen werden beim nächsten Start von Risetime wirksam.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
         <source>Start the automation server with Risetime</source>
         <translation>Automatisierungsserver zusammen mit Risetime starten</translation>
     </message>
@@ -1308,7 +1505,12 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>Port</translation>
     </message>
     <message>
-        <location line="+26"/>
+        <location line="+3"/>
+        <source>&lt;b&gt;Tokens&lt;/b&gt;</source>
+        <translation>&lt;b&gt;Tokens&lt;/b&gt;</translation>
+    </message>
+    <message>
+        <location line="+27"/>
         <source>Allow configuration of &amp;initial signal state</source>
         <translation>&amp;Initialzustände von Signalen konfigurierbar machen</translation>
     </message>
@@ -1338,7 +1540,7 @@ A human-readable form has been saved to disk and was written to the log. You may
         <translation>%1&lt;br /&gt;%2 &lt;a href=&quot;https://%3&quot;&gt;%3&lt;/a&gt;</translation>
     </message>
     <message>
-        <location line="+209"/>
+        <location line="+215"/>
         <source>You selected a dark theme.
 Should I set the user-adjustable colors to better suit your choice?
 
@@ -1372,7 +1574,7 @@ Bitte beachten, dass Risetime eventuell neu gestartet werden muss, um korrekt da
         <translation type="vanished">%1: Längste Beschreibung des dekodierten Wertes; %a: Alle Beschreibungen des dekodierten Wertes</translation>
     </message>
     <message>
-        <location line="-214"/>
+        <location line="-220"/>
         <source>GNU GPL, version 3 or later</source>
         <translation>GNU GPL, Version 3 oder neuer</translation>
     </message>
@@ -1472,7 +1674,7 @@ Sollen die benutzerspezifischen Farben entsprechend angepasst werden, damit sie 
 Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles korrekt angezeigt wird.</translation>
     </message>
     <message>
-        <location line="+280"/>
+        <location line="+286"/>
         <source>Save Log</source>
         <translation>Log speichern</translation>
     </message>
@@ -1523,6 +1725,256 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
         <location line="+47"/>
         <source>Failed to save session.</source>
         <translation>Beim Speichern trat ein Fehler auf.</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenEditDialog</name>
+    <message>
+        <location filename="../pv/dialogs/automationtoken.cpp" line="+63"/>
+        <source>New automation token</source>
+        <translation>Neues Automatisierungs-Token</translation>
+    </message>
+    <message>
+        <location line="+11"/>
+        <source>Edit automation token</source>
+        <translation>Automatisierungs-Token bearbeiten</translation>
+    </message>
+    <message>
+        <location line="+16"/>
+        <source>For example: Claude Code, router bring-up</source>
+        <translation>Zum Beispiel: Claude Code, Router-Inbetriebnahme</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>read: list devices and captures, read results</source>
+        <translation>read: Geräte und Aufzeichnungen auflisten, Ergebnisse lesen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>capture: start and stop captures, add decoders</source>
+        <translation>capture: Aufzeichnungen starten und stoppen, Protokolldekoder hinzufügen</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>files: load, save and export files in the folder</source>
+        <translation>files: Dateien im Ordner laden, speichern und exportieren</translation>
+    </message>
+    <message>
+        <location line="+5"/>
+        <source>Browse...</source>
+        <translation>Durchsuchen...</translation>
+    </message>
+    <message>
+        <location line="+8"/>
+        <source>Never</source>
+        <translation>Nie</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In 7 days</source>
+        <translation>In 7 Tagen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>In 30 days</source>
+        <translation>In 30 Tagen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>In 90 days</source>
+        <translation>In 90 Tagen</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>On a date</source>
+        <translation>An einem Datum</translation>
+    </message>
+    <message>
+        <location line="+23"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Allows</source>
+        <translation>Erlaubt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folder</source>
+        <translation>Ordner</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Expires</source>
+        <translation>Läuft ab</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>File paths given by the holder of this token must lie in the folder.</source>
+        <translation>Dateipfade, die der Inhaber dieses Tokens angibt, müssen im Ordner liegen.</translation>
+    </message>
+    <message>
+        <location line="+67"/>
+        <source>Give the token a name, so you can tell later who uses it.</source>
+        <translation>Dem Token einen Namen geben, damit später erkennbar ist, wer es verwendet.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Allow at least one thing.</source>
+        <translation>Mindestens eine Sache erlauben.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The folder must be an absolute path.</source>
+        <translation>Der Ordner muss ein absoluter Pfad sein.</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>The expiry date must be in the future.</source>
+        <translation>Das Ablaufdatum muss in der Zukunft liegen.</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>The folder %1 could not be created.</source>
+        <translation>Der Ordner %1 konnte nicht erstellt werden.</translation>
+    </message>
+    <message>
+        <location line="+20"/>
+        <source>Folder for this token&apos;s files</source>
+        <translation>Ordner für die Dateien dieses Tokens</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenManager</name>
+    <message>
+        <location line="+94"/>
+        <source>New...</source>
+        <translation>Neu...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Edit...</source>
+        <translation>Bearbeiten...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Regenerate...</source>
+        <translation>Neu erzeugen...</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete</source>
+        <translation>Löschen</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Name</source>
+        <translation>Name</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Token</source>
+        <translation>Token</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Allows</source>
+        <translation>Erlaubt</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Folder</source>
+        <translation>Ordner</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Expires</source>
+        <translation>Läuft ab</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Last used</source>
+        <translation>Zuletzt verwendet</translation>
+    </message>
+    <message>
+        <location line="+0"/>
+        <source>Enabled</source>
+        <translation>Aktiviert</translation>
+    </message>
+    <message>
+        <location line="+63"/>
+        <source>%1 (this run only)</source>
+        <translation>%1 (nur dieser Lauf)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>expired %1</source>
+        <translation>abgelaufen %1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <location line="+2"/>
+        <source>never</source>
+        <translation>nie</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>command line</source>
+        <translation>Kommandozeile</translation>
+    </message>
+    <message>
+        <location line="+84"/>
+        <source>Regenerate token</source>
+        <translation>Token neu erzeugen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Replace the secret of &quot;%1&quot;? Agents that use the current secret can no longer connect.</source>
+        <translation>Das Geheimnis von &quot;%1&quot; ersetzen? Agenten, die das aktuelle Geheimnis verwenden, können sich dann nicht mehr verbinden.</translation>
+    </message>
+    <message>
+        <location line="+15"/>
+        <source>Delete token</source>
+        <translation>Token löschen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Delete &quot;%1&quot;? Agents that use it can no longer connect.</source>
+        <translation>&quot;%1&quot; löschen? Agenten, die es verwenden, können sich dann nicht mehr verbinden.</translation>
+    </message>
+</context>
+<context>
+    <name>pv::dialogs::TokenSecretDialog</name>
+    <message>
+        <location line="-267"/>
+        <source>Automation token &quot;%1&quot;</source>
+        <translation>Automatisierungs-Token &quot;%1&quot;</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>&lt;b&gt;Copy the token now.&lt;/b&gt; Risetime keeps only a fingerprint of it and cannot show it again. If it is lost, use Regenerate to replace it.</source>
+        <translation>&lt;b&gt;Kopieren Sie das Token jetzt.&lt;/b&gt; Risetime speichert nur einen Fingerabdruck davon und kann es nicht erneut anzeigen. Geht es verloren, ersetzen Sie es mit „Neu erzeugen“.</translation>
+    </message>
+    <message>
+        <location line="+12"/>
+        <source>Agents send it with every request in the header &lt;tt&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/tt&gt;.</source>
+        <translation>Agenten senden es bei jeder Anfrage im Header &lt;tt&gt;Authorization: Bearer &amp;lt;token&amp;gt;&lt;/tt&gt;.</translation>
+    </message>
+    <message>
+        <location line="+4"/>
+        <source>Copy token</source>
+        <translation>Token kopieren</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Copy Claude Code command</source>
+        <translation>Claude-Code-Befehl kopieren</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy curl example</source>
+        <translation>curl-Beispiel kopieren</translation>
     </message>
 </context>
 <context>
@@ -1731,7 +2183,7 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
 <context>
     <name>pv::subwindows::measure::SubWindow</name>
     <message>
-        <location filename="../pv/subwindows/measure/subwindow.cpp" line="+86"/>
+        <location filename="../pv/subwindows/measure/subwindow.cpp" line="+90"/>
         <source>Rising</source>
         <translation>Steigend</translation>
     </message>
@@ -1761,7 +2213,7 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
         <translation>beliebig</translation>
     </message>
     <message>
-        <location line="+9"/>
+        <location line="+18"/>
         <source>Marker distances</source>
         <translation>Markierungsabstände</translation>
     </message>
@@ -1770,21 +2222,21 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
         <location line="+19"/>
         <location line="+23"/>
         <location line="+20"/>
-        <location line="+25"/>
+        <location line="+26"/>
         <source>Add</source>
         <translation>Hinzufügen</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-87"/>
         <location line="+19"/>
         <location line="+23"/>
         <location line="+20"/>
-        <location line="+25"/>
+        <location line="+26"/>
         <source>Remove</source>
         <translation>Entfernen</translation>
     </message>
     <message>
-        <location line="-86"/>
+        <location line="-87"/>
         <source>From</source>
         <translation>Von</translation>
     </message>
@@ -1851,17 +2303,17 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
     <message>
         <location line="-8"/>
         <location line="+8"/>
-        <location line="+18"/>
+        <location line="+19"/>
         <source>Values</source>
         <translation>Werte</translation>
     </message>
     <message>
-        <location line="-20"/>
+        <location line="-21"/>
         <source>Range between the cursors (Shift-drag)</source>
         <translation>Bereich zwischen den Auswahl-Markierern (Umschalt+Ziehen)</translation>
     </message>
     <message>
-        <location line="+8"/>
+        <location line="+9"/>
         <source>Extension measurements</source>
         <translation>Messungen aus Erweiterungen</translation>
     </message>
@@ -2283,7 +2735,7 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
     <message>
         <location line="-13"/>
         <source>Decoder</source>
-        <translation type="unfinished">Dekoder</translation>
+        <translation>Dekoder</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2649,7 +3101,7 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
     <message>
         <location line="+19"/>
         <source>Confirmation</source>
-        <translation type="unfinished">Bestätigung</translation>
+        <translation>Bestätigung</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -2996,14 +3448,120 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
 <context>
     <name>pv::views::terminal::View</name>
     <message>
-        <location filename="../pv/views/terminal/view.cpp" line="+84"/>
+        <location filename="../pv/views/terminal/view.cpp" line="+105"/>
+        <source>Timestamps</source>
+        <translation>Zeitstempel</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Follow</source>
+        <translation>Folgen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Wrap</source>
+        <translation>Umbrechen</translation>
+    </message>
+    <message>
+        <location line="+30"/>
+        <source>ASCII</source>
+        <translation>ASCII</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>UTF-8</source>
+        <translation>UTF-8</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Latin-1</source>
+        <translation>Latin-1</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Hex</source>
+        <translation>Hex</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show colours</source>
+        <translation>Farben anzeigen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Strip escapes</source>
+        <translation>Escape-Sequenzen entfernen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Show escapes</source>
+        <translation>Escape-Sequenzen anzeigen</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Terminal escape sequences, such as the colours of a Linux or U-Boot console</source>
+        <translation>Terminal-Escape-Sequenzen, etwa die Farben einer Linux- oder U-Boot-Konsole</translation>
+    </message>
+    <message>
+        <location line="+3"/>
+        <source>Keep the newest line in view; scrolling up turns it off, the End key turns it on</source>
+        <translation>Die neueste Zeile sichtbar halten; Hochscrollen schaltet es aus, die Ende-Taste schaltet es ein</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Find (Ctrl+F)</source>
+        <translation>Suchen (Strg+F)</translation>
+    </message>
+    <message>
+        <location line="+8"/>
         <source>Source:</source>
         <translation>Quelle:</translation>
     </message>
     <message>
-        <location line="+41"/>
+        <location line="+9"/>
+        <source>Previous</source>
+        <translation>Vorheriges</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Next</source>
+        <translation>Nächstes</translation>
+    </message>
+    <message>
+        <location line="+2"/>
+        <source>Copy all</source>
+        <translation>Alles kopieren</translation>
+    </message>
+    <message>
+        <location line="+1"/>
+        <source>Save as text...</source>
+        <translation>Als Text speichern...</translation>
+    </message>
+    <message>
+        <location line="+77"/>
         <source>First output of every decoder</source>
         <translation>Erste Ausgabe jedes Dekoders</translation>
+    </message>
+    <message>
+        <location line="+347"/>
+        <location line="+9"/>
+        <source>Save text</source>
+        <translation>Text speichern</translation>
+    </message>
+    <message>
+        <location line="-8"/>
+        <source>Text files (*.txt *.log);;All files (*)</source>
+        <translation>Textdateien (*.txt *.log);;Alle Dateien (*)</translation>
+    </message>
+    <message>
+        <location line="+9"/>
+        <source>The file %1 could not be written.</source>
+        <translation>Die Datei %1 konnte nicht geschrieben werden.</translation>
+    </message>
+    <message>
+        <location line="+17"/>
+        <source>  Selection: %1 s to %2 s</source>
+        <translation>  Auswahl: %1 s bis %2 s</translation>
     </message>
 </context>
 <context>
@@ -3364,7 +3922,7 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
     <message>
         <location line="+8"/>
         <source>Color</source>
-        <translation type="unfinished">Farbe</translation>
+        <translation>Farbe</translation>
     </message>
     <message>
         <location line="+6"/>
@@ -3403,7 +3961,7 @@ Bei einer Änderung benötigt PulseView eventuell einen Neustart, damit alles ko
 <context>
     <name>pv::views::trace::LogicSignal</name>
     <message>
-        <location filename="../pv/views/trace/logicsignal.cpp" line="+403"/>
+        <location filename="../pv/views/trace/logicsignal.cpp" line="+409"/>
         <source>Width: %1</source>
         <translation>Breite: %1</translation>
     </message>
@@ -3962,7 +4520,7 @@ until (condition)
     <message>
         <location line="+1"/>
         <source>Logic</source>
-        <translation type="unfinished">Logik</translation>
+        <translation>Logik</translation>
     </message>
     <message>
         <location line="+1"/>
@@ -4141,7 +4699,7 @@ until (condition)
         <translation>Zeit pro Unterteilung, zum Beispiel 2 ms</translation>
     </message>
     <message>
-        <location line="+10"/>
+        <location line="+11"/>
         <source>Save a screenshot of the view...</source>
         <translation>Screenshot der Ansicht speichern...</translation>
     </message>
@@ -4216,7 +4774,7 @@ until (condition)
     <message>
         <location line="+641"/>
         <source>Create marker here</source>
-        <translation type="unfinished">Hier neue Markierung anlegen</translation>
+        <translation>Hier neue Markierung anlegen</translation>
     </message>
 </context>
 <context>
