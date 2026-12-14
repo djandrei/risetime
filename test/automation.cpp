@@ -2402,6 +2402,10 @@ BOOST_AUTO_TEST_CASE(Encodings)
 		QString::fromUtf8("\xe2\x82\xac \\xED\\xA0\\x80 \xf0\x9f\x98\x80"));
 	BOOST_CHECK(bytes_to_text(bytes_of("a\rb\nc\r\nd\x7f\x01\t"),
 		TextEncoding::Utf8, EscapeMode::Strip) == "a\nb\nc\nd\\x7F\\x01\t");
+	// LF CR (Ralink U-Boot) is one line break, like CR LF.
+	BOOST_CHECK(bytes_to_text(bytes_of("]\n\rDU\n\r\n\r\n\rU-Boot\r\n\r\nok\n\nend\r\r"),
+		TextEncoding::Ascii, EscapeMode::Strip) ==
+		"]\nDU\n\n\nU-Boot\n\nok\n\nend\n\n");
 	BOOST_CHECK(bytes_to_text(bytes_of("AB"), TextEncoding::Hex,
 		EscapeMode::Strip, 16) ==
 		"00000010  41 42" + QString(45, ' ') + "|AB|\n");
@@ -2479,7 +2483,8 @@ BOOST_AUTO_TEST_CASE(PagesJoinUp)
 {
 	const vector<uint8_t> bytes = bytes_of(
 		"boot\r\nU-Boot \x1b[32mOK\x1b[0m\r\n\xc3\xa9t\xc3\xa9 \xe2\x82\xac\r"
-		"\nline\rnext\x1b]0;t\x07\n\xff\xfe end\r\n");
+		"\nline\rnext\x1b]0;t\x07\n\xff\xfe end\r\n"
+		"]\n\rDU\n\r\n\r\n\rU-Boot\r\n\r\n\n\r\r\nx\r\r\n\n");
 
 	for (const TextEncoding encoding : {TextEncoding::Ascii, TextEncoding::Utf8,
 		TextEncoding::Latin1, TextEncoding::Hex})

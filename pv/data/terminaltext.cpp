@@ -233,25 +233,23 @@ size_t convert_bytes(const vector<uint8_t> &bytes, size_t start, size_t end,
 				(bytes[i + length - 1] == 'm'))
 				apply_sgr(bytes, i + 2, i + length - 1, state.style);
 			i += length;
-			state.after_carriage_return = false;
+			state.line_break = 0;
 			continue;
 		}
 
-		if (byte == '\n') {
-			if (!state.after_carriage_return)
+		// CR, LF, CR LF and LF CR (old U-Boot) each end one line.
+		if ((byte == '\r') || (byte == '\n')) {
+			if (state.line_break && (state.line_break != byte))
+				state.line_break = 0;
+			else {
 				output("\n", state.style, i);
-			state.after_carriage_return = false;
+				state.line_break = byte;
+			}
 			i++;
 			continue;
 		}
 
-		state.after_carriage_return = (byte == '\r');
-
-		if (byte == '\r') {
-			output("\n", state.style, i);
-			i++;
-			continue;
-		}
+		state.line_break = 0;
 
 		if ((byte == '\t') || ((byte >= 0x20) && (byte < 0x7f))) {
 			output(QString(QChar(byte)), state.style, i);
@@ -358,9 +356,23 @@ size_t safe_text_cut(const vector<uint8_t> &bytes, size_t start, size_t end,
 		}
 	}
 
-	// Not between CR and LF.
-	if ((cut < size) && (bytes[cut - 1] == '\r') && (bytes[cut] == '\n'))
-		cut++;
+	// Not inside a CR LF or LF CR pair; pairs are counted from the start
+	// of the run of CR and LF, as convert_bytes() makes them.
+	const auto is_break = [&](size_t k) {
+		return (bytes[k] == '\r') || (bytes[k] == '\n');
+	};
+	if ((cut < size) && is_break(cut - 1) && is_break(cut)) {
+		size_t run = cut - 1;
+		while ((run > start) && is_break(run - 1))
+			run--;
+		size_t k = run;
+		while (k < cut) {
+			const bool pair = (k + 1 < size) && is_break(k + 1) &&
+				(bytes[k + 1] != bytes[k]);
+			k += pair ? 2 : 1;
+		}
+		cut = k;
+	}
 
 	return cut;
 }

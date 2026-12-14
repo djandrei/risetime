@@ -60,7 +60,9 @@ struct TextStyle
 /// What a conversion carries over to the bytes that follow.
 struct TextState
 {
-	bool after_carriage_return = false;
+	/// The CR or LF just converted, when the next byte may pair with it:
+	/// CR LF and LF CR are each one line break.
+	uint8_t line_break = 0;
 	TextStyle style;
 };
 
