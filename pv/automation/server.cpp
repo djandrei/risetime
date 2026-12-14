@@ -21,6 +21,7 @@
 #include <QHttpServer>
 #include <QHttpServerRequest>
 #include <QHttpServerResponse>
+#include <QTcpServer>
 
 namespace pv {
 namespace automation {
@@ -56,7 +57,12 @@ Server::Server(DeviceManager &device_manager, SessionHost &host,
 		converted.method = method_name(request.method());
 		converted.path = request.url().path();
 		converted.body = request.body();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+		// Since Qt 6.8 headers() returns QHttpHeaders instead of a list of pairs.
+		for (const auto &header : request.headers().toListOfPairs())
+#else
 		for (const auto &header : request.headers())
+#endif
 			converted.headers[header.first.toLower()] = header.second;
 
 		const HttpResponse response = handler_.handle(converted);
@@ -74,7 +80,19 @@ Server::~Server()
 
 bool Server::listen(quint16 port)
 {
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	// Qt 6.8 removed QHttpServer::listen(); the server is bound to a
+	// listening QTcpServer instead.
+	QTcpServer *tcp_server = new QTcpServer(http_server_);
+	if (!tcp_server->listen(QHostAddress::LocalHost, port) ||
+		!http_server_->bind(tcp_server)) {
+		delete tcp_server;
+		port_ = 0;
+	} else
+		port_ = tcp_server->serverPort();
+#else
 	port_ = http_server_->listen(QHostAddress::LocalHost, port);
+#endif
 	handler_.set_port(port_);
 
 	return port_ != 0;
