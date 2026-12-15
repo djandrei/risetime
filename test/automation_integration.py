@@ -157,7 +157,11 @@ def scenario(client, directory, label):
     activity = client.call('analyze_channels', capture_id=capture)['channels']
     assert [c['channel'] for c in activity] == ['D0', 'D1', 'D2', 'D3', 'D4',
                                                 'D5', 'D6', 'D7'], activity
-    assert activity[0]['active'] and activity[0]['frequency'] > 0, activity[0]
+    # The demo's D0 (the sigrok logo pattern) is active but neither a UART
+    # nor periodic (its periods are 4, 7, 9 and 12 samples).
+    assert activity[0]['active'] and activity[0]['edges'] > 0, activity[0]
+    assert activity[0]['uart_guess'] is None, activity[0]
+    assert 'frequency' not in activity[0], activity[0]
 
     decoder = client.call('add_decoder', capture_id=capture, decoder='timing',
                           channels={'data': 'D0'})['decoder_id']
