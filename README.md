@@ -12,7 +12,11 @@ can drive.
 The name refers to the rise-time measurement: how long an edge takes to go from 10% to 90% of its
 swing.
 
-![Risetime decoding an I²C capture with the 24xx EEPROM decoder stacked on the I²C decoder](manual/images/pv_decoders_3.png)
+![Risetime with a router's boot capture: the UART line and its decoder in the trace view, and the decoded U-Boot and Linux boot log in the Terminal View, opened by an AI agent through the automation server](manual/images/rt_boot_log.png)
+
+An agent captured this router's power-on through the automation server, found the console's
+channel and baud rate, and added a UART decoder; the Terminal View opened by itself with the
+boot log.
 
 
 ## Features
@@ -30,6 +34,8 @@ swing.
 - Automation: JSON-RPC and MCP (Model Context Protocol) server on the loopback address, for
   scripts and AI tools (`-DENABLE_AUTOMATION=ON`).
 - Import and export in the sigrok formats.
+
+![Risetime decoding an I²C capture with the 24xx EEPROM decoder stacked on the I²C decoder](manual/images/pv_decoders_3.png)
 
 The user manual in `manual/` describes each feature.
 
