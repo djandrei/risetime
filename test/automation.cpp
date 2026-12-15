@@ -2290,6 +2290,61 @@ BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 		run("close_capture", {{"capture_id", id}});
 	}
 
+	// A power cycle before the boot log, as the router gives: the line is
+	// low while the board is off, with a one-sample glitch at power-up.
+	{
+		const double rate = 2e6;
+		const vector<uint8_t> log = uart_and_clock("U-Boot 1.1.3 (Mar 28 2025) "
+			"Board: Ralink APSoC DRAM: 32 MB", rate, 115200, false);
+		data.assign(100000, 0);
+		data.push_back(1);
+		data.insert(data.end(), 3000, 0);
+		data.insert(data.end(), log.begin(), log.end());
+		for (size_t i = 0; i < data.size(); i++)
+			data[i] = (data[i] & ~2) | (((i / 25) % 2) ? 2 : 0);
+		// D2: irregular pulses, neither periodic nor whole numbers of bits.
+		static const int irregular[] = {100, 37, 251, 64, 173, 19};
+		bool level = false;
+		for (size_t i = 0, k = 0; i < data.size(); k++) {
+			const size_t width = irregular[k % 6];
+			for (size_t j = 0; (j < width) && (i < data.size()); j++, i++)
+				data[i] = (data[i] & ~4) | (level ? 4 : 0);
+			level = !level;
+		}
+		device->script = [this, rate](DataSink &sink) {
+			sink.feed_header();
+			sink.feed_samplerate(rate);
+			sink.feed_logic(data.data(), data.size(), 1);
+			sink.feed_end();
+		};
+		const int id = run("start_capture", {{"device_id", device_id},
+			{"mode", "timed"}, {"sample_count", (double)data.size()},
+			{"channels", QJsonArray({"D0", "D1", "D2"})}}).value("capture_id").toInt();
+		run("wait_capture", {{"capture_id", id}});
+
+		const QJsonArray channels = run("analyze_channels",
+			{{"capture_id", id}}).value("channels").toArray();
+		BOOST_REQUIRE_EQUAL(channels.size(), 3);
+		const QJsonObject uart = channels[0].toObject();
+		BOOST_CHECK_EQUAL(uart.value("min_pulse").toObject()
+			.value("samples").toDouble(), 1.0);
+		const QJsonObject guess = uart.value("uart_guess").toObject();
+		BOOST_CHECK_MESSAGE(guess.value("baud").toDouble() == 115200,
+			"guess " << QJsonDocument(guess).toJson().toStdString());
+		BOOST_CHECK_EQUAL(guess.value("glitches").toDouble(), 1.0);
+		BOOST_CHECK(!uart.contains("frequency"));
+		BOOST_CHECK(!uart.contains("duty_cycle"));
+		BOOST_CHECK_CLOSE(channels[1].toObject().value("frequency").toDouble(),
+			rate / 50, 0.5);
+
+		// A signal that is neither periodic nor a UART has no frequency.
+		const QJsonObject irregular_channel = channels[2].toObject();
+		BOOST_CHECK(irregular_channel.value("active").toBool());
+		BOOST_CHECK(irregular_channel.value("uart_guess").isNull());
+		BOOST_CHECK(!irregular_channel.contains("frequency"));
+		run("close_capture", {{"capture_id", id}});
+	}
+
 	const int id = capture();
 	QJsonObject result = run("analyze_channels", {{"capture_id", id},
 		{"channels", QJsonArray({"D0"})}, {"start_ms", 1}, {"end_ms", 3}});

@@ -20,6 +20,7 @@
 #include <algorithm>
 #include <cmath>
 #include <fstream>
+#include <numeric>
 #include <set>
 
 #include <QCoreApplication>
@@ -303,7 +304,9 @@ const vector<Command>& Commands::commands()
 			{"end_ms", "number", false, "End of the time range.", {}}}},
 		{"analyze_channels", "Activity of logic channels in a capture: edges, "
 			"idle level, shortest and typical pulse, frequency of periodic "
-			"signals, and a guess at UART settings (baud rate, idle level). "
+			"signals, and a guess at UART settings (baud rate, idle level, "
+			"glitches left out; lows longer than a frame, such as a board "
+			"that is off, do not disturb it). "
 			"Call it before adding a uart decoder to find the channel and "
 			"rate.", {capture_id,
 			{"channels", "array", false, "Channel names; all enabled logic "
@@ -2576,10 +2579,12 @@ static const size_t MaxPulses = 200000;
 static const double MaxBaudError = 5.0; // percent
 
 /**
- * Guesses UART settings from pulse widths: the shortest pulses are one bit,
- * nearly all pulses shorter than a frame are whole numbers of bits, and
- * some are longer than one bit (which tells a UART from a clock). Returns
- * an empty object when the widths do not fit.
+ * Guesses UART settings from pulse widths: the shortest common pulses are
+ * one bit, nearly all pulses shorter than a frame are whole numbers of
+ * bits, and some are longer than one bit (which tells a UART from a clock).
+ * Pulses shorter than a bit, such as a glitch at power-up, and lows longer
+ * than a frame, such as a board that is off or a break, are left out.
+ * Returns an empty object when the widths do not fit.
  */
 static QJsonObject uart_guess(const vector<uint64_t> &widths,
 	double samplerate, bool idle_high)
@@ -2587,26 +2592,36 @@ static QJsonObject uart_guess(const vector<uint64_t> &widths,
 	if (widths.size() < 8)
 		return QJsonObject();
 
-	const double shortest = *std::min_element(widths.begin(), widths.end());
-	if (shortest < 2)
-		return QJsonObject();
+	// One bit: the shortest width that, with the widths up to 1.5 times
+	// it, makes up a common share of the pulses. Rarer shorter ones are
+	// glitches.
+	vector<uint64_t> sorted = widths;
+	std::sort(sorted.begin(), sorted.end());
+	const size_t common = std::max<size_t>(3, sorted.size() / 20);
+	size_t first = 0, last = 0;
+	for (; first < sorted.size(); first++) {
+		if (sorted[first] < 2)
+			continue;
+		last = std::upper_bound(sorted.begin(), sorted.end(),
+			(uint64_t)(1.5 * sorted[first])) - sorted.begin();
+		if (last - first >= common)
+			break;
+	}
+	if ((first == sorted.size()) || (first > sorted.size() / 10))
+		return QJsonObject(); // no common shortest pulse, or mostly noise
 
-	double sum = 0;
-	int count = 0;
-	for (const uint64_t width : widths)
-		if (width <= 1.5 * shortest) {
-			sum += width;
-			count++;
-		}
-	double bit = sum / count;
+	const uint64_t shortest = sorted[first];
+	const size_t glitches = first;
+	double bit = std::accumulate(sorted.begin() + first, sorted.begin() + last,
+		0.0) / (last - first);
 
 	// Refine the bit time over all pulses that are whole numbers of bits.
 	double total_width = 0, total_bits = 0;
 	int considered = 0, fitting = 0, longer = 0;
 	for (const uint64_t width : widths) {
 		const double bits = width / bit;
-		if (bits > 12)
-			continue; // the gap between frames
+		if ((bits > 12) || (width < shortest))
+			continue; // the gap between frames, or a glitch
 		considered++;
 		const double whole = std::round(bits);
 		if ((whole >= 1) && (std::fabs(bits - whole) <= 0.25)) {
@@ -2639,7 +2654,33 @@ static QJsonObject uart_guess(const vector<uint64_t> &widths,
 	guess["bit_samples"] = bit;
 	guess["idle"] = idle_high ? "high" : "low";
 	guess["invert"] = !idle_high;
+	guess["glitches"] = (double)glitches;
 	return guess;
+}
+
+/**
+ * True when the widths repeat with one period: nearly all pairs of
+ * neighbouring pulses (one high, one low) last as long as the median pair,
+ * whatever their duty cycle. UART data and other irregular signals are not.
+ */
+static bool periodic(const vector<uint64_t> &widths)
+{
+	vector<uint64_t> periods;
+	for (size_t i = 0; i + 1 < widths.size(); i += 2)
+		periods.push_back(widths[i] + widths[i + 1]);
+	if (periods.size() < 4)
+		return false;
+
+	vector<uint64_t> sorted = periods;
+	std::sort(sorted.begin(), sorted.end());
+	const double median = sorted[sorted.size() / 2];
+	const double tolerance = std::max(2.0, 0.05 * median);
+
+	size_t matching = 0;
+	for (const uint64_t period : periods)
+		if (std::fabs(period - median) <= tolerance)
+			matching++;
+	return matching >= 0.9 * periods.size();
 }
 
 QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
@@ -2714,7 +2755,7 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 		const QJsonObject guess = uart_guess(pulses.widths, samplerate, idle_high);
 		entry["uart_guess"] = guess.isEmpty() ? QJsonValue() : QJsonValue(guess);
 
-		if (guess.isEmpty() && (pulses.edges > 2)) {
+		if (guess.isEmpty() && (pulses.edges > 2) && periodic(pulses.widths)) {
 			const data::logicanalysis::RangeMetrics metrics =
 				data::logicanalysis::range_metrics(segment, bit, start, end,
 					samplerate);

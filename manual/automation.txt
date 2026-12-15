@@ -224,9 +224,13 @@ The same conversion is used by the Terminal View, so the window and the client s
 
 `analyze_channels` tells which channels are active and what they carry, without decoding. For
 each logic channel it returns the number of edges, the idle level, the shortest and the typical
-(median) pulse, and for periodic signals the frequency and duty cycle. `uart_guess` gives the
-baud rate (the nearest standard rate), the measured rate and its difference, and the idle level;
-it is `null` when the pulses do not look like a UART. Call it before adding a `uart` decoder.
+(median) pulse, and for periodic signals (a clock or PWM, whose periods all match) the
+frequency and duty cycle. `uart_guess` gives the baud rate (the nearest standard rate), the
+measured rate and its difference, the idle level and `glitches`, the pulses shorter than a bit
+that it left out; it is `null` when the pulses do not look like a UART. The bit time comes from
+the shortest pulses that are common, and lows longer than a frame are not counted, so a range
+that includes a power cycle (the line low while the board is off, a glitch at power-up) still
+gets a guess. Call it before adding a `uart` decoder.
 
 === The window
 
