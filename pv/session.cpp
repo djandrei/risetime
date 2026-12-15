@@ -2362,7 +2362,19 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 			return;
 	}
 
-	cur_logic_segment_->append_payload((void*)data, sample_count * unit_size);
+	// Once a software trigger has fired, nothing past the samples it keeps
+	// is stored: samples that still arrive after the stop would push the
+	// oldest kept ones out of a buffer sized for exactly these.
+	// A protocol trigger fires from the decoder, which may be past that
+	// point already; the stop below is still sent then.
+	if (soft_trigger_kind_ && soft_triggered_) {
+		const uint64_t last = soft_trigger_sample_ + soft_after_samples_;
+		sample_count = (first_sample < last) ?
+			std::min(sample_count, last - first_sample) : 0;
+	}
+
+	if (sample_count > 0)
+		cur_logic_segment_->append_payload((void*)data, sample_count * unit_size);
 
 	if (soft_trigger_kind_) {
 		uint64_t trigger_sample = 0;

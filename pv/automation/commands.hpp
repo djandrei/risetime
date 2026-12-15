@@ -219,6 +219,9 @@ private:
 	void session_closing(std::shared_ptr<Session> session);
 	static bool wait_until(const std::function<bool ()> &condition, int timeout_ms);
 	static uint64_t sample_count(const Session &session);
+	/// Samples the session holds: fewer than sample_count() while a ring
+	/// buffer drops the oldest ones.
+	static uint64_t held_samples(const Session &session);
 	static uint64_t memory_bytes(const Session &session);
 
 	QJsonValue app_info(const QJsonObject &parameters, CommandError &error);

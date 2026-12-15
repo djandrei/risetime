@@ -872,11 +872,30 @@ uint64_t Commands::memory_bytes(const Session &session)
 		const shared_ptr<data::SignalData> data = base->data();
 		if (!data || !counted.insert(data.get()).second)
 			continue;
+		// A capture into a ring buffer (loop mode, software triggers) has
+		// dropped the samples before first_sample().
 		for (const shared_ptr<data::Segment> &segment : data->segments())
-			bytes += segment->get_sample_count() * segment->unit_size();
+			bytes += (segment->get_sample_count() - segment->first_sample()) *
+				segment->unit_size();
 	}
 
 	return bytes;
+}
+
+uint64_t Commands::held_samples(const Session &session)
+{
+	uint64_t count = 0;
+
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		const shared_ptr<data::SignalData> data = base->data();
+		if (!data)
+			continue;
+		for (const shared_ptr<data::Segment> &segment : data->segments())
+			count = std::max(count,
+				segment->get_sample_count() - segment->first_sample());
+	}
+
+	return count;
 }
 
 QJsonObject Commands::describe(int id, const Capture &capture) const
@@ -916,7 +935,7 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 	if (!message.isEmpty())
 		result["error"] = message;
 	result["samplerate"] = configured_samplerate(session);
-	result["samples"] = (double)samples;
+	result["samples"] = (double)held_samples(session);
 	result["requested_samples"] = capture.requested_samples ?
 		QJsonValue((double)capture.requested_samples) : QJsonValue();
 	if ((capture.requested_samples > 0) && (state(capture) == "running"))
@@ -1491,7 +1510,7 @@ QJsonValue Commands::stop_capture(const QJsonObject &parameters,
 	QCoreApplication::processEvents();
 
 	QJsonObject result;
-	result["samples"] = (double)sample_count(*capture->session);
+	result["samples"] = (double)held_samples(*capture->session);
 	result["state"] = state(*capture);
 	result["end_reason"] = end_reason(*capture);
 	return result;
@@ -1538,7 +1557,7 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 
 	QJsonObject result;
 	result["finished"] = finished;
-	result["samples"] = (double)sample_count(*snapshot.session);
+	result["samples"] = (double)held_samples(*snapshot.session);
 	result["state"] = state(snapshot);
 	result["end_reason"] = end_reason(snapshot);
 	result["requested_samples"] = snapshot.requested_samples ?

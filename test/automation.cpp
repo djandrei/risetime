@@ -657,7 +657,7 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	device->script = [&](DataSink &sink) {
 		sink.feed_header();
 		sink.feed_samplerate(1000000);
-		const vector<uint8_t> idle(1000, 0xff), pulse(2000, 0xfe);
+		const vector<uint8_t> idle(10000, 0xff), pulse(2000, 0xfe);
 		bool fired = false;
 		while (device->stop_count == 0) {
 			if (fire && !fired) {
@@ -667,6 +667,9 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 				sink.feed_logic(idle.data(), idle.size(), 1);
 			std::this_thread::sleep_for(std::chrono::milliseconds(1));
 		}
+		// Transfers already under way arrive after the stop, as from USB.
+		for (int k = 0; k < 3; k++)
+			sink.feed_logic(idle.data(), idle.size(), 1);
 		sink.feed_end();
 	};
 	const auto status = [&](int id) {
@@ -679,7 +682,7 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 			QApplication::processEvents(QEventLoop::AllEvents, 10);
 	};
 	const QJsonObject power_on = {{"type", "pulse"}, {"channel", "D0"},
-		{"polarity", "low"}, {"min_us", 1000}, {"before_ms", 5}, {"after_ms", 100}};
+		{"polarity", "low"}, {"min_us", 1000}, {"before_ms", 200}, {"after_ms", 800}};
 
 	// A sample limit left by an earlier capture no longer sizes the buffer
 	// (100 samples were too few for before_ms and after_ms).
@@ -689,9 +692,10 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 		{"mode", "triggered"}, {"samplerate", 1000000}, {"trigger", power_on}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	const int id = result.value("capture_id").toInt();
-	BOOST_CHECK_EQUAL(result.value("requested_samples").toDouble(), 105000.0);
-	BOOST_CHECK_EQUAL(result.value("duration_ms").toDouble(), 105.0);
-	BOOST_CHECK_EQUAL(result.value("estimated_memory_bytes").toDouble(), 105000.0);
+	// Exactly 1 MB, so the buffer has no room to spare.
+	BOOST_CHECK_EQUAL(result.value("requested_samples").toDouble(), 1000000.0);
+	BOOST_CHECK_EQUAL(result.value("duration_ms").toDouble(), 1000.0);
+	BOOST_CHECK_EQUAL(result.value("estimated_memory_bytes").toDouble(), 1000000.0);
 
 	// Armed: samples come in, but there is no progress until it fires.
 	wait_for([&]() { return status(id).value("samples").toDouble() > 10000; });
@@ -704,6 +708,16 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	BOOST_CHECK(!result.value("finished").toBool());
 	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
 
+	// Armed for longer than the buffer holds: the oldest samples are
+	// dropped, and samples and memory_bytes count what is held.
+	wait_for([&]() { return host->sessions.back()->get_segment_sample_count(0) >
+		2500000; });
+	BOOST_CHECK_GT(host->sessions.back()->get_segment_sample_count(0), 2500000u);
+	result = status(id);
+	BOOST_CHECK_LE(result.value("samples").toDouble(), 1000000.0);
+	BOOST_CHECK_LE(result.value("memory_bytes").toDouble(), 1000000.0);
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+
 	// Fired: progress counts the samples kept.
 	fire = true;
 	wait_for([&]() {
@@ -713,16 +727,16 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	if (result.value("state").toString() == "running") {
 		BOOST_CHECK(result.contains("progress_percent"));
 		BOOST_CHECK_LE(result.value("progress_percent").toDouble(), 100.0);
-		BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 5.0, 1e-6);
+		BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 200.0, 1e-6);
 	}
 
 	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	BOOST_CHECK(result.value("finished").toBool());
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
-	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 5.0, 1e-6);
+	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 200.0, 1e-6);
 	BOOST_CHECK(result.value("end_reason").toString() == "completed");
-	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 105000.0);
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 1000000.0);
 	result = status(id);
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	BOOST_CHECK(!result.contains("progress_percent"));
