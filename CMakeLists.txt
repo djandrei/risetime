@@ -858,7 +858,7 @@ install(DIRECTORY extensions/
 
 if(ENABLE_DSL)
 	set_target_properties(${PROJECT_NAME} PROPERTIES
-		INSTALL_RPATH "\$ORIGIN/../${CMAKE_INSTALL_LIBDIR}")
+		INSTALL_RPATH "\$ORIGIN/../${CMAKE_INSTALL_LIBDIR}/risetime")
 	install(FILES contrib/60-risetime-dreamsourcelab.rules
 		DESTINATION lib/udev/rules.d)
 	if(DSL_FIRMWARE_DIR)

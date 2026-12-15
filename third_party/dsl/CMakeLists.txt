@@ -73,4 +73,6 @@ target_link_libraries(risetime-dsl PRIVATE ${DSL_DEPS_LINK_LIBRARIES} m pthread)
 target_link_options(risetime-dsl PRIVATE
 	-Wl,--version-script=${CMAKE_CURRENT_SOURCE_DIR}/exports.map)
 
-install(TARGETS risetime-dsl DESTINATION ${CMAKE_INSTALL_LIBDIR})
+# A private library of the program, not for other programs: it goes in a
+# folder of its own, which the program's RUNPATH names.
+install(TARGETS risetime-dsl DESTINATION ${CMAKE_INSTALL_LIBDIR}/risetime)
