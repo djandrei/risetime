@@ -872,6 +872,15 @@ endif()
 install(FILES doc/risetime.1 DESTINATION ${CMAKE_INSTALL_MANDIR}/man1 COMPONENT doc)
 
 # Install the desktop file.
+# The automation server without a window, as a systemd user service (not
+# enabled by installing it).
+if(ENABLE_AUTOMATION AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
+	configure_file(contrib/risetime-automation.service.in
+		${CMAKE_CURRENT_BINARY_DIR}/risetime-automation.service @ONLY)
+	install(FILES ${CMAKE_CURRENT_BINARY_DIR}/risetime-automation.service
+		DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)
+endif()
+
 install(FILES contrib/org.risetime.Risetime.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)
 
 # Install the AppData/AppStream file.

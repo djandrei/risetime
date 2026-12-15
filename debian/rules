@@ -14,3 +14,8 @@ override_dh_auto_configure:
 		-DENABLE_AUTOMATION=ON \
 		-DENABLE_TESTS=OFF \
 		-DDISABLE_WERROR=ON
+
+# The headless automation server is a choice of each user
+# (systemctl --user enable risetime-automation), not on by installing.
+override_dh_installsystemduser:
+	dh_installsystemduser --no-enable

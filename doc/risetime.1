@@ -80,6 +80,23 @@ server allows other local programs to do.
 .TP
 .BR "\-P, \-\-automation\-port " <port>
 Port of the automation server (default 47810).
+.TP
+.BR "\-\-automation\-token\-file " <file>
+Accept the token in this file for this run, with every scope. The file
+must not be readable or writable by other users.
+.TP
+.BR "\-\-automation\-folder " <folder>
+Folder that file paths of that token must lie in (default: the current
+folder).
+.TP
+.B "\-\-headless"
+Run only the automation server, without a window and without a display:
+the previous sessions are not restored, the default session uses the
+demo device so that no analyzer stays open between captures, and stopping
+the program asks nothing and does not replace the saved sessions or
+window layout. Ends with an error if the port is taken. The user service
+.I risetime\-automation.service
+runs it (\fBsystemctl \-\-user enable \-\-now risetime\-automation\fR).
 .SH "KEYBOARD SHORTCUTS"
 .TP
 .B "f"

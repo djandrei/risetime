@@ -80,7 +80,8 @@ MainWindow::MainWindow(DeviceManager &device_manager, QWidget *parent) :
 	session_selector_(this),
 	icon_red_(":/icons/status-red.svg"),
 	icon_green_(":/icons/status-green.svg"),
-	icon_grey_(":/icons/status-grey.svg")
+	icon_grey_(":/icons/status-grey.svg"),
+	headless_(false)
 {
 	setup_ui();
 	restore_ui_settings();
@@ -712,8 +713,18 @@ bool MainWindow::confirm_close(shared_ptr<Session> session)
 		QMessageBox::Yes | QMessageBox::No) == QMessageBox::Yes);
 }
 
+void MainWindow::set_headless(bool headless)
+{
+	headless_ = headless;
+}
+
 void MainWindow::closeEvent(QCloseEvent *event)
 {
+	if (headless_) {
+		event->accept();
+		return;
+	}
+
 	bool data_saved = true;
 	int owned = 0;
 

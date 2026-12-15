@@ -22,6 +22,7 @@
 #endif
 
 #include <cstdint>
+#include <cstring>
 #include <fstream>
 #include <getopt.h>
 #include <vector>
@@ -187,6 +188,8 @@ void usage()
 		"                                  (the file must not be readable by others)\n"
 		"      --automation-folder         Folder for file paths of that token\n"
 		"                                  (default: the current folder)\n"
+		"      --headless                  Run only the automation server, without a\n"
+		"                                  window (for a systemd user service)\n"
 #endif
 		"\n", PV_BIN_NAME);
 }
@@ -194,6 +197,7 @@ void usage()
 #ifdef ENABLE_AUTOMATION
 static const int AutomationTokenFileOption = 0x100;
 static const int AutomationFolderOption = 0x101;
+static const int HeadlessOption = 0x102;
 
 /**
  * Reads a token secret from a file and accepts it for this run with every
@@ -307,6 +311,17 @@ int main(int argc, char *argv[])
 	Srf::init();
 #endif
 
+#ifdef ENABLE_AUTOMATION
+	// --headless: no window. The display platform must be chosen before Qt
+	// starts, so the option is looked for before the others are parsed.
+	bool headless = false;
+	for (int i = 1; i < argc; i++)
+		if (strcmp(argv[i], "--headless") == 0)
+			headless = true;
+	if (headless)
+		qputenv("QT_QPA_PLATFORM", "offscreen");
+#endif
+
 	Application a(argc, argv);
 
 #ifdef ANDROID
@@ -332,6 +347,7 @@ int main(int argc, char *argv[])
 			{"automation-port", required_argument, nullptr, 'P'},
 			{"automation-token-file", required_argument, nullptr, AutomationTokenFileOption},
 			{"automation-folder", required_argument, nullptr, AutomationFolderOption},
+			{"headless", no_argument, nullptr, HeadlessOption},
 #endif
 			{nullptr, 0, nullptr, 0}
 		};
@@ -415,6 +431,14 @@ int main(int argc, char *argv[])
 
 		case AutomationFolderOption:
 			automation_folder = QString::fromLocal8Bit(optarg);
+			break;
+
+		case HeadlessOption:
+			// Only the server: no sessions of the desktop program, which
+			// could hold its analyzer, and the demo device for the default
+			// session, so that no analyzer stays open between captures.
+			automation_requested = true;
+			restore_sessions = false;
 			break;
 #endif
 		}
@@ -519,6 +543,11 @@ int main(int argc, char *argv[])
 		}
 #endif
 
+#ifdef ENABLE_AUTOMATION
+		if (headless && driver.empty())
+			driver = "demo";
+#endif
+
 		pv::DeviceManager device_manager(backends, driver, do_scan);
 
 		a.collect_version_info(device_manager);
@@ -527,6 +556,9 @@ int main(int argc, char *argv[])
 		} else {
 			// Initialise the main window
 			pv::MainWindow w(device_manager);
+#ifdef ENABLE_AUTOMATION
+			w.set_headless(headless);
+#endif
 			w.show();
 
 			if (restore_sessions)
@@ -591,10 +623,19 @@ int main(int argc, char *argv[])
 						w.statusBar()->addPermanentWidget(label);
 						qInfo() << "Automation server listening on 127.0.0.1 port"
 							<< automation_server->port();
+						if (headless && (pv::automation::TokenStore::global()
+								.usable_count() == 0))
+							qWarning() << "No automation token: agents cannot "
+								"connect. Create one on the Automation page of the "
+								"settings, or give --automation-token-file.";
 					} else {
 						qWarning() << "The automation server could not listen on port"
 							<< automation_port;
 						automation_server.reset();
+						// Without its server a headless instance is of no use;
+						// end with an error so that a service shows it.
+						if (headless)
+							return 1;
 					}
 				}
 			}

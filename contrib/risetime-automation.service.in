@@ -1,0 +1,21 @@
+# Risetime's automation server without a window, as a systemd user service.
+# Not enabled by default. For one user:
+#   systemctl --user enable --now risetime-automation
+# To keep it running while that user is logged out:
+#   loginctl enable-linger
+# It shares the tokens made on the Automation page of the settings.
+# Do not run it while the desktop program uses the same analyzer: a
+# device can be open in one program only.
+
+[Unit]
+Description=Risetime automation server (no window)
+Documentation=man:risetime(1)
+
+[Service]
+Type=exec
+ExecStart=@CMAKE_INSTALL_FULL_BINDIR@/risetime --headless
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=default.target

@@ -44,6 +44,7 @@ The automation server (see <<automation,Automation>>) has its own options:
 	-P / --automation-port		Its port (default 47810)
 	--automation-token-file		Accept the token in this file for this run
 	--automation-folder		Folder for file paths of that token (default: the current folder)
+	--headless			Only the automation server, without a window (see <<automation_headless,Without a window>>)
 
 Of these, -D / --dont-scan can be useful when Risetime gets stuck during the startup device scan.
 No such scan will be performed then, allowing the program to start up but you'll have to scan for

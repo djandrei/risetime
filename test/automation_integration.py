@@ -212,6 +212,72 @@ def start(binary, arguments):
                             stderr=subprocess.DEVNULL)
 
 
+def headless(binary, directory, token_file):
+    """--headless: no display needed, the server only, and stopping it neither
+    asks anything nor replaces the desktop program's saved sessions."""
+    port = free_port()
+    config = os.path.join(directory, 'headless-config')
+    os.makedirs(os.path.join(config, 'Risetime'))
+    settings = os.path.join(config, 'Risetime', 'Risetime.conf')
+    with open(settings, 'w') as handle:
+        handle.write('[Session0]\nmarker=kept\n')
+    environment = dict(os.environ, XDG_CONFIG_HOME=config)
+    for name in ('DISPLAY', 'WAYLAND_DISPLAY', 'QT_QPA_PLATFORM'):
+        environment.pop(name, None)
+
+    def run(arguments, **options):
+        return subprocess.Popen([binary, '--headless', '-D', '--automation-port',
+                                 str(port)] + arguments, env=environment, **options)
+
+    process = run(['--automation-token-file', token_file,
+                   '--automation-folder', directory],
+                  stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            if port_open(port):
+                break
+            time.sleep(0.1)
+        assert port_open(port), 'the headless server did not start'
+        rpc = RpcClient(port)
+        assert rpc.call('app_info')['interface_version'], 'no app_info'
+        devices = rpc.call('list_devices')['devices']
+        assert [d['is_demo'] for d in devices] == [True], devices
+        capture = rpc.call('start_capture', device_id=devices[0]['id'],
+                           mode='timed', samplerate=1000000,
+                           sample_count=1000)['capture_id']
+        rpc.call('wait_capture', capture_id=capture)
+
+        # A second one on the same port ends with an error.
+        second = run([], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        assert second.wait(timeout=30) == 1, 'a second server did not fail'
+
+        # The capture is open and unsaved; a stop still ends it at once.
+        process.terminate()
+        assert process.wait(timeout=15) == 0, 'the headless server did not stop'
+    finally:
+        if process.poll() is None:
+            process.kill()
+            process.wait()
+
+    with open(settings) as handle:
+        saved = handle.read()
+    assert 'marker=kept' in saved, saved
+    assert '[MainWindow]' not in saved, saved
+
+    # Without any token it says that agents cannot connect.
+    without_token = run([], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+    try:
+        for _ in range(100):
+            if port_open(port):
+                break
+            time.sleep(0.1)
+        time.sleep(0.5)
+    finally:
+        without_token.terminate()
+        output = without_token.communicate(timeout=15)[0].decode(errors='replace')
+    assert 'No automation token' in output, output
+
+
 def main():
     global TOKEN
     binary = sys.argv[1]
@@ -301,6 +367,10 @@ def main():
     finally:
         process.kill()
         process.wait()
+
+    try:
+        headless(binary, directory, token_file)
+    finally:
         work.cleanup()
 
     print('automation integration: OK')

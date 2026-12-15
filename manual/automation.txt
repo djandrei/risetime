@@ -241,6 +241,35 @@ by itself on that output and follows the text as it is decoded, so the person at
 sees the boot log while the agent captures it. A view the user closed is not reopened by later
 decoders; `show_terminal` opens or raises it on request.
 
+[[automation_headless]]
+=== Without a window
+
+On a computer where an agent works alone, for example at a bench where it power-cycles a board
+overnight, the server can run without the window:
+
+	risetime --headless
+
+This needs no display. It does not restore the previous sessions, its default session uses the
+demo device (so no analyzer stays open between captures), and stopping it asks nothing and leaves
+the saved sessions and window layout of the desktop program as they were. It uses the same tokens
+as the desktop program, made on the _Automation_ page of the settings, or a token file given with
+`--automation-token-file`; without a token it writes a warning to its log. If the port is taken,
+it ends with an error.
+
+The packages install it as a systemd user service, which is off until a user switches it on:
+
+	systemctl --user enable --now risetime-automation
+	journalctl --user -u risetime-automation
+
+To keep it running while the user is logged out, run `loginctl enable-linger` once. The user
+then needs access to the analyzer without being logged in at the screen: libsigrok's rules give
+it to the group `plugdev`, which the first user of an Ubuntu system is in.
+
+Do not run the desktop program on the same analyzer while the service runs: a device can be open
+in one program only, and the second one gets "Unable to claim USB interface". Stop the service
+first (`systemctl --user stop risetime-automation`), or start the desktop program without the
+automation server.
+
 [[automation_devices]]
 === Devices
 

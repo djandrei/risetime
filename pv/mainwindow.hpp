@@ -147,6 +147,13 @@ public:
 
 	vector< shared_ptr<Session> > sessions() const;
 
+	/**
+	 * Marks a window without a screen (--headless): closing it asks
+	 * nothing and saves neither the sessions nor the window layout, which
+	 * belong to the desktop program.
+	 */
+	void set_headless(bool headless);
+
 private Q_SLOTS:
 	void on_add_view(ViewType type, Session *session);
 
@@ -205,6 +212,8 @@ private:
 	QShortcut *run_stop_shortcut_;
 	QShortcut *close_application_shortcut_;
 	QShortcut *close_current_tab_shortcut_;
+
+	bool headless_;
 };
 
 } // namespace pv
