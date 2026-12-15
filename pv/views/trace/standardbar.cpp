@@ -161,7 +161,8 @@ void StandardBar::add_toolbar_widgets()
 	on_tick_period_changed();
 
 	QAction *const screenshot = new QAction(
-		QIcon::fromTheme("camera-photo"), tr("Save a screenshot of the view..."),
+		QIcon::fromTheme("camera-photo", QIcon(":/icons/camera-photo.svg")),
+		tr("Save a screenshot of the view..."),
 		this);
 	screenshot->setIconText(tr("Screenshot"));
 	connect(screenshot, SIGNAL(triggered(bool)),
