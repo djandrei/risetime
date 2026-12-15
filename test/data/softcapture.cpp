@@ -270,7 +270,7 @@ BOOST_AUTO_TEST_CASE(TerminalText)
 
 	BOOST_CHECK_EQUAL(render_terminal_text({
 		{1, {0x00, 'A', 0x7f, 0xff, '\t', 0x1b, ' ', '~'}}}),
-		"\\x00A\\x7F\\xFF\t\\x1B ~");
+		"A\\x7F\\xFF\t\\x1B ~"); // NUL shows nothing
 
 	BOOST_CHECK(render_terminal_text({}).empty());
 }

@@ -247,6 +247,18 @@ size_t convert_bytes(const vector<uint8_t> &bytes, size_t start, size_t end,
 			continue;
 		}
 
+		// As on a terminal: NUL shows nothing, and backspace moves back one
+		// character, which the text after it overwrites.
+		if (byte == 0x00) {
+			i++;
+			continue;
+		}
+		if (byte == 0x08) {
+			output("\b", state.style, i);
+			i++;
+			continue;
+		}
+
 		if ((byte == Escape) && (escapes != EscapeMode::Keep)) {
 			const size_t length = escape_sequence_length(bytes, i);
 			if ((length == 0) || (i + length > end)) {
@@ -327,7 +339,12 @@ QString bytes_to_text(const vector<uint8_t> &bytes, TextEncoding encoding,
 				column = -1;
 			} else if (piece == "\r")
 				column = (line_begin < text.size()) ? line_begin : -1;
-			else if (column < 0)
+			else if (piece == "\b") {
+				if (column < 0)
+					column = text.size();
+				if (column > line_begin)
+					column--;
+			} else if (column < 0)
 				text += piece;
 			else {
 				text.replace(column, std::min<int>(piece.size(),
@@ -388,10 +405,10 @@ size_t safe_text_cut(const vector<uint8_t> &bytes, size_t start, size_t end,
 		}
 	}
 
-	// Not inside a line that a CR overwrites: the text on both sides of the
-	// cut must be in the same piece. Such a line holds a CR that is not
-	// followed by LF; the cut moves to the start of the line, or past its
-	// end when the line starts the piece.
+	// Not inside a line that a CR or backspace overwrites: the text on both
+	// sides of the cut must be in the same piece. Such a line holds a
+	// backspace or a CR that is not followed by LF; the cut moves to the
+	// start of the line, or past its end when the line starts the piece.
 	if ((cut < size) && (bytes[cut - 1] != '\n')) {
 		size_t line_begin = cut;
 		while ((line_begin > start) && (bytes[line_begin - 1] != '\n'))
@@ -403,8 +420,9 @@ size_t safe_text_cut(const vector<uint8_t> &bytes, size_t start, size_t end,
 			line_end++; // the LF
 
 		bool overwritten = false;
-		for (size_t k = line_begin; (k + 1 < line_end) && !overwritten; k++)
-			overwritten = (bytes[k] == '\r') && (bytes[k + 1] != '\n');
+		for (size_t k = line_begin; (k < line_end) && !overwritten; k++)
+			overwritten = (bytes[k] == 0x08) || ((bytes[k] == '\r') &&
+				(k + 1 < line_end) && (bytes[k + 1] != '\n'));
 
 		if (overwritten)
 			cut = (line_begin > start) ? line_begin : line_end;

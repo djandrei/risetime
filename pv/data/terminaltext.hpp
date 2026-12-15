@@ -66,10 +66,10 @@ struct TextState
 	TextStyle style;
 };
 
-/// Receives each piece of text (a character, \xNN, a line break "\n", or
-/// "\r", a return to the start of the line, after which the following text
-/// overwrites the line as on a terminal) with its style and the index of
-/// the byte it comes from.
+/// Receives each piece of text (a character, \xNN, a line break "\n",
+/// "\r", a return to the start of the line, or "\b", a step back by one
+/// character; after these the following text overwrites the line as on a
+/// terminal) with its style and the index of the byte it comes from.
 typedef std::function<void (const QString &text, const TextStyle &style,
 	size_t byte_index)> TextOutput;
 
@@ -90,7 +90,8 @@ bool parse_text_encoding(const QString &name, TextEncoding &encoding);
  * Converts decoder output bytes to text. LF and CR LF end a line; any other
  * CR returns to the start of the line, and the text after it overwrites
  * the line as on a terminal (one character per byte, \xNN counted as four);
- * tabs are kept; bytes the encoding cannot show, control bytes included,
+ * a backspace steps back one character within the line, and NUL shows
+ * nothing; tabs are kept; bytes the encoding cannot show, control bytes included,
  * become \xNN. Hex gives a dump of 16 bytes per line, with offsets counted
  * from first_offset. This is the one converter used by the terminal view
  * and the automation interface, so both show the same text.
@@ -107,9 +108,9 @@ size_t escape_sequence_length(const std::vector<uint8_t> &bytes, size_t index);
 /**
  * The position at or near end where the bytes from start can be cut so that
  * converting the pieces separately gives the same text as converting them
- * together: never inside a line that a CR overwrites, a UTF-8 character,
- * an escape sequence, or (for Hex) a 16-byte line. The result lies after
- * start. It is past end when a character, sequence or line that starts the
+ * together: never inside a line that a CR or backspace overwrites, a UTF-8
+ * character, an escape sequence, or (for Hex) a 16-byte line. The result
+ * lies after start. It is past end when a character, sequence or line that starts the
  * piece is longer than it.
  */
 size_t safe_text_cut(const std::vector<uint8_t> &bytes, size_t start,

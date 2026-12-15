@@ -481,8 +481,8 @@ void View::flush_pending()
 void View::append_piece(const QString &piece, const TextStyle &style,
 	size_t byte_index)
 {
-	// A CR at the start of a line changes nothing.
-	if ((piece == "\r") && at_line_start_)
+	// A CR or backspace at the start of a line changes nothing.
+	if (((piece == "\r") || (piece == "\b")) && at_line_start_)
 		return;
 
 	if (at_line_start_) {
@@ -514,10 +514,22 @@ void View::append_piece(const QString &piece, const TextStyle &style,
 		return;
 	}
 
-	// After a CR the text overwrites the line, as on a terminal.
+	// After a CR or backspace the text overwrites the line, as on a
+	// terminal.
 	if (piece == "\r") {
 		flush_pending();
 		overwrite_at_ = line_text_start_;
+		return;
+	}
+	if (piece == "\b") {
+		flush_pending();
+		if (overwrite_at_ < 0) {
+			QTextCursor end(text_->document());
+			end.movePosition(QTextCursor::End);
+			overwrite_at_ = end.position();
+		}
+		if (overwrite_at_ > line_text_start_)
+			overwrite_at_--;
 		return;
 	}
 

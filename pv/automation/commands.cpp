@@ -299,8 +299,8 @@ const vector<Command>& Commands::commands()
 			{"offset", "integer", false, "First byte; 0 if not given.", {}},
 			{"limit", "integer", false, "Bytes per page; 65536 if not given, "
 				"at most 1048576. A page ends a little earlier or later so as "
-				"not to split a line that a CR overwrites, a character or an "
-				"escape sequence.", {}},
+				"not to split a line that a CR or backspace overwrites, a "
+				"character or an escape sequence.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
 		{"analyze_channels", "Activity of logic channels in a capture: edges, "
