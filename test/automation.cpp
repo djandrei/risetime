@@ -628,6 +628,11 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	BOOST_CHECK(result.value("finished").toBool());
 	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 2100.0);
+	// It fired 100 samples in, so it keeps 100 of the 1000 samples before
+	// it: that is all there was, not an early end.
+	BOOST_CHECK(result.value("end_reason").toString() == "completed");
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 0.1, 1e-6);
 	BOOST_REQUIRE_EQUAL(host->sessions.back()->get_triggers(0).size(), 1u);
 	BOOST_CHECK_CLOSE(host->sessions.back()->get_triggers(0).front()
 		.convert_to<double>(), 0.0001, 1e-6);
@@ -643,6 +648,132 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 	run("start_capture", {{"device_id", device_id}, {"mode", "manual"}});
 	BOOST_CHECK(error.error_class == ErrorDevice);
 	BOOST_CHECK(host->sessions.empty());
+}
+
+BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
+{
+	// D0 stays high until the test fires a 2 ms low pulse.
+	std::atomic<bool> fire(false);
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		const vector<uint8_t> idle(1000, 0xff), pulse(2000, 0xfe);
+		bool fired = false;
+		while (device->stop_count == 0) {
+			if (fire && !fired) {
+				sink.feed_logic(pulse.data(), pulse.size(), 1);
+				fired = true;
+			} else
+				sink.feed_logic(idle.data(), idle.size(), 1);
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		sink.feed_end();
+	};
+	const auto status = [&](int id) {
+		return run("capture_status", {{"capture_id", id}});
+	};
+	const auto wait_for = [&](const std::function<bool ()> &condition) {
+		QElapsedTimer clock;
+		clock.start();
+		while (!condition() && (clock.elapsed() < 5000))
+			QApplication::processEvents(QEventLoop::AllEvents, 10);
+	};
+	const QJsonObject power_on = {{"type", "pulse"}, {"channel", "D0"},
+		{"polarity", "low"}, {"min_us", 1000}, {"before_ms", 5}, {"after_ms", 100}};
+
+	// A sample limit left by an earlier capture no longer sizes the buffer
+	// (100 samples were too few for before_ms and after_ms).
+	device->config_set(ConfigId::LimitSamples, Glib::Variant<guint64>::create(100));
+
+	QJsonObject result = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"samplerate", 1000000}, {"trigger", power_on}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int id = result.value("capture_id").toInt();
+	BOOST_CHECK_EQUAL(result.value("requested_samples").toDouble(), 105000.0);
+	BOOST_CHECK_EQUAL(result.value("duration_ms").toDouble(), 105.0);
+	BOOST_CHECK_EQUAL(result.value("estimated_memory_bytes").toDouble(), 105000.0);
+
+	// Armed: samples come in, but there is no progress until it fires.
+	wait_for([&]() { return status(id).value("samples").toDouble() > 10000; });
+	result = status(id);
+	BOOST_CHECK(result.value("state").toString() == "running");
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+	BOOST_CHECK(result.value("trigger_time_ms").isNull());
+	BOOST_CHECK(!result.contains("progress_percent"));
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50}});
+	BOOST_CHECK(!result.value("finished").toBool());
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+
+	// Fired: progress counts the samples kept.
+	fire = true;
+	wait_for([&]() {
+		return status(id).value("trigger_state").toString() != "armed"; });
+	result = status(id);
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	if (result.value("state").toString() == "running") {
+		BOOST_CHECK(result.contains("progress_percent"));
+		BOOST_CHECK_LE(result.value("progress_percent").toDouble(), 100.0);
+		BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 5.0, 1e-6);
+	}
+
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 5.0, 1e-6);
+	BOOST_CHECK(result.value("end_reason").toString() == "completed");
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 105000.0);
+	result = status(id);
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK(!result.contains("progress_percent"));
+	run("close_capture", {{"capture_id", id}});
+
+	// Stopped before it fired.
+	fire = false;
+	const int stopped = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"samplerate", 1000000}, {"trigger", power_on}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	wait_for([&]() { return status(stopped).value("samples").toDouble() > 0; });
+	run("stop_capture", {{"capture_id", stopped}});
+	result = run("wait_capture", {{"capture_id", stopped}, {"timeout_ms", 5000}});
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(result.value("trigger_state").toString() == "not_triggered");
+	BOOST_CHECK(result.value("trigger_time_ms").isNull());
+	BOOST_CHECK(result.value("end_reason").toString() == "stopped_by_client");
+	run("close_capture", {{"capture_id", stopped}});
+
+	// A device trigger: no samples until the device fires.
+	fire = false;
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		while (!fire && (device->stop_count == 0))
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		const vector<uint8_t> idle(500, 0xff);
+		sink.feed_logic(idle.data(), idle.size(), 1);
+		sink.feed_trigger();
+		sink.feed_logic(idle.data(), idle.size(), 1);
+		sink.feed_end();
+	};
+	const int device_trigger = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"sample_count", 1000}, {"trigger",
+			QJsonObject({{"type", "simple"},
+				{"conditions", QJsonObject({{"D0", "low"}})}})}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	wait_for([&]() {
+		return status(device_trigger).value("trigger_state").toString() == "armed"; });
+	result = status(device_trigger);
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+	BOOST_CHECK(!result.contains("progress_percent"));
+	fire = true;
+	result = run("wait_capture", {{"capture_id", device_trigger},
+		{"timeout_ms", 5000}});
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 0.5, 1e-6);
+	BOOST_CHECK(result.value("end_reason").toString() == "completed");
 }
 
 #ifdef ENABLE_DECODE

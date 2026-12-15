@@ -12,7 +12,7 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.0.0; version 1.0.0 had no tokens.
+interface version is 2.1.0; version 2.0.0 had no trigger state, and 1.0.0 had no tokens.
 
 === Switching it on
 
@@ -106,11 +106,13 @@ on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
 `estimated_memory_bytes`.
 |`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
 |`wait_capture`|`capture_id`; [`timeout_ms`]. Returns `finished`, `samples`, `state`,
-`end_reason`, `requested_samples` and `memory_bytes`.
+`end_reason`, `requested_samples`, `memory_bytes` and, for triggered captures, `trigger_state`
+and `trigger_time_ms`.
 |`list_captures`|Returns every capture of this run, open or closed, as `capture_status` does.
 |`capture_status`|`capture_id`. Returns the device, mode, `state`, `end_reason`, error, sample
 rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `owner`,
-`saved_path`, `memory_bytes` and times.
+`saved_path`, `memory_bytes`, times and, for triggered captures, `trigger_state` and
+`trigger_time_ms`.
 |`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate` and `channels`.
 |`save_capture`|`capture_id`, `path`; [`with_setup`, `overwrite`]. Writes a sigrok session file
 and, with `with_setup`, a `.pvs` setup file next to it. Returns `files`.
@@ -150,6 +152,11 @@ or `duration_ms`, or
 	{"type": "pulse", "channel": "D0", "polarity": "high", "min_us": 10, "max_us": 100,
 	 "before_ms": 5, "after_ms": 20}
 
+A pulse trigger records continuously and keeps `before_ms` before the pulse and `after_ms`
+from it on: that is its `requested_samples`, and without `buffer_mb` its buffer is made just
+large enough for them. If the pulse comes before `before_ms` has been recorded, it keeps what
+there is.
+
 To catch the boot log of a device as it powers on, trigger on a low pulse on the UART line that
 is longer than ten bit times, for example `"polarity": "low", "min_us": 1000` at 115200 Bd: the
 line stays low while the device is off, and a character holds it low for at most nine bit times.
@@ -178,11 +185,16 @@ an analyzer that cannot keep up with the sample rate over USB.
 |`out_of_memory`|The capture ran out of memory.
 |===
 
+A triggered capture also has `trigger_state`: `armed` while it waits for the trigger (its
+`state` is `running`, but it has no `progress_percent` yet), `triggered` once it has fired, and
+`not_triggered` when it ended without firing. `trigger_time_ms` is where the trigger lies in
+the samples the capture keeps, once it is known; `progress_percent` then counts the samples kept.
+
 The captures of an automation client show a small robot on their tab, with the token's name as
 tooltip. Closing such a tab, or Risetime while such captures are open, asks first.
 
-`wait_capture` without `timeout_ms` waits for the rest of a timed capture plus 5 s, and 30 s for
-other captures. Many AI tools cancel a tool call after about a minute, so a client should wait in
+`wait_capture` without `timeout_ms` waits for the rest of a timed or triggered capture plus 5 s,
+and 30 s for other captures and for a trigger that has not fired yet. Many AI tools cancel a tool call after about a minute, so a client should wait in
 steps of at most 50 s and call `capture_status` in between. `start_capture` refuses a capture
 whose estimated memory is larger than what the system reports as available.
 

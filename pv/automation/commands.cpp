@@ -80,7 +80,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.0.0";
+const char *const InterfaceVersion = "2.1.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -190,7 +190,8 @@ const vector<Command>& Commands::commands()
 			{"device_id", "string", true, "Identifier from list_devices.", {}},
 			{"mode", "string", true, "manual: runs until stop_capture; "
 				"timed: runs for duration_ms or sample_count; "
-				"triggered: waits for the trigger.",
+				"triggered: waits for the trigger (a pulse trigger keeps "
+				"before_ms + after_ms of samples).",
 				{"manual", "timed", "triggered"}},
 			{"samplerate", "integer", false, "Sample rate in Hz.", {}},
 			{"sample_count", "integer", false, "Number of samples to capture.", {}},
@@ -209,19 +210,25 @@ const vector<Command>& Commands::commands()
 				"for example min_us 1000 at 115200 Bd.", {}}}},
 		{"stop_capture", "Stop a running capture.", {capture_id}},
 		{"wait_capture", "Wait until a capture has ended. Returns finished, "
-			"samples, state, end_reason and requested_samples. Many clients "
+			"samples, state, end_reason, requested_samples and, for mode "
+			"triggered, trigger_state and trigger_time_ms. Many clients "
 			"cancel tool calls after about 60 s: wait in steps of at most "
 			"50000 ms and call capture_status in between.", {capture_id,
 			{"timeout_ms", "integer", false, "Longest time to wait. If not "
-				"given: the time a timed capture still needs plus 5 s, or "
-				"30000 for other captures.", {}}}},
+				"given: the time a timed or triggered capture still needs "
+				"plus 5 s, or 30000 for other captures and while a trigger "
+				"is armed.", {}}}},
 		{"list_captures", "The captures of this run of Risetime, open and "
 			"closed, with their state, why they ended, sample rate, samples, "
 			"channels, decoders, owner and saved path.", {}},
 		{"capture_status", "State of one capture: running, ended or closed; "
 			"end_reason (completed, stopped_by_client, stopped_in_window, "
 			"closed_in_window, ended_early, device_error, out_of_memory); "
-			"samples, requested_samples and progress.", {capture_id}},
+			"samples, requested_samples and progress. For mode triggered: "
+			"trigger_state (armed while waiting, then triggered, or "
+			"not_triggered if it ended without firing; no progress while "
+			"armed) and trigger_time_ms, where the trigger lies in the kept "
+			"samples.", {capture_id}},
 		{"load_capture", "Open a capture file in a new session.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file. Returns the "
@@ -721,6 +728,10 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 			if (stopped) {
 				end->window_stop = stopped->stop_was_requested();
 				end->samples = sample_count(*stopped);
+				const Session::SoftwareTrigger soft = stopped->software_trigger();
+				if (soft.fired)
+					end->kept_by_trigger = std::min(soft.sample, soft.before) +
+						soft.after;
 			}
 		});
 
@@ -787,9 +798,58 @@ QString Commands::end_reason(const Capture &capture) const
 		return "stopped_by_client";
 	if (end.window_stop)
 		return "stopped_in_window";
-	if ((capture.requested_samples > 0) && (end.samples < capture.requested_samples))
+	const uint64_t expected = end.kept_by_trigger ? end.kept_by_trigger :
+		capture.requested_samples;
+	if ((expected > 0) && (end.samples < expected))
 		return "ended_early";
 	return "completed";
+}
+
+bool Commands::trigger_progress(const Capture &capture, QString &trigger_state,
+	double &trigger_ms, uint64_t &expected, uint64_t &done) const
+{
+	if ((capture.mode != "triggered") || !capture.session)
+		return false;
+
+	const Session &session = *capture.session;
+	const bool finished = capture_finished(capture);
+	const double samplerate = configured_samplerate(session);
+	const uint64_t samples = sample_count(session);
+	expected = capture.requested_samples;
+	done = samples;
+	trigger_ms = -1;
+
+	if (capture.software_trigger) {
+		// The session records continuously, keeps the samples around the
+		// trigger and drops the rest when the capture ends.
+		const Session::SoftwareTrigger soft = session.software_trigger();
+		if (!soft.fired) {
+			trigger_state = finished ? "not_triggered" : "armed";
+			done = 0;
+			return true;
+		}
+		const uint64_t kept_before = std::min(soft.sample, soft.before);
+		trigger_state = "triggered";
+		expected = kept_before + soft.after;
+		if (!finished)
+			done = std::min(expected, kept_before +
+				((samples > soft.sample) ? samples - soft.sample : 0));
+		if (samplerate > 0)
+			trigger_ms = kept_before / samplerate * 1000;
+		return true;
+	}
+
+	// A device trigger: the device sends no samples before it fires.
+	const vector<util::Timestamp> triggers = session.get_triggers(0);
+	if (!finished && (session.get_capture_state() == Session::AwaitingTrigger))
+		trigger_state = "armed";
+	else if (!triggers.empty() || (samples > 0))
+		trigger_state = "triggered";
+	else
+		trigger_state = "not_triggered";
+	if (!triggers.empty())
+		trigger_ms = triggers.front().convert_to<double>() * 1000;
+	return true;
 }
 
 QString Commands::state(const Capture &capture) const
@@ -858,6 +918,19 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 	if ((capture.requested_samples > 0) && (state(capture) == "running"))
 		result["progress_percent"] = std::min(100.0,
 			100.0 * samples / capture.requested_samples);
+
+	QString trigger_state;
+	double trigger_ms = -1;
+	uint64_t expected = 0, done = 0;
+	if (trigger_progress(capture, trigger_state, trigger_ms, expected, done)) {
+		result["trigger_state"] = trigger_state;
+		result["trigger_time_ms"] = (trigger_ms >= 0) ?
+			QJsonValue(trigger_ms) : QJsonValue();
+		result.remove("progress_percent");
+		if ((trigger_state == "triggered") && (expected > 0) &&
+			(state(capture) == "running"))
+			result["progress_percent"] = std::min(100.0, 100.0 * done / expected);
+	}
 	result["channels"] = channels;
 	result["decoders"] = decoders;
 	result["owner"] = capture.owner;
@@ -1160,6 +1233,37 @@ bool Commands::configure_capture(Capture &capture,
 		setup.pulse_linked.clear();
 		setup.software_before_ms = (int)trigger.value("before_ms").toDouble(100);
 		setup.software_after_ms = (int)trigger.value("after_ms").toDouble(100);
+		capture.software_trigger = true;
+
+		// The samples kept around the trigger, as the session counts them.
+		const uint64_t rate = (uint64_t)samplerate;
+		capture.requested_samples =
+			(uint64_t)setup.software_before_ms * rate / 1000 +
+			(uint64_t)setup.software_after_ms * rate / 1000;
+
+		// Without buffer_mb, the session would record into a buffer sized by
+		// whatever sample limit an earlier capture left on the device; size
+		// it for the samples kept instead, as the session counts bytes.
+		if (!parameters.contains("buffer_mb") && (capture.requested_samples > 0)) {
+			int logic_bits = 0, analog_channels = 0;
+			for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+				if (!base->enabled())
+					continue;
+				if (base->type() == data::SignalBase::LogicChannel)
+					logic_bits = std::max(logic_bits, (int)base->logic_bit_index() + 1);
+				else if (base->type() == data::SignalBase::AnalogChannel)
+					analog_channels++;
+			}
+			const uint64_t bytes_per_sample = std::max<uint64_t>(1,
+				(uint64_t)(logic_bits + 7) / 8 + analog_channels * sizeof(float));
+			const uint64_t megabytes =
+				(capture.requested_samples * bytes_per_sample + 999999) / 1000000;
+			if (megabytes > 65536)
+				return fail(error, ErrorInvalidRequest,
+					tr("trigger: before_ms and after_ms need %1 MB at this sample "
+						"rate, more than the 65536 MB allowed.").arg(megabytes));
+			session.set_memory_limit((int)megabytes);
+		}
 		return true;
 	}
 
@@ -1336,9 +1440,13 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	}
 	const uint64_t bytes_per_sample = ((logic_channels + 7) / 8) +
 		analog_channels * sizeof(float);
-	const uint64_t estimate = capture.requested_samples ?
-		capture.requested_samples * bytes_per_sample :
-		(uint64_t)parameters.value("buffer_mb").toInt(0) * 1024 * 1024;
+	const uint64_t buffer = (uint64_t)parameters.value("buffer_mb").toInt(0) *
+		1024 * 1024;
+	uint64_t estimate = capture.requested_samples ?
+		capture.requested_samples * bytes_per_sample : buffer;
+	// A software trigger fills its whole buffer while it waits.
+	if (capture.software_trigger)
+		estimate = std::max(estimate, buffer);
 	const uint64_t available = available_memory();
 
 	if ((available > 0) && (estimate > available)) {
@@ -1395,12 +1503,18 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	int timeout = DefaultWaitTimeout;
 	const double samplerate = configured_samplerate(*capture->session);
 	const uint64_t samples = sample_count(*capture->session);
+	QString trigger_state;
+	double trigger_ms = -1;
+	uint64_t expected = capture->requested_samples, done = samples;
+	const bool triggered_mode = trigger_progress(*capture, trigger_state,
+		trigger_ms, expected, done);
 	if (parameters.contains("timeout_ms"))
 		timeout = parameters.value("timeout_ms").toInt();
-	else if ((capture->requested_samples > samples) && (samplerate > 0))
+	else if ((triggered_mode && (trigger_state == "armed")) || (samplerate <= 0))
+		timeout = DefaultWaitTimeout; // nobody knows when it fires
+	else if (expected > done)
 		timeout = (int)std::min(2147483647.0,
-			(capture->requested_samples - samples) / samplerate * 1000 +
-			TimedWaitMargin);
+			(expected - done) / samplerate * 1000 + TimedWaitMargin);
 	if (timeout < 0) {
 		fail(error, ErrorInvalidRequest,
 			tr("timeout_ms: the value must be 0 or more."));
@@ -1425,6 +1539,11 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	result["end_reason"] = end_reason(snapshot);
 	result["requested_samples"] = snapshot.requested_samples ?
 		QJsonValue((double)snapshot.requested_samples) : QJsonValue();
+	if (trigger_progress(snapshot, trigger_state, trigger_ms, expected, done)) {
+		result["trigger_state"] = trigger_state;
+		result["trigger_time_ms"] = (trigger_ms >= 0) ?
+			QJsonValue(trigger_ms) : QJsonValue();
+	}
 	result["memory_bytes"] = (double)memory_bytes(*snapshot.session);
 	return result;
 }

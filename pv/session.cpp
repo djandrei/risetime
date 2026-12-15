@@ -1169,6 +1169,16 @@ vector<util::Timestamp> Session::get_triggers(uint32_t segment_id) const
 	return result;
 }
 
+Session::SoftwareTrigger Session::software_trigger() const
+{
+	SoftwareTrigger trigger;
+	trigger.fired = soft_triggered_;
+	trigger.sample = soft_trigger_sample_;
+	trigger.before = soft_before_samples_;
+	trigger.after = soft_after_samples_;
+	return trigger;
+}
+
 const vector< shared_ptr<data::SignalBase> > Session::signalbases() const
 {
 	return signalbases_;

@@ -169,6 +169,9 @@ private:
 		bool window_stop = false;  ///< stopped by someone else
 		bool closed_in_window = false;
 		uint64_t samples = 0;
+		/// Samples a software trigger kept (fewer when it fired before its
+		/// before time was recorded); 0: requested_samples applies.
+		uint64_t kept_by_trigger = 0;
 		QDateTime ended_at;
 	};
 
@@ -181,6 +184,7 @@ private:
 		std::map<int, std::shared_ptr<data::DecodeSignal>> decoders;
 		std::map<int, QJsonObject> decoder_settings;
 		bool terminal_shown = false;
+		bool software_trigger = false; ///< A pulse trigger in the session.
 		int log_mark = 0; ///< Device library problems logged before the run.
 		QString mode;
 		QString owner;
@@ -203,6 +207,12 @@ private:
 	/// The capture's error with the device library lines logged during it.
 	QString capture_error_with_log(const Capture &capture) const;
 	QString end_reason(const Capture &capture) const;
+	/// For mode triggered: trigger_state ("armed", "triggered" or
+	/// "not_triggered"), trigger_ms (where the trigger lies in the kept
+	/// samples; -1 if not known) and the samples the capture will hold and
+	/// holds so far, counted as it keeps them. False for other modes.
+	bool trigger_progress(const Capture &capture, QString &trigger_state,
+		double &trigger_ms, uint64_t &expected, uint64_t &done) const;
 	QString state(const Capture &capture) const;
 	QJsonObject describe(int id, const Capture &capture) const;
 	void close_record(int id, Capture &capture, const QString &closed_by);

@@ -121,6 +121,15 @@ public:
 		Running
 	};
 
+	/// The software (pulse or protocol) trigger of the last capture.
+	struct SoftwareTrigger
+	{
+		bool fired = false;
+		uint64_t sample = 0; ///< Where it fired, counted from the recording's start.
+		uint64_t before = 0; ///< Samples it keeps before that sample, at most.
+		uint64_t after = 0;  ///< Samples it keeps from that sample on.
+	};
+
 	enum DeleteMode {
 		DeleteBefore,
 		DeleteAfter,
@@ -239,6 +248,7 @@ public:
 	uint64_t get_segment_sample_count(uint32_t segment_id) const;
 
 	vector<util::Timestamp> get_triggers(uint32_t segment_id) const;
+	SoftwareTrigger software_trigger() const;
 
 	void register_view(shared_ptr<views::ViewBase> view);
 	void deregister_view(shared_ptr<views::ViewBase> view);
