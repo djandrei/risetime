@@ -1,6 +1,7 @@
 == Installation
 
-Risetime is built from source. There are no binary packages yet.
+Risetime is built from source, either as a Debian package for Ubuntu (see
+<<installation_debian,Debian and Ubuntu package>>) or with CMake.
 
 === Requirements
 
@@ -28,6 +29,35 @@ Options that can be given to the first command:
 
 The installation places the program, its protocol decoders, the example captures and the bundled
 extensions under the chosen prefix.
+
+[[installation_debian]]
+=== Debian and Ubuntu package
+
+The source contains the packaging in `debian/`. On Ubuntu 26.04 (or a Debian-based system with
+libsigrok 0.5.2 and Qt 6.4 or later), from the source folder:
+
+	sudo apt build-dep ./
+	dpkg-buildpackage -us -uc -b
+	sudo apt install ../risetime_*.deb
+
+The package is built with the DreamSourceLab backend and the automation server, and without the
+tests. It depends on libsigrok's package, which brings the udev rules for the devices libsigrok
+supports, and it installs the rule for DreamSourceLab devices, so a device works for the
+logged-in user once it is plugged in again. It recommends the fx2lafw firmware for analyzers such
+as the Saleae Logic clones.
+
+To build it in a clean Ubuntu container instead of on the system itself:
+
+	docker run --rm -v "$PWD":/src:ro -v "$PWD/..":/out ubuntu:26.04 sh -c '
+	    mkdir /build && tar -C /src --exclude="./build*" --exclude="./obj-*" -cf - . |
+	        tar -C /build -xf - &&
+	    cd /build && apt-get update && apt-get build-dep -y ./ &&
+	    dpkg-buildpackage -us -uc -b && cp /risetime*.deb /out/'
+
+It builds from a copy inside the container and puts the packages next to the source folder.
+
+The package is a native one (format 3.0 native): `debian/changelog` gives its version, which
+must grow with every upload to a PPA, for example `0.1.0+git20261214`.
 
 === Access to devices on Linux
 

@@ -1,0 +1,16 @@
+#!/usr/bin/make -f
+
+export DEB_BUILD_MAINT_OPTIONS = hardening=+all
+
+%:
+	dh $@
+
+# The DreamSourceLab backend and the automation server are part of the
+# package; the tests are not built (they need a display and run for
+# minutes; run them from a development build).
+override_dh_auto_configure:
+	dh_auto_configure -- \
+		-DENABLE_DSL=ON \
+		-DENABLE_AUTOMATION=ON \
+		-DENABLE_TESTS=OFF \
+		-DDISABLE_WERROR=ON

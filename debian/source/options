@@ -1,0 +1,5 @@
+# Leave build folders and editor files out of the source package.
+tar-ignore
+tar-ignore = "build"
+tar-ignore = "build-*"
+tar-ignore = "obj-*"

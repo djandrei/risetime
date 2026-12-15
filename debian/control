@@ -1,0 +1,42 @@
+Source: risetime
+Section: electronics
+Priority: optional
+Maintainer: Andrei Dimitrief-Jianu <andrei.dimitrief.jianu@gmail.com>
+Build-Depends: debhelper-compat (= 13),
+               cmake,
+               pkgconf,
+               qt6-base-dev,
+               qt6-svg-dev,
+               qt6-tools-dev,
+               qt6-tools-dev-tools,
+               qt6-l10n-tools,
+               qt6-httpserver-dev,
+               libsigrokcxx-dev (>= 0.5.2),
+               libsigrokdecode-dev (>= 0.5.2),
+               libglibmm-2.4-dev,
+               libglib2.0-dev,
+               libboost-filesystem-dev,
+               libboost-serialization-dev,
+               libfftw3-dev,
+               libzip-dev,
+               python3-dev,
+               libusb-1.0-0-dev,
+               zlib1g-dev
+Standards-Version: 4.7.0
+Rules-Requires-Root: no
+
+Package: risetime
+Architecture: linux-any
+Depends: ${shlibs:Depends}, ${misc:Depends}
+Recommends: sigrok-firmware-fx2lafw
+Description: logic analyzer and oscilloscope program with an automation server
+ Risetime records, analyzes, decodes and exports logic and analog data from
+ logic analyzers and oscilloscopes. It is derived from PulseView and uses
+ libsigrok and libsigrokdecode for its devices and protocol decoders, and adds
+ the features of DreamSourceLab's DSView, including a second device library
+ for DSLogic and DSCope instruments.
+ .
+ Its automation server (JSON-RPC and the Model Context Protocol on the
+ loopback address, with access tokens) lets scripts and AI agents capture,
+ find a UART and read decoded data such as a boot log, while the person at
+ the computer sees it in the Terminal View.

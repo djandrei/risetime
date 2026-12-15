@@ -73,3 +73,11 @@ test/cmake_install.cmake
 
 __pycache__/
 /build-*/
+
+# Debian package build output
+/obj-*/
+/debian/.debhelper/
+/debian/files
+/debian/*.substvars
+/debian/debhelper-build-stamp
+/debian/*.debhelper.log
