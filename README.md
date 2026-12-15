@@ -1,4 +1,7 @@
-<img src="icons/risetime-wordmark.svg" alt="Risetime" width="380">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="icons/risetime-wordmark-dark.svg">
+  <img src="icons/risetime-wordmark.svg" alt="Risetime" width="380">
+</picture>
 
 # Risetime
 
