@@ -40,6 +40,7 @@
 
 #include "application.hpp"
 #include "backend/backend.hpp"
+#include "buildversion.h"
 #include "config.h"
 #include "globalsettings.hpp"
 
@@ -62,7 +63,7 @@ static gint sort_pds(gconstpointer a, gconstpointer b)
 Application::Application(int &argc, char* argv[]) :
 	QApplication(argc, argv)
 {
-	setApplicationVersion(PV_VERSION_STRING);
+	setApplicationVersion(PV_BUILD_VERSION_STRING);
 	setApplicationName("Risetime");
 	setOrganizationName("Risetime");
 }
@@ -229,7 +230,7 @@ void Application::collect_version_info(pv::DeviceManager &device_manager)
 
 void Application::print_version_info()
 {
-	cout << PV_TITLE << " " << PV_VERSION_STRING << endl;
+	cout << PV_TITLE << " " << PV_BUILD_VERSION_STRING << endl;
 
 	cout << endl << "Libraries and features:" << endl;
 	for (pair<QString, QString>& entry : version_info_)

@@ -286,4 +286,5 @@ add_executable(risetime-test
 )
 
 target_link_libraries(risetime-test ${PULSEVIEW_LINK_LIBS})
+add_dependencies(risetime-test risetime-build-version)
 

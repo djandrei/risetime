@@ -21,6 +21,7 @@
 #include <QJsonArray>
 #include <QJsonDocument>
 
+#include <buildversion.h>
 #include <config.h>
 
 #include "commands.hpp"
@@ -242,7 +243,7 @@ static QJsonObject server_info()
 {
 	QJsonObject info;
 	info["name"] = PV_TITLE;
-	info["version"] = PV_VERSION_STRING;
+	info["version"] = PV_BUILD_VERSION_STRING;
 	return info;
 }
 

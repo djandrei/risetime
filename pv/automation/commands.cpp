@@ -33,6 +33,7 @@
 #include <QUuid>
 #include <QThread>
 
+#include <buildversion.h>
 #include <config.h>
 
 #include <pv/devicemanager.hpp>
@@ -926,7 +927,7 @@ QJsonValue Commands::app_info(const QJsonObject &parameters,
 
 	QJsonObject result;
 	result["application"] = PV_TITLE;
-	result["application_version"] = PV_VERSION_STRING;
+	result["application_version"] = PV_BUILD_VERSION_STRING;
 	result["interface_version"] = InterfaceVersion;
 	result["instance_id"] = instance_id_;
 	result["first_capture_id"] = first_capture_id_;

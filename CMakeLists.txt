@@ -398,6 +398,20 @@ endif()
 
 message(STATUS "${PV_TITLE} version: ${PV_VERSION_STRING}")
 
+# The version the program reports is worked out again at every build
+# (buildversion.h): the configure step above does not run when files are
+# edited, and runs late after a commit.
+find_package(Git QUIET)
+add_custom_target(risetime-build-version ALL
+	COMMAND ${CMAKE_COMMAND}
+		-DSOURCE_DIR=${PROJECT_SOURCE_DIR}
+		-DBASE_VERSION=${PV_VERSION_STRING}
+		-DGIT_EXECUTABLE=${GIT_EXECUTABLE}
+		-DOUTPUT=${PROJECT_BINARY_DIR}/buildversion.h
+		-P ${PROJECT_SOURCE_DIR}/CMake/buildversion.cmake
+	BYPRODUCTS ${PROJECT_BINARY_DIR}/buildversion.h
+	VERBATIM)
+
 configure_file (
 	${PROJECT_SOURCE_DIR}/config.h.in
 	${PROJECT_BINARY_DIR}/config.h
@@ -815,6 +829,7 @@ else()
 endif()
 
 target_link_libraries(${PROJECT_NAME} ${PULSEVIEW_LINK_LIBS})
+add_dependencies(${PROJECT_NAME} risetime-build-version)
 
 if(WIN32 AND NOT ${CMAKE_BUILD_TYPE} STREQUAL "Debug")
 	# Pass -mwindows so that no "DOS box" opens when Risetime is started.
