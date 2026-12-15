@@ -260,12 +260,11 @@ BOOST_AUTO_TEST_CASE(TerminalText)
 
 	BOOST_CHECK_EQUAL(render_terminal_text({
 		{1, {'o', 'n', 'e', '\r', '\n', 't', 'w', 'o', '\n', '3', '\r', '4'}}}),
-		"one\ntwo\n3\n4");
+		"one\ntwo\n4");
 
 	BOOST_CHECK_EQUAL(render_terminal_text({{1, {'a', '\r'}}, {2, {'\n', 'b'}}}),
 		"a\nb");
-	// The second CR is at the start of a line and adds nothing, as on a
-	// terminal.
+	// The CRs return to the start of the line, as on a terminal.
 	BOOST_CHECK_EQUAL(render_terminal_text({{1, {'\r', '\r', '\n', '\n'}}}),
 		"\n\n");
 

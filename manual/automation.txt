@@ -195,13 +195,15 @@ wait until the decoder has finished.
 `get_decoder_text` turns a decoder's bytes, such as a UART console or boot log, into text:
 
 * `encoding`: `ascii` (the default), `utf-8`, `latin-1` or `hex` (a dump with offsets). Bytes
-  that cannot be shown, control bytes included, are written as `\xNN`. CR, LF and CR LF end a
-  line.
+  that cannot be shown, control bytes included, are written as `\xNN`. LF and CR LF end a
+  line. Any other CR returns to the start of the line, as on a terminal: the text after it
+  overwrites the line (a progress line such as `50%`, `60%` keeps only its last state), and
+  after a line break it changes nothing, so LF CR is one line break.
 * `escapes`: `strip` (the default) removes terminal escape sequences such as colours; `keep`
   writes them with ESC as `\x1B`.
 * `offset` and `limit` count bytes of decoder output. A page ends a little earlier or later so
-  as not to split a line ending, a character or an escape sequence, so pages joined give exactly
-  the whole text. `next_offset` is `null` on the last page.
+  as not to split a line that a CR overwrites, a character or an escape sequence, so pages
+  joined give exactly the whole text. `next_offset` is `null` on the last page.
 * `errors` counts the decoder's error annotations (framing, parity) in the page.
 
 The same conversion is used by the Terminal View, so the window and the client see the same text.

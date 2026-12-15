@@ -1968,7 +1968,8 @@ BOOST_AUTO_TEST_CASE(TerminalViewFollowsACapture)
 {
 	// Coloured text in UART bytes, sent in four parts while the view runs.
 	const QByteArray log = "U-Boot 2024\r\n\x1b[1;31mERROR\x1b[0m: no disk\r\n"
-		"Starting kernel \xc3\xa9t\xc3\xa9\r\n[    0.000] Linux\r\n";
+		"Starting kernel \xc3\xa9t\xc3\xa9\r\n[    0.000] Linux\r\n"
+		"Loading 10%\rLoading 50%\r\x1b[32mLoading 100%\x1b[0m\rLoad\r\n";
 	data = uart_samples(log);
 	const size_t part = data.size() / 4;
 	device->script = [&](DataSink &sink) {
@@ -2038,7 +2039,7 @@ BOOST_AUTO_TEST_CASE(TerminalViewFollowsACapture)
 	BOOST_CHECK_MESSAGE(appended == view->text(), "appended:\n" <<
 		appended.toStdString() << "\nrebuilt:\n" << view->text().toStdString());
 	BOOST_CHECK(view->text() == QString::fromUtf8("U-Boot 2024\nERROR: no disk\n"
-		"Starting kernel \xc3\xa9t\xc3\xa9\n[    0.000] Linux\n"));
+		"Starting kernel \xc3\xa9t\xc3\xa9\n[    0.000] Linux\nLoading 100%\n"));
 	save_picture(&window, "terminal-view.png");
 
 	// Lines map to samples; a line's time comes from its first byte.
@@ -2052,6 +2053,8 @@ BOOST_AUTO_TEST_CASE(TerminalViewFollowsACapture)
 	window.findChild<QCheckBox*>("timestamps")->setChecked(true);
 	BOOST_CHECK(view->text().startsWith("[    0.001"));
 	BOOST_CHECK(view->text().contains("] ERROR: no disk"));
+	// A CR overwrites the line's text, not its time.
+	BOOST_CHECK(view->text().contains("] Loading 100%\n"));
 
 	// Double-click target: the trace view gets cursors on the line.
 	BOOST_CHECK(view->jump_to_line(1));
@@ -2401,16 +2404,19 @@ BOOST_AUTO_TEST_CASE(Encodings)
 		TextEncoding::Utf8, EscapeMode::Strip) ==
 		QString::fromUtf8("\xe2\x82\xac \\xED\\xA0\\x80 \xf0\x9f\x98\x80"));
 	BOOST_CHECK(bytes_to_text(bytes_of("a\rb\nc\r\nd\x7f\x01\t"),
-		TextEncoding::Utf8, EscapeMode::Strip) == "a\nb\nc\nd\\x7F\\x01\t");
+		TextEncoding::Utf8, EscapeMode::Strip) == "b\nc\nd\\x7F\\x01\t");
 	// LF CR (Ralink U-Boot) is one line break, like CR LF.
 	BOOST_CHECK(bytes_to_text(bytes_of("]\n\rDU\n\r\n\r\n\rU-Boot\r\n\r\nok\n\nend\r\r"),
 		TextEncoding::Ascii, EscapeMode::Strip) ==
-		"]\nDU\n\n\nU-Boot\n\nok\n\nend\n");
-	// A CR at the start of a line adds nothing, as on a terminal; one in
-	// the middle of a line still ends it.
+		"]\nDU\n\n\nU-Boot\n\nok\n\nend");
+	// A CR returns to the start of the line, as on a terminal: at the
+	// start of a line it adds nothing, in the middle the text after it
+	// overwrites the line.
 	BOOST_CHECK(bytes_to_text(bytes_of("\x01\x01\n\r\r[0408]freed\r\n\rstart\r\r\n"
 		"a\rb\n\r\r\nc"), TextEncoding::Ascii, EscapeMode::Strip) ==
-		"\\x01\\x01\n[0408]freed\nstart\na\nb\n\nc");
+		"\\x01\\x01\n[0408]freed\nstart\nb\n\nc");
+	BOOST_CHECK(bytes_to_text(bytes_of("50%\r60%\r100%\nhello\rab\nx\r\x01\nend\r"),
+		TextEncoding::Ascii, EscapeMode::Strip) == "100%\nabllo\n\\x01\nend");
 	BOOST_CHECK(bytes_to_text(bytes_of("AB"), TextEncoding::Hex,
 		EscapeMode::Strip, 16) ==
 		"00000010  41 42" + QString(45, ' ') + "|AB|\n");
@@ -2490,7 +2496,7 @@ BOOST_AUTO_TEST_CASE(PagesJoinUp)
 		"boot\r\nU-Boot \x1b[32mOK\x1b[0m\r\n\xc3\xa9t\xc3\xa9 \xe2\x82\xac\r"
 		"\nline\rnext\x1b]0;t\x07\n\xff\xfe end\r\n"
 		"]\n\rDU\n\r\n\r\n\rU-Boot\r\n\r\n\n\r\r\nx\r\r\n\n"
-		"freed\r\n\rstart\n\r\r[x]\x1b[0m\r\ny");
+		"freed\r\n\rstart\n\r\r[x]\x1b[0m\r\ny\n50%\r60%\r100%\r\nhello\rab\r\nk\r\x1b[1mZ\r");
 
 	for (const TextEncoding encoding : {TextEncoding::Ascii, TextEncoding::Utf8,
 		TextEncoding::Latin1, TextEncoding::Hex})

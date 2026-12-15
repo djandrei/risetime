@@ -66,7 +66,9 @@ Its tool bar has:
 
 * _Source_: one output of one decoder, or the first output of every decoder.
 * The encoding: _ASCII_, _UTF-8_, _Latin-1_ or _Hex_ (a dump with offsets). Bytes that the
-  encoding cannot show, control bytes included, are written as `\xNN`.
+  encoding cannot show, control bytes included, are written as `\xNN`. LF and CR LF end a
+  line; any other CR returns to the start of the line, and the text after it overwrites the
+  line, as on a terminal.
 * What to do with terminal escape sequences: _Show colours_ applies their colours and bold,
   as a Linux or U-Boot console prints them; _Strip escapes_ removes them; _Show escapes_ writes
   them out, with ESC as `\x1B`.

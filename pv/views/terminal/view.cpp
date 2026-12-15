@@ -112,6 +112,8 @@ View::View(Session &session, bool is_main_view, QMainWindow *parent) :
 	single_source_(false),
 	rendered_(0),
 	at_line_start_(true),
+	line_text_start_(0),
+	overwrite_at_(-1),
 	appending_(false)
 {
 	source_selector_->setObjectName("source");
@@ -328,6 +330,8 @@ void View::reset_text()
 	state_ = data::TextState();
 	line_samples_.clear();
 	at_line_start_ = true;
+	line_text_start_ = 0;
+	overwrite_at_ = -1;
 	pending_.clear();
 	pending_style_ = TextStyle();
 }
@@ -477,6 +481,10 @@ void View::flush_pending()
 void View::append_piece(const QString &piece, const TextStyle &style,
 	size_t byte_index)
 {
+	// A CR at the start of a line changes nothing.
+	if ((piece == "\r") && at_line_start_)
+		return;
+
 	if (at_line_start_) {
 		flush_pending();
 		const uint64_t sample = samples_[byte_index];
@@ -490,6 +498,9 @@ void View::append_piece(const QString &piece, const TextStyle &style,
 			cursor.insertText(QString("[%1] ").arg(sample / samplerate(), 12,
 				'f', 6), format);
 		}
+		QTextCursor end(text_->document());
+		end.movePosition(QTextCursor::End);
+		line_text_start_ = end.position();
 		at_line_start_ = false;
 	}
 
@@ -499,7 +510,30 @@ void View::append_piece(const QString &piece, const TextStyle &style,
 		cursor.movePosition(QTextCursor::End);
 		cursor.insertText("\n", QTextCharFormat());
 		at_line_start_ = true;
+		overwrite_at_ = -1;
 		return;
+	}
+
+	// After a CR the text overwrites the line, as on a terminal.
+	if (piece == "\r") {
+		flush_pending();
+		overwrite_at_ = line_text_start_;
+		return;
+	}
+
+	if (overwrite_at_ >= 0) {
+		QTextCursor cursor(text_->document());
+		cursor.movePosition(QTextCursor::End);
+		const int end = cursor.position();
+		if (overwrite_at_ < end) {
+			cursor.setPosition(overwrite_at_);
+			cursor.setPosition(std::min(end, overwrite_at_ + (int)piece.size()),
+				QTextCursor::KeepAnchor);
+			cursor.insertText(piece, format_for(style));
+			overwrite_at_ = cursor.atEnd() ? -1 : cursor.position();
+			return;
+		}
+		overwrite_at_ = -1;
 	}
 
 	if (style != pending_style_) {

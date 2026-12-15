@@ -60,17 +60,16 @@ struct TextStyle
 /// What a conversion carries over to the bytes that follow.
 struct TextState
 {
-	/// The CR or LF just converted, when the next byte may pair with it:
-	/// CR LF and LF CR are each one line break.
-	uint8_t line_break = 0;
-	/// True right after a line break: a CR there changes nothing, as on a
-	/// terminal. False at the start, since the column is not known.
-	bool line_start = false;
+	/// A CR whose meaning depends on the next byte: with an LF it is one
+	/// line break, otherwise a return to the start of the line.
+	bool pending_cr = false;
 	TextStyle style;
 };
 
-/// Receives each piece of text (a character, \xNN or a line break "\n")
-/// with its style and the index of the byte it comes from.
+/// Receives each piece of text (a character, \xNN, a line break "\n", or
+/// "\r", a return to the start of the line, after which the following text
+/// overwrites the line as on a terminal) with its style and the index of
+/// the byte it comes from.
 typedef std::function<void (const QString &text, const TextStyle &style,
 	size_t byte_index)> TextOutput;
 
@@ -88,7 +87,9 @@ QStringList text_encoding_names();
 bool parse_text_encoding(const QString &name, TextEncoding &encoding);
 
 /**
- * Converts decoder output bytes to text. CR, LF and CR LF each end a line;
+ * Converts decoder output bytes to text. LF and CR LF end a line; any other
+ * CR returns to the start of the line, and the text after it overwrites
+ * the line as on a terminal (one character per byte, \xNN counted as four);
  * tabs are kept; bytes the encoding cannot show, control bytes included,
  * become \xNN. Hex gives a dump of 16 bytes per line, with offsets counted
  * from first_offset. This is the one converter used by the terminal view
@@ -106,10 +107,10 @@ size_t escape_sequence_length(const std::vector<uint8_t> &bytes, size_t index);
 /**
  * The position at or near end where the bytes from start can be cut so that
  * converting the pieces separately gives the same text as converting them
- * together: never between CR and LF, inside a UTF-8 character, inside an
- * escape sequence, or (for Hex) inside a 16-byte line. The result lies
- * after start. It is past end when keeping CR LF together, or when a
- * character, sequence or line that starts the piece is longer than it.
+ * together: never inside a line that a CR overwrites, a UTF-8 character,
+ * an escape sequence, or (for Hex) a 16-byte line. The result lies after
+ * start. It is past end when a character, sequence or line that starts the
+ * piece is longer than it.
  */
 size_t safe_text_cut(const std::vector<uint8_t> &bytes, size_t start,
 	size_t end, TextEncoding encoding);

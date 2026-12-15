@@ -222,6 +222,31 @@ size_t convert_bytes(const vector<uint8_t> &bytes, size_t start, size_t end,
 	while (i < end) {
 		const uint8_t byte = bytes[i];
 
+		// LF and CR LF end a line. A CR followed by anything else returns
+		// to the start of the line (so LF CR, used by old U-Boot, is one
+		// line break), which is only known once the next byte is there.
+		if (state.pending_cr) {
+			state.pending_cr = false;
+			if (byte == '\n') {
+				output("\n", state.style, i);
+				i++;
+				continue;
+			}
+			output("\r", state.style, i);
+		}
+
+		if (byte == '\r') {
+			state.pending_cr = true;
+			i++;
+			continue;
+		}
+
+		if (byte == '\n') {
+			output("\n", state.style, i);
+			i++;
+			continue;
+		}
+
 		if ((byte == Escape) && (escapes != EscapeMode::Keep)) {
 			const size_t length = escape_sequence_length(bytes, i);
 			if ((length == 0) || (i + length > end)) {
@@ -233,29 +258,8 @@ size_t convert_bytes(const vector<uint8_t> &bytes, size_t start, size_t end,
 				(bytes[i + length - 1] == 'm'))
 				apply_sgr(bytes, i + 2, i + length - 1, state.style);
 			i += length;
-			state.line_break = 0;
-			state.line_start = false;
 			continue;
 		}
-
-		// CR, LF, CR LF and LF CR (old U-Boot) each end one line; a CR at
-		// the start of a line, as in CR LF CR, adds nothing.
-		if ((byte == '\r') || (byte == '\n')) {
-			if (state.line_break && (state.line_break != byte))
-				state.line_break = 0;
-			else if ((byte == '\r') && state.line_start) {
-				// Column 0 already.
-			} else {
-				output("\n", state.style, i);
-				state.line_break = byte;
-				state.line_start = true;
-			}
-			i++;
-			continue;
-		}
-
-		state.line_break = 0;
-		state.line_start = false;
 
 		if ((byte == '\t') || ((byte >= 0x20) && (byte < 0x7f))) {
 			output(QString(QChar(byte)), state.style, i);
@@ -295,6 +299,12 @@ size_t convert_bytes(const vector<uint8_t> &bytes, size_t start, size_t end,
 		i++;
 	}
 
+	// Nothing follows: a last CR is a return to the start of the line.
+	if (state.pending_cr && !hold_incomplete && (i > start)) {
+		state.pending_cr = false;
+		output("\r", state.style, i - 1);
+	}
+
 	return i;
 }
 
@@ -306,10 +316,26 @@ QString bytes_to_text(const vector<uint8_t> &bytes, TextEncoding encoding,
 
 	QString text;
 	TextState state;
+	int line_begin = 0; // where the last line starts in text
+	int column = -1;    // where a CR left the cursor; -1: at the end
 	convert_bytes(bytes, 0, bytes.size(), encoding,
 		(escapes == EscapeMode::Keep) ? EscapeMode::Keep : EscapeMode::Strip,
 		state, [&](const QString &piece, const TextStyle&, size_t) {
-			text += piece;
+			if (piece == "\n") {
+				text += piece;
+				line_begin = text.size();
+				column = -1;
+			} else if (piece == "\r")
+				column = (line_begin < text.size()) ? line_begin : -1;
+			else if (column < 0)
+				text += piece;
+			else {
+				text.replace(column, std::min<int>(piece.size(),
+					text.size() - column), piece);
+				column += piece.size();
+				if (column >= text.size())
+					column = -1;
+			}
 		}, false);
 
 	return text;
@@ -362,21 +388,26 @@ size_t safe_text_cut(const vector<uint8_t> &bytes, size_t start, size_t end,
 		}
 	}
 
-	// Not inside a run of CR and LF: how each of them converts depends on
-	// the ones before it in the run. The cut moves to the start of the run,
-	// or past its end when the run starts the piece.
-	const auto is_break = [&](size_t k) {
-		return (bytes[k] == '\r') || (bytes[k] == '\n');
-	};
-	if ((cut < size) && is_break(cut - 1) && is_break(cut)) {
-		size_t run = cut - 1;
-		while ((run > start) && is_break(run - 1))
-			run--;
-		if (run > start)
-			cut = run;
-		else
-			while ((cut < size) && is_break(cut))
-				cut++;
+	// Not inside a line that a CR overwrites: the text on both sides of the
+	// cut must be in the same piece. Such a line holds a CR that is not
+	// followed by LF; the cut moves to the start of the line, or past its
+	// end when the line starts the piece.
+	if ((cut < size) && (bytes[cut - 1] != '\n')) {
+		size_t line_begin = cut;
+		while ((line_begin > start) && (bytes[line_begin - 1] != '\n'))
+			line_begin--;
+		size_t line_end = cut;
+		while ((line_end < size) && (bytes[line_end] != '\n'))
+			line_end++;
+		if (line_end < size)
+			line_end++; // the LF
+
+		bool overwritten = false;
+		for (size_t k = line_begin; (k + 1 < line_end) && !overwritten; k++)
+			overwritten = (bytes[k] == '\r') && (bytes[k + 1] != '\n');
+
+		if (overwritten)
+			cut = (line_begin > start) ? line_begin : line_end;
 	}
 
 	return cut;

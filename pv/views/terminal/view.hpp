@@ -123,6 +123,8 @@ private:
 	data::TextState state_;
 	std::vector<uint64_t> line_samples_;
 	bool at_line_start_;
+	int line_text_start_; ///< Where the text of the last line starts.
+	int overwrite_at_;    ///< Where a CR left the cursor; -1: at the end.
 	QString pending_;
 	data::TextStyle pending_style_;
 	bool appending_;
