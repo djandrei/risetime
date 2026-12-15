@@ -1,3 +1,5 @@
+<img src="icons/risetime-wordmark.svg" alt="Risetime" width="380">
+
 # Risetime
 
 Risetime is a graphical program for logic analyzers and oscilloscopes. It records, analyzes,

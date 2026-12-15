@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 256" width="760" height="256" role="img" aria-label="Risetime">
+  <title>Risetime</title>
+  <rect width="256" height="256" rx="56" fill="#0E1726"/>
+  <g stroke="#2A3A55" stroke-width="2" stroke-dasharray="6 8">
+    <line x1="36" y1="166.4" x2="220" y2="166.4"/>
+    <line x1="36" y1="89.6" x2="220" y2="89.6"/>
+  </g>
+  <g stroke="#FFB84D" stroke-width="3" stroke-linecap="round">
+    <line x1="104.8" y1="56" x2="104.8" y2="206"/>
+    <line x1="143.2" y1="56" x2="143.2" y2="206"/>
+  </g>
+  <line x1="104.8" y1="56" x2="143.2" y2="56" stroke="#FFB84D" stroke-width="8" stroke-linecap="round"/>
+  <path d="M40 176 H100 L148 80 H216" fill="none" stroke="#3DDC97" stroke-width="16" stroke-linecap="round" stroke-linejoin="round"/>
+  <g fill="#0E1726" stroke="#FFB84D" stroke-width="4">
+    <circle cx="104.8" cy="166.4" r="7"/>
+    <circle cx="143.2" cy="89.6" r="7"/>
+  </g>
+  <text x="296" y="164" font-family="Inter, 'Helvetica Neue', Helvetica, Arial, sans-serif" font-size="104" font-weight="700" letter-spacing="-3"><tspan fill="#0E1726">rise</tspan><tspan fill="#1FA971">time</tspan></text>
+</svg>
