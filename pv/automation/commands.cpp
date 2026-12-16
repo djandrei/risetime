@@ -217,7 +217,8 @@ const vector<Command>& Commands::commands()
 				"on a UART line, use a low pulse longer than ten bit times, "
 				"for example min_us 1000 at 115200 Bd.", {}}}},
 		{"stop_capture", "Stop a running capture.", {capture_id}},
-		{"wait_capture", "Wait until a capture has ended. Returns finished, "
+		{"wait_capture", "Wait until a capture has ended, or with until "
+			"triggered until its trigger has fired. Returns finished, "
 			"samples, state, end_reason, requested_samples, for mode "
 			"triggered trigger_state and trigger_time_ms, and with a "
 			"save_path saved_path or save_error. Many clients "
@@ -226,7 +227,12 @@ const vector<Command>& Commands::commands()
 			{"timeout_ms", "integer", false, "Longest time to wait. If not "
 				"given: the time a timed or triggered capture still needs "
 				"plus 5 s, or 30000 for other captures and while a trigger "
-				"is armed.", {}}}},
+				"is armed.", {}},
+			{"until", "string", false, "ended (if not given) or, for mode "
+				"triggered, triggered: return as soon as trigger_state is no "
+				"longer armed (finished is then false while it records), for "
+				"example to tell the user that recording has begun.",
+				{"ended", "triggered"}}}},
 		{"list_captures", "The captures of this run of Risetime, open and "
 			"closed, with their state, why they ended, sample rate, samples, "
 			"channels, decoders, owner and saved path.", {}},
@@ -1645,6 +1651,14 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	uint64_t expected = capture->requested_samples, done = samples;
 	const bool triggered_mode = trigger_progress(*capture, trigger_state,
 		trigger_ms, expected, done);
+	const bool until_triggered =
+		parameters.value("until").toString("ended") == "triggered";
+	if (until_triggered && !triggered_mode) {
+		fail(error, ErrorInvalidRequest, tr("until: \"triggered\" needs a "
+			"capture in mode triggered; this one is in mode %1.")
+			.arg(capture->mode));
+		return QJsonValue();
+	}
 	if (parameters.contains("timeout_ms"))
 		timeout = parameters.value("timeout_ms").toInt();
 	else if ((triggered_mode && (trigger_state == "armed")) || (samplerate <= 0))
@@ -1659,8 +1673,18 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	}
 
 	const Capture snapshot = *capture;
-	const bool finished = wait_until(
-		[&]() { return capture_finished(snapshot); }, timeout);
+	const bool finished = wait_until([&]() {
+		if (capture_finished(snapshot))
+			return true;
+		if (!until_triggered)
+			return false;
+		QString state;
+		double unused_ms = -1;
+		uint64_t unused_expected = 0, unused_done = 0;
+		trigger_progress(snapshot, state, unused_ms, unused_expected,
+			unused_done);
+		return state != "armed";
+	}, timeout) && capture_finished(snapshot);
 
 	const QString message = capture_error(snapshot);
 	if (!message.isEmpty()) {

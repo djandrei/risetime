@@ -13,7 +13,7 @@ It offers the same commands in two forms on one port:
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.3.0. Version 2.2.0 counted decoder ids across the run rather than per
-capture. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
+capture and had no `until` in `wait_capture`. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
 `get_decoder_text`, no `add_decoder` arguments in `uart_guess` and no `capture_id` in the result
 of `add_decoder`; 2.0.0 had no trigger state, and 1.0.0 had no tokens.
 
@@ -108,7 +108,7 @@ on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
 `save_path`, `overwrite`]. Returns `capture_id`, the sample rate, requested samples, duration,
 enabled channels, buffer, `estimated_memory_bytes` and `save_path`.
 |`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
-|`wait_capture`|`capture_id`; [`timeout_ms`]. Returns `finished`, `samples`, `state`,
+|`wait_capture`|`capture_id`; [`timeout_ms`, `until`]. Returns `finished`, `samples`, `state`,
 `end_reason`, `requested_samples`, `memory_bytes`, for triggered captures `trigger_state`
 and `trigger_time_ms`, and for captures with a `save_path` `saved_path` and `save_error`.
 |`list_captures`|Returns every capture of this run, open or closed, as `capture_status` does.
@@ -212,7 +212,10 @@ tooltip. Closing such a tab, or Risetime while such captures are open, asks firs
 
 `wait_capture` without `timeout_ms` waits for the rest of a timed or triggered capture plus 5 s,
 and 30 s for other captures and for a trigger that has not fired yet. Many AI tools cancel a tool call after about a minute, so a client should wait in
-steps of at most 50 s and call `capture_status` in between. `start_capture` refuses a capture
+steps of at most 50 s and call `capture_status` in between. With `until` `triggered`, a
+triggered capture's `wait_capture` returns as soon as the trigger has fired (`finished` is then
+`false` and `trigger_state` `triggered`), so a client waiting for someone to power a board on
+learns at once that recording has begun. `start_capture` refuses a capture
 whose estimated memory is larger than what the system reports as available.
 
 === Reading decoded data

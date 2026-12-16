@@ -550,6 +550,15 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 	BOOST_CHECK(error.message.contains("sample_count"));
 	BOOST_CHECK(host->sessions.empty());
 
+	// until triggered is only for triggered captures.
+	const int timed = capture();
+	run("wait_capture", {{"capture_id", timed}, {"until", "triggered"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("mode timed"));
+	run("wait_capture", {{"capture_id", timed}, {"until", "fired"}});
+	BOOST_CHECK(error.message.contains("ended, triggered"));
+	run("close_capture", {{"capture_id", timed}});
+
 	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
 		{"sample_count", 10}, {"channels", QJsonArray({"D0", "D9"})}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
@@ -707,6 +716,11 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50}});
 	BOOST_CHECK(!result.value("finished").toBool());
 	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 50},
+		{"until", "triggered"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(!result.value("finished").toBool());
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
 
 	// Armed for longer than the buffer holds: the oldest samples are
 	// dropped, and samples and memory_bytes count what is held.
@@ -718,10 +732,16 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	BOOST_CHECK_LE(result.value("memory_bytes").toDouble(), 1000000.0);
 	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
 
-	// Fired: progress counts the samples kept.
+	// Fired: wait_capture until triggered returns once it has fired, long
+	// before its timeout; progress counts the samples kept.
 	fire = true;
-	wait_for([&]() {
-		return status(id).value("trigger_state").toString() != "armed"; });
+	QElapsedTimer waited;
+	waited.start();
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 20000},
+		{"until", "triggered"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK_LT(waited.elapsed(), 10000);
 	result = status(id);
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	if (result.value("state").toString() == "running") {
