@@ -755,7 +755,7 @@ Commands::Capture* Commands::find_capture(const QJsonObject &parameters,
 		fail(error, ErrorInvalidRequest, tr("capture_id: capture %1 was closed "
 			"%2 at %3.").arg(id).arg(entry->second.summary.value("closed_by")
 				.toString() == "window" ? tr("in the window") : tr("by a client"))
-			.arg(entry->second.closed_at.toLocalTime().toString("HH:mm:ss")));
+			.arg(entry->second.closed_at.toString(Qt::ISODateWithMs)));
 		return nullptr;
 	}
 

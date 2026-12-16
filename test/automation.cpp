@@ -2059,6 +2059,11 @@ BOOST_AUTO_TEST_CASE(CaptureRecordsAndIds)
 
 	run("close_capture", {{"capture_id", first}});
 	BOOST_CHECK(error.message.contains("was closed by a client"));
+	// The time as the records give it, ISO 8601 in UTC.
+	const QString closed_at = captures[0].toObject().value("closed_at").toString();
+	BOOST_CHECK(closed_at.endsWith("Z"));
+	BOOST_CHECK_MESSAGE(error.message.contains(" at " + closed_at + "."),
+		error.message.toStdString());
 
 	// A second run continues the numbering and recognises old ids.
 	Commands next_run(*manager, *host);

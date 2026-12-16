@@ -13,7 +13,8 @@ It offers the same commands in two forms on one port:
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it could not use,
-such as `[`, with no files. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
+such as `[`, with no files, and gave the time in errors about closed captures as a bare
+local time. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
 `min_us`, and its CSV from `export_raw_data` headed every column `logic`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
@@ -206,7 +207,7 @@ warning for each capture it drops in this way, when it closes or when the captur
 closed in the window.
 
 A capture's `state` is `running`, `ended` or `closed`. Closed captures keep their record, so
-calls on them say when and by whom they were closed. `end_reason` tells why a capture ended:
+calls on them say when (ISO 8601 in UTC, as `closed_at`) and by whom they were closed. `end_reason` tells why a capture ended:
 
 [options="header",cols="1,3"]
 |===
