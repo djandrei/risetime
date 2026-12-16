@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.4.2. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
+interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it could not use,
+such as `[`, with no files. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
 `min_us`, and its CSV from `export_raw_data` headed every column `logic`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
@@ -125,7 +126,8 @@ rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `o
 (relative to the folder, as `load_capture` takes it), `size`, `modified` and, for a `.sr`
 capture, `has_setup` (a `.pvs` next to it, so `load_capture` brings back its decoders), and
 `truncated` beyond 1000 files. Only files directly in the folder; links and hidden files are
-left out. It needs a token with a folder.
+left out. An invalid `pattern`, such as an unclosed `[`, is refused with `invalid_request`. It
+needs a token with a folder.
 |`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate`, `channels`, `setup_path`
 and `decoders`. A setup file next to the capture (the `.pvs` that `save_capture` with
 `with_setup` or the window's Save writes) brings back its decoders, numbered from 1 and listed

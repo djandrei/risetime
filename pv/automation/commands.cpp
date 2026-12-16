@@ -82,7 +82,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.4.2";
+const char *const InterfaceVersion = "2.5.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -267,7 +267,8 @@ const vector<Command>& Commands::commands()
 			"links and hidden files are left out.", {
 			{"pattern", "string", false, "Only names matching this "
 				"wildcard pattern, for example *.sr; all files if not "
-				"given.", {}}}},
+				"given. An invalid pattern, such as an unclosed [, is "
+				"refused.", {}}}},
 		{"load_capture", "Open a capture file in a new session. A setup "
 			"file next to it (the .pvs that save_capture with_setup "
 			"writes) brings back its decoders: they are listed in decoders "
@@ -1839,8 +1840,18 @@ QJsonValue Commands::list_files(const QJsonObject &parameters,
 	}
 
 	QStringList filters;
-	if (parameters.contains("pattern"))
-		filters << parameters.value("pattern").toString();
+	if (parameters.contains("pattern")) {
+		// QDir would only log a pattern it cannot use and list nothing.
+		const QString pattern = parameters.value("pattern").toString();
+		if (!QRegularExpression(QRegularExpression::wildcardToRegularExpression(
+			pattern)).isValid()) {
+			fail(error, ErrorInvalidRequest, tr("pattern: \"%1\" is not a valid "
+				"wildcard pattern; use * for any characters, ? for one, and "
+				"[abc] for one of a set.").arg(pattern));
+			return QJsonValue();
+		}
+		filters << pattern;
+	}
 
 	// No links: their size and time would describe files outside it.
 	const QFileInfoList entries = QDir(folder).entryInfoList(filters,

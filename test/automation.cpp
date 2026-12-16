@@ -1739,6 +1739,13 @@ BOOST_AUTO_TEST_CASE(ListFilesInTheFolder)
 	// A pattern; the names work with load_capture's relative paths.
 	result = call({{"pattern", "*.sr"}});
 	BOOST_CHECK_EQUAL(result.value("files").toArray().size(), 2);
+	result = call({{"pattern", "[bp]*.sr"}});
+	BOOST_CHECK_EQUAL(result.value("files").toArray().size(), 2);
+
+	// A pattern QDir cannot use is refused, not answered with no files.
+	call({{"pattern", "["}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("pattern"));
 
 	// Needs the files scope and a token folder.
 	agent.scopes = QStringList({"read"});
