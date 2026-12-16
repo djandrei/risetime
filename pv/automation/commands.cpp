@@ -82,7 +82,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.4.1";
+const char *const InterfaceVersion = "2.4.2";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -1411,12 +1411,22 @@ bool Commands::configure_capture(Capture &capture,
 				return fail(error, ErrorInvalidRequest,
 					tr("trigger.%1: the value must be a number, 0 or more.").arg(key));
 
+		// max_us 0 means no maximum; any other maximum below the minimum
+		// would arm a trigger that can never fire.
+		const double min_us = trigger.value("min_us").toDouble(0);
+		const double max_us = trigger.value("max_us").toDouble(0);
+		if ((max_us > 0) && (min_us > max_us))
+			return fail(error, ErrorInvalidRequest,
+				tr("trigger.max_us: %1 is less than min_us %2, so no pulse "
+					"could match; give a larger max_us, or 0 for no maximum.")
+					.arg(max_us).arg(min_us));
+
 		TriggerSetup &setup = session.trigger_setup();
 		setup.kind = TriggerSetupPulse;
 		setup.pulse_channel = base->logic_bit_index();
 		setup.pulse_high = (polarity == "high");
-		setup.pulse_min_us = trigger.value("min_us").toDouble(0);
-		setup.pulse_max_us = trigger.value("max_us").toDouble(0);
+		setup.pulse_min_us = min_us;
+		setup.pulse_max_us = max_us;
 		setup.pulse_linked.clear();
 		setup.software_before_ms = (int)trigger.value("before_ms").toDouble(100);
 		setup.software_after_ms = (int)trigger.value("after_ms").toDouble(100);

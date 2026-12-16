@@ -506,6 +506,7 @@ BOOST_AUTO_TEST_CASE(CaptureSaveLoadExport)
 	for (int i = 0; i < partial.size(); i++)
 		BOOST_REQUIRE_EQUAL((uint8_t)partial[i], data[1000 + i * 4]);
 
+
 	run("export_raw_data", {{"capture_id", id}, {"path", raw}, {"format", "tiff"},
 		{"overwrite", true}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
@@ -677,6 +678,21 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 			{"polarity", "sideways"}})}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.contains("high, low"));
+
+	// A pulse can never be longer than 10 µs and shorter than 5 µs.
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"channel", "D1"},
+			{"min_us", 10}, {"max_us", 5}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message.contains("trigger.max_us"),
+		error.message.toStdString());
+	// max_us 0 means no maximum.
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"buffer_mb", 1}, {"trigger", QJsonObject({{"type", "pulse"},
+			{"channel", "D1"}, {"min_us", 10}, {"max_us", 0}})}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	run("close_capture", {{"capture_id", id}});
 
 	device->supports_continuous = false;
 	run("start_capture", {{"device_id", device_id}, {"mode", "manual"}});

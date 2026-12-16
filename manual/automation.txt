@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.4.1. Version 2.4.0 let `start_capture` open a device that another
+interface version is 2.4.2. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
+`min_us`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
 capture, had no `until` or `progress_percent` in `wait_capture` and did not bring back decoders in `load_capture`. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
@@ -169,6 +170,9 @@ or `duration_ms`, or
 
 	{"type": "pulse", "channel": "D0", "polarity": "high", "min_us": 10, "max_us": 100,
 	 "before_ms": 5, "after_ms": 20}
+
+`max_us` 0, or none, means no maximum; a `max_us` below `min_us` is refused, since no pulse could
+match it.
 
 A pulse trigger records continuously and keeps `before_ms` before the pulse and `after_ms`
 from it on: that is its `requested_samples`, and without `buffer_mb` its buffer is made just
