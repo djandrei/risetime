@@ -2590,6 +2590,12 @@ BOOST_AUTO_TEST_CASE(DecoderTextSearch)
 		{"find", "("}, {"regex", true}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.startsWith("find:"));
+	// The pattern given as regex: the error says where it goes.
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"regex", "^Linux"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("put the pattern in find and set "
+		"regex to true"));
 	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
 		{"find", "kernel"}, {"encoding", "hex"}});
 	BOOST_CHECK(error.message.contains("hex"));

@@ -441,6 +441,11 @@ bool Commands::validate(const Command &command, const QJsonObject &parameters,
 		}
 
 		const QJsonValue value = parameters.value(parameter.name);
+		// get_decoder_text's regex is a switch; the pattern goes in find.
+		if ((parameter.name == "regex") && value.isString())
+			return fail(error, ErrorInvalidRequest, tr("regex: the value must "
+				"be of type boolean; put the pattern in find and set regex "
+				"to true."));
 		if (!has_type(value, parameter.type))
 			return fail(error, ErrorInvalidRequest,
 				tr("%1: the value must be of type %2.").arg(parameter.name,
