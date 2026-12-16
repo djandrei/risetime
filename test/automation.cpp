@@ -29,6 +29,7 @@
 #include <QElapsedTimer>
 #include <QEventLoop>
 #include <QFile>
+#include <QGuiApplication>
 #include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
@@ -44,6 +45,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QScreen>
 #include <QStackedWidget>
 #include <QTableWidget>
 #include <QTabWidget>
@@ -2203,6 +2205,20 @@ BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
 	pv::MainWindow::show_session_error("Failed to open device",
 		"generic/unspecified error");
 	BOOST_CHECK_EQUAL(dialogs, 0);
+}
+
+BOOST_AUTO_TEST_CASE(WindowSizeFollowsTheScreen)
+{
+	// Without a saved size the window takes half of the screen.
+	QSettings().remove("MainWindow");
+	pv::MainWindow window(*manager);
+	const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+	BOOST_CHECK_EQUAL(window.width(), screen.width() / 2);
+	BOOST_CHECK_EQUAL(window.height(), screen.height() / 2);
+
+	// Off-screen runs do not save the size of their virtual screen.
+	window.close();
+	BOOST_CHECK(!QSettings().contains("MainWindow/geometry"));
 }
 
 BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)

@@ -32,8 +32,10 @@
 #include <QCloseEvent>
 #include <QDebug>
 #include <QDockWidget>
+#include <QGuiApplication>
 #include <QHBoxLayout>
 #include <QMessageBox>
+#include <QScreen>
 #include <QSettings>
 #include <QShortcut>
 #include <QWidget>
@@ -655,6 +657,11 @@ void MainWindow::update_acq_button(Session *session)
 
 void MainWindow::save_ui_settings()
 {
+	// Without a screen (QT_QPA_PLATFORM=offscreen) the window has the size of
+	// a virtual screen, which would be too small on a real one.
+	if (QApplication::platformName() == "offscreen")
+		return;
+
 	QSettings settings;
 
 	settings.beginGroup("MainWindow");
@@ -672,8 +679,12 @@ void MainWindow::restore_ui_settings()
 	if (settings.contains("geometry")) {
 		restoreGeometry(settings.value("geometry").toByteArray());
 		restoreState(settings.value("state").toByteArray());
-	} else
-		resize(1000, 720);
+	} else {
+		// Half of the screen the window opens on, in the middle of it.
+		const QRect screen = QGuiApplication::primaryScreen()->availableGeometry();
+		resize(screen.width() / 2, screen.height() / 2);
+		move(screen.center() - rect().center());
+	}
 
 	settings.endGroup();
 }
