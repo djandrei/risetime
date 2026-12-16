@@ -1998,8 +1998,14 @@ static bool store(Session &session, DeviceManager &device_manager,
 		return fail(error, ErrorExportFailed,
 			Commands::tr("The capture is still running."));
 
-	StoreSession store_session(path.toStdString(), format,
-		map<string, Glib::VariantBase>(), range, session);
+	// The CSV module heads its columns with units ("logic") by default; the
+	// channel names tell an agent which column is which.
+	map<string, Glib::VariantBase> options;
+	if (format_name == "csv")
+		options = format->parse_options({"label=channel"});
+
+	StoreSession store_session(path.toStdString(), format, options, range,
+		session);
 	store_session.set_decimation(decimation);
 	store_session.set_save_setup(with_setup);
 

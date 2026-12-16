@@ -13,7 +13,7 @@ It offers the same commands in two forms on one port:
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.4.2. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
-`min_us`. Version 2.4.0 let `start_capture` open a device that another
+`min_us`, and its CSV from `export_raw_data` headed every column `logic`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
 capture, had no `until` or `progress_percent` in `wait_capture` and did not bring back decoders in `load_capture`. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
@@ -152,7 +152,7 @@ and `uart_guess`.
 |`show_terminal`|`capture_id`; [`decoder_id`]. Opens or raises the capture's Terminal View.
 Returns `shown`.
 |`export_raw_data`|`capture_id`, `path`, `format`; [`start_ms`, `end_ms`, `downsample_ratio`,
-`overwrite`]. Returns `files`.
+`overwrite`]. Returns `files`. A `csv` file heads its columns with the channel names.
 |`export_decoder_table`|`capture_id`, `decoder_id`, `path`; [`columns`, `filter`,
 `iso_timestamps`, `overwrite`]. Returns `rows` and `files`.
 |`export_decoder_output`|`capture_id`, `decoder_id`, `path`; [`output`, `overwrite`]. Writes the

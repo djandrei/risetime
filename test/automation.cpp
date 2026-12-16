@@ -506,6 +506,19 @@ BOOST_AUTO_TEST_CASE(CaptureSaveLoadExport)
 	for (int i = 0; i < partial.size(); i++)
 		BOOST_REQUIRE_EQUAL((uint8_t)partial[i], data[1000 + i * 4]);
 
+	// The CSV names its columns after the channels.
+	const QString csv = temp.path() + "/part.csv";
+	run("export_raw_data", {{"capture_id", id}, {"path", csv},
+		{"format", "csv"}, {"start_ms", 1}, {"end_ms", 2}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	QString header;
+	for (const QByteArray &line : read_file(csv).split('\n'))
+		if (!line.startsWith(';')) {
+			header = QString::fromUtf8(line).trimmed();
+			break;
+		}
+	BOOST_CHECK_MESSAGE(header.contains("D0") && header.contains("D7") &&
+		!header.contains("logic"), header.toStdString());
 
 	run("export_raw_data", {{"capture_id", id}, {"path", raw}, {"format", "tiff"},
 		{"overwrite", true}});
