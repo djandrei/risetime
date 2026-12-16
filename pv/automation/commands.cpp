@@ -229,7 +229,9 @@ const vector<Command>& Commands::commands()
 			"trigger_state (armed while waiting, then triggered, or "
 			"not_triggered if it ended without firing; no progress while "
 			"armed) and trigger_time_ms, where the trigger lies in the kept "
-			"samples.", {capture_id}},
+			"samples. While triggered, samples counts the samples kept so "
+			"far; memory_bytes is the memory held, which includes armed "
+			"samples not yet dropped.", {capture_id}},
 		{"load_capture", "Open a capture file in a new session.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file. Returns the "
@@ -950,9 +952,14 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		result["trigger_time_ms"] = (trigger_ms >= 0) ?
 			QJsonValue(trigger_ms) : QJsonValue();
 		result.remove("progress_percent");
-		if ((trigger_state == "triggered") && (expected > 0) &&
-			(state(capture) == "running"))
-			result["progress_percent"] = std::min(100.0, 100.0 * done / expected);
+		if ((trigger_state == "triggered") && (state(capture) == "running")) {
+			// The buffer still holds samples from before the window until
+			// newer ones push them out; they are dropped at the end.
+			result["samples"] = (double)done;
+			if (expected > 0)
+				result["progress_percent"] =
+					std::min(100.0, 100.0 * done / expected);
+		}
 	}
 	result["channels"] = channels;
 	result["decoders"] = decoders;
@@ -1566,6 +1573,9 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 		result["trigger_state"] = trigger_state;
 		result["trigger_time_ms"] = (trigger_ms >= 0) ?
 			QJsonValue(trigger_ms) : QJsonValue();
+		// While triggered, the samples kept so far, as capture_status.
+		if ((trigger_state == "triggered") && !finished)
+			result["samples"] = (double)done;
 	}
 	result["memory_bytes"] = (double)memory_bytes(*snapshot.session);
 	return result;

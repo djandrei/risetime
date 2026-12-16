@@ -728,6 +728,10 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 		BOOST_CHECK(result.contains("progress_percent"));
 		BOOST_CHECK_LE(result.value("progress_percent").toDouble(), 100.0);
 		BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 200.0, 1e-6);
+		// samples counts the kept samples, as the progress does, not the
+		// samples armed before the window that the buffer still holds.
+		BOOST_CHECK_CLOSE(result.value("samples").toDouble(),
+			result.value("progress_percent").toDouble() * 10000.0, 1e-6);
 	}
 
 	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
