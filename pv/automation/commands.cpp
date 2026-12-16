@@ -231,7 +231,8 @@ const vector<Command>& Commands::commands()
 			"armed) and trigger_time_ms, where the trigger lies in the kept "
 			"samples. While triggered, samples counts the samples kept so "
 			"far; memory_bytes is the memory held, which includes armed "
-			"samples not yet dropped.", {capture_id}},
+			"samples not yet dropped. A closed capture holds none: "
+			"memory_bytes 0.", {capture_id}},
 		{"load_capture", "Open a capture file in a new session.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file. Returns the "
@@ -908,6 +909,8 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		result["end_reason"] = end_reason(capture);
 		result["closed_at"] = capture.closed_at.toString(Qt::ISODateWithMs);
 		result.remove("progress_percent");
+		// samples stays as a record; the samples themselves are freed.
+		result["memory_bytes"] = 0;
 		return result;
 	}
 

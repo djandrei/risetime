@@ -1844,6 +1844,8 @@ BOOST_AUTO_TEST_CASE(CaptureEndReasons)
 	BOOST_CHECK(result.value("end_reason").toString() == "closed_in_window");
 	BOOST_CHECK(result.value("closed_by").toString() == "window");
 	BOOST_CHECK_GT(result.value("samples").toDouble(), 0.0);
+	// samples stays as a record; a closed capture holds no memory.
+	BOOST_CHECK_EQUAL(result.value("memory_bytes").toDouble(), 0.0);
 	run("stop_capture", {{"capture_id", id}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.contains("closed in the window"));
