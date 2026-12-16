@@ -29,6 +29,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QSettings>
 #include <QTextStream>
 #include <QUuid>
@@ -289,7 +290,10 @@ const vector<Command>& Commands::commands()
 		{"get_decoder_text", "The bytes a decoder outputs (for uart: rx, tx), "
 			"as text in pages, for example a serial console or boot log. "
 			"offset and limit count bytes; pages joined give the whole text. "
-			"Works while the capture runs.", {capture_id,
+			"Works while the capture runs. With find, returns instead the "
+			"lines that contain it (matches: line number, byte offset of "
+			"the line, time in s, text), for example to learn when the "
+			"kernel started.", {capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
 			{"output", "string", false, "Output name; the first output of the "
 				"decoder if not given.", {}},
@@ -303,7 +307,14 @@ const vector<Command>& Commands::commands()
 			{"limit", "integer", false, "Bytes per page; 65536 if not given, "
 				"at most 1048576. A page ends a little earlier or later so as "
 				"not to split a line that a CR or backspace overwrites, a "
-				"character or an escape sequence.", {}},
+				"character or an escape sequence. With find: the most "
+				"matching lines to return; 100 if not given, at most 1000.", {}},
+			{"find", "string", false, "Return only the lines containing "
+				"this text, ignoring case; offset is then where the search "
+				"starts (next_offset continues it). Not for encoding hex.", {}},
+			{"regex", "boolean", false, "find is a regular expression "
+				"(Perl syntax, case-sensitive unless it starts with (?i)); "
+				"false if not given.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
 		{"analyze_channels", "Activity of logic channels in a capture: edges, "
@@ -2411,6 +2422,67 @@ QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
 #endif
 }
 
+#ifdef ENABLE_DECODE
+/**
+ * The lines of bytes (each ending after an LF) that match pattern, from the
+ * line holding byte first on, at most max_matches of them. A line is
+ * converted on its own, as get_decoder_text pages are: no conversion state
+ * crosses an LF. Returns matches, offset (where the search started) and
+ * next_offset (the line after the last match when there may be more).
+ */
+static QJsonObject find_text_lines(const vector<uint8_t> &bytes,
+	const vector<uint64_t> &samples, uint64_t first, uint64_t max_matches,
+	data::TextEncoding encoding, data::EscapeMode escapes,
+	const QRegularExpression &pattern, double samplerate)
+{
+	// Longest text returned for one matching line.
+	const int MaxLineText = 1000;
+
+	// Start at the beginning of the line holding first.
+	while ((first > 0) && (bytes[first - 1] != '\n'))
+		first--;
+	double line_number = 1 + std::count(bytes.begin(), bytes.begin() + first, '\n');
+
+	QJsonArray matches;
+	uint64_t line_start = first;
+	uint64_t next_offset = bytes.size();
+	while (line_start < bytes.size()) {
+		const auto lf = std::find(bytes.begin() + line_start, bytes.end(), '\n');
+		const uint64_t line_end = (lf == bytes.end()) ?
+			bytes.size() : (uint64_t)(lf - bytes.begin()) + 1;
+
+		if (matches.size() == (qsizetype)max_matches) {
+			next_offset = line_start;
+			break;
+		}
+
+		QString text = data::bytes_to_text(vector<uint8_t>(bytes.begin() +
+			line_start, bytes.begin() + line_end), encoding, escapes);
+		if (text.endsWith('\n'))
+			text.chop(1);
+		if (pattern.match(text).hasMatch()) {
+			QJsonObject match;
+			match["line"] = line_number;
+			match["offset"] = (double)line_start;
+			match["time"] = (samplerate > 0) ?
+				QJsonValue(samples[line_start] / samplerate) : QJsonValue();
+			match["text"] = text.left(MaxLineText);
+			matches.append(match);
+		}
+
+		line_start = line_end;
+		line_number++;
+	}
+
+	QJsonObject result;
+	result["matches"] = matches;
+	result["offset"] = (double)first;
+	result["next_offset"] = (next_offset < bytes.size()) ?
+		QJsonValue((double)next_offset) : QJsonValue();
+	return result;
+}
+#endif
+
 QJsonValue Commands::get_decoder_text(const QJsonObject &parameters,
 	CommandError &error)
 {
@@ -2430,9 +2502,35 @@ QJsonValue Commands::get_decoder_text(const QJsonObject &parameters,
 		(parameters.value("escapes").toString("strip") == "keep") ?
 		data::EscapeMode::Keep : data::EscapeMode::Strip;
 
+	const bool searching = parameters.contains("find");
+	QRegularExpression pattern;
+	if (searching) {
+		const QString find = parameters.value("find").toString();
+		if (find.isEmpty()) {
+			fail(error, ErrorInvalidRequest, tr("find: the text must not be "
+				"empty."));
+			return QJsonValue();
+		}
+		if (encoding == data::TextEncoding::Hex) {
+			fail(error, ErrorInvalidRequest, tr("find: the hex encoding has "
+				"no lines to search; use ascii, utf-8 or latin-1."));
+			return QJsonValue();
+		}
+		pattern = parameters.value("regex").toBool(false) ?
+			QRegularExpression(find) :
+			QRegularExpression(QRegularExpression::escape(find),
+				QRegularExpression::CaseInsensitiveOption);
+		if (!pattern.isValid()) {
+			fail(error, ErrorInvalidRequest, tr("find: the regular expression "
+				"is not valid: %1.").arg(pattern.errorString()));
+			return QJsonValue();
+		}
+	}
+
 	uint64_t offset = 0, limit = 0, start = 0, end = 0;
 	bool complete = false;
-	if (!read_paging(parameters, 65536, 1048576, offset, limit, error) ||
+	if (!read_paging(parameters, searching ? 100 : 65536,
+			searching ? 1000 : 1048576, offset, limit, error) ||
 		!sample_range(*capture, parameters, start, end, error) ||
 		!wait_for_decoder(*capture, signal, complete, error))
 		return QJsonValue();
@@ -2464,12 +2562,24 @@ QJsonValue Commands::get_decoder_text(const QJsonObject &parameters,
 	output_bytes(*signal, *chosen, start, end, bytes, samples);
 
 	const uint64_t total = bytes.size();
+	const double samplerate = configured_samplerate(*capture->session);
+
+	if (searching) {
+		QJsonObject result = find_text_lines(bytes, samples, std::min(offset,
+			total), limit, encoding, escapes, pattern, samplerate);
+		result["output"] = chosen->name;
+		result["outputs"] = QJsonArray::fromStringList(names);
+		result["encoding"] = data::text_encoding_names().at((int)encoding);
+		result["total_bytes"] = (double)total;
+		result["complete"] = complete;
+		return result;
+	}
+
 	const uint64_t first = std::min(offset, total);
 	const uint64_t cut = (first < total) ? data::safe_text_cut(bytes, first,
 		std::min(total, first + limit), encoding) : total;
 
 	const vector<uint8_t> piece(bytes.begin() + first, bytes.begin() + cut);
-	const double samplerate = configured_samplerate(*capture->session);
 
 	QJsonObject result;
 	result["text"] = data::bytes_to_text(piece, encoding, escapes, first);

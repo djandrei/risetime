@@ -2399,6 +2399,103 @@ BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 }
 
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DecoderTextSearch)
+{
+	// Lines 1 to 6; line 5 is overwritten by a CR, line 3 is empty.
+	const QByteArray log = "U-Boot 2025\r\nStarting kernel ...\r\n\r\n"
+		"Linux version 6.1\r\nprogress 50%\rprogress 100%\r\nKernel panic? no\r\n";
+	const double rate = 2e6; // a rate the fake device offers
+	data = uart_and_clock(log, rate, 115200, false);
+	device->script = [this, rate](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(rate);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"samplerate", rate},
+		{"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0", "D1"})}}).value("capture_id").toInt();
+	run("wait_capture", {{"capture_id", id}});
+	const QJsonValue decoder = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 115200}})}}).value("decoder_id");
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const auto find = [&](QJsonObject parameters) {
+		parameters["capture_id"] = id;
+		parameters["decoder_id"] = decoder;
+		const QJsonObject result = run("get_decoder_text", parameters);
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		return result;
+	};
+
+	// Plain text ignores case; each match has its line, offset and time.
+	QJsonObject result = find({{"find", "KERNEL"}});
+	QJsonArray matches = result.value("matches").toArray();
+	BOOST_REQUIRE_EQUAL(matches.size(), 2);
+	BOOST_CHECK(!result.contains("text"));
+	BOOST_CHECK_EQUAL(result.value("total_bytes").toDouble(), log.size());
+	BOOST_CHECK(result.value("next_offset").isNull());
+	BOOST_CHECK(result.value("complete").toBool());
+	QJsonObject first = matches[0].toObject(), second = matches[1].toObject();
+	BOOST_CHECK_EQUAL(first.value("line").toDouble(), 2.0);
+	BOOST_CHECK_EQUAL(first.value("offset").toDouble(), 13.0);
+	BOOST_CHECK(first.value("text").toString() == "Starting kernel ...");
+	BOOST_CHECK_EQUAL(second.value("line").toDouble(), 6.0);
+	BOOST_CHECK(second.value("text").toString() == "Kernel panic? no");
+	// The byte at offset 13 starts after 20 idle bits and 13 frames of 10
+	// bits, two of them with 2 more stop bits.
+	BOOST_CHECK_CLOSE(first.value("time").toDouble(), 154 / 115200.0, 1);
+	BOOST_CHECK_GT(second.value("time").toDouble(), first.value("time").toDouble());
+
+	// A line overwritten by a CR only holds its last state.
+	BOOST_CHECK_EQUAL(find({{"find", "50%"}}).value("matches").toArray().size(), 0);
+	matches = find({{"find", "100%"}}).value("matches").toArray();
+	BOOST_REQUIRE_EQUAL(matches.size(), 1);
+	BOOST_CHECK(matches[0].toObject().value("text").toString() == "progress 100%");
+
+	// Regular expressions are case-sensitive unless they ask otherwise.
+	matches = find({{"find", "^Linux version \\d"}, {"regex", true}})
+		.value("matches").toArray();
+	BOOST_REQUIRE_EQUAL(matches.size(), 1);
+	BOOST_CHECK_EQUAL(matches[0].toObject().value("line").toDouble(), 4.0);
+	BOOST_CHECK_EQUAL(find({{"find", "^linux"}, {"regex", true}})
+		.value("matches").toArray().size(), 0);
+	BOOST_CHECK_EQUAL(find({{"find", "(?i)^linux"}, {"regex", true}})
+		.value("matches").toArray().size(), 1);
+
+	// limit counts matches; next_offset continues after the last one.
+	result = find({{"find", "kernel"}, {"limit", 1}});
+	BOOST_REQUIRE_EQUAL(result.value("matches").toArray().size(), 1);
+	BOOST_CHECK_EQUAL(result.value("next_offset").toDouble(), 34.0);
+	result = find({{"find", "kernel"}, {"limit", 1},
+		{"offset", result.value("next_offset")}});
+	matches = result.value("matches").toArray();
+	BOOST_REQUIRE_EQUAL(matches.size(), 1);
+	BOOST_CHECK_EQUAL(matches[0].toObject().value("line").toDouble(), 6.0);
+	BOOST_CHECK(result.value("next_offset").isNull());
+	// An offset inside a line searches from the start of that line.
+	result = find({{"find", "kernel"}, {"offset", 20}});
+	BOOST_CHECK_EQUAL(result.value("offset").toDouble(), 13.0);
+	BOOST_CHECK_EQUAL(result.value("matches").toArray().size(), 2);
+
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"find", "("}, {"regex", true}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.startsWith("find:"));
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"find", "kernel"}, {"encoding", "hex"}});
+	BOOST_CHECK(error.message.contains("hex"));
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"find", ""}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", decoder},
+		{"find", "kernel"}, {"limit", 1001}});
+	BOOST_CHECK(error.message.contains("1000"));
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(RescanAndScanProblems)
 {
 	// What Logging::attach_backend() does with warnings, without the log

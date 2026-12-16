@@ -13,7 +13,7 @@ It offers the same commands in two forms on one port:
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.2.0; version 2.1.0 did not return `capture_id` from `add_decoder` or
-`add_decoder` arguments in `uart_guess`, 2.0.0
+`add_decoder` arguments in `uart_guess` and no `find` in `get_decoder_text`, 2.0.0
 had no trigger state, and 1.0.0 had no tokens.
 
 === Switching it on
@@ -127,8 +127,9 @@ and the decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
 `start_ms`, `end_ms`]. Returns `rows` (`sample`, `time`, `decoder`, `row`, `class`, `value`),
 `total`, `next_offset` and `complete`.
 |`get_decoder_text`|`capture_id`, `decoder_id`; [`output`, `encoding`, `escapes`, `offset`,
-`limit`, `start_ms`, `end_ms`]. Returns `text`, `bytes`, `total_bytes`, `next_offset`,
-`first_byte_time`, `last_byte_time`, `errors`, `outputs` and `complete`.
+`limit`, `find`, `regex`, `start_ms`, `end_ms`]. Returns `text`, `bytes`, `total_bytes`,
+`next_offset`, `first_byte_time`, `last_byte_time`, `errors`, `outputs` and `complete`; with
+`find`, `matches` in place of the text.
 |`analyze_channels`|`capture_id`; [`channels`, `start_ms`, `end_ms`]. Returns per channel the
 edges, idle level, shortest and typical pulse, frequency and duty cycle of periodic signals,
 and `uart_guess`.
@@ -223,6 +224,14 @@ wait until the decoder has finished.
 * `offset` and `limit` count bytes of decoder output. A page ends a little earlier or later so
   as not to split a line that a CR or backspace overwrites, a character or an escape sequence,
   so pages joined give exactly the whole text. `next_offset` is `null` on the last page.
+* `find` returns only the lines that contain a text, ignoring case, or with `regex` `true` that
+  match a regular expression (Perl syntax, case-sensitive unless it starts with `(?i)`). Each
+  of the `matches` has its `line` number, the byte `offset` where the line starts, its `time`
+  in seconds and its `text` (at most 1000 characters), converted as above: a line that a CR
+  overwrote matches only by its last state. `offset` is then where the search starts (from the
+  start of the line holding it) and `limit` the most matches, 100 if not given, at most 1000;
+  `next_offset` continues the search. It answers questions such as when the kernel started
+  without reading the whole log. The `hex` encoding has no lines to search.
 * `errors` counts the decoder's error annotations (framing, parity) in the page.
 
 The same conversion is used by the Terminal View, so the window and the client see the same text.
