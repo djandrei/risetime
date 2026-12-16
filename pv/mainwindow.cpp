@@ -111,6 +111,12 @@ void MainWindow::show_session_error(const QString text, const QString info_text)
 	// TODO Emulate noquote()
 	qDebug() << "Notifying user of session error: " << text << "; " << info_text;
 
+	// Without a screen (QT_QPA_PLATFORM=offscreen, as with --headless)
+	// nobody can close the message box, and it would block startup before
+	// the automation server listens; the log line above is the report.
+	if (QApplication::platformName() == "offscreen")
+		return;
+
 	QMessageBox msg;
 	msg.setText(text + "\n\n" + info_text);
 	msg.setStandardButtons(QMessageBox::Ok);

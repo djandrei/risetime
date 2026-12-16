@@ -2104,6 +2104,23 @@ BOOST_AUTO_TEST_CASE(CaptureOwnerAndMemory)
 	BOOST_CHECK(host->sessions.empty());
 }
 
+BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
+{
+	// A device that cannot be opened at startup must not stop a headless
+	// Risetime with a message box nobody can close.
+	BOOST_REQUIRE(QApplication::platformName() == "offscreen");
+	int dialogs = 0;
+	ModalDriver driver({[&](QWidget *dialog) {
+		dialogs++;
+		QMessageBox *const box = qobject_cast<QMessageBox*>(dialog);
+		if (box)
+			box->button(QMessageBox::Ok)->click();
+	}});
+	pv::MainWindow::show_session_error("Failed to open device",
+		"generic/unspecified error");
+	BOOST_CHECK_EQUAL(dialogs, 0);
+}
+
 BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)
 {
 	pv::MainWindow window(*manager);
