@@ -337,7 +337,8 @@ const vector<Command>& Commands::commands()
 			{"output", "string", false, "Output name; the first output of the "
 				"decoder if not given.", {}},
 			{"encoding", "string", false, "ascii if not given. Bytes that "
-				"cannot be shown are written as \\xNN.", {"ascii", "utf-8",
+				"cannot be shown are written as \\xNN; NUL bytes show nothing, "
+				"as on a terminal.", {"ascii", "utf-8",
 				"latin-1", "hex"}},
 			{"escapes", "string", false, "strip (if not given) removes "
 				"terminal escape sequences such as colours; keep writes them "
