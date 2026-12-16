@@ -172,6 +172,14 @@ static double configured_samplerate(const Session &session)
 	return session.get_samplerate();
 }
 
+/// A channel of the capture itself, as the channels lists report them:
+/// decoder and math traces are signals of the session but not channels.
+static bool is_capture_channel(const data::SignalBase &base)
+{
+	return (base.type() == data::SignalBase::LogicChannel) ||
+		(base.type() == data::SignalBase::AnalogChannel);
+}
+
 const vector<Command>& Commands::commands()
 {
 	static const Parameter capture_id = {"capture_id", "integer", true,
@@ -992,7 +1000,7 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 
 	QJsonArray channels;
 	for (const shared_ptr<data::SignalBase> &base : session.signalbases())
-		if (base->enabled())
+		if (base->enabled() && is_capture_channel(*base))
 			channels.append(base->name());
 
 	QJsonArray decoders;
@@ -1622,7 +1630,7 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	int logic_channels = 0, analog_channels = 0;
 	QJsonArray channels;
 	for (const shared_ptr<data::SignalBase> &base : session->signalbases()) {
-		if (!base->enabled())
+		if (!base->enabled() || !is_capture_channel(*base))
 			continue;
 		channels.append(base->name());
 		if (base->type() == data::SignalBase::LogicChannel)
@@ -1922,7 +1930,8 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 
 	QJsonArray channels;
 	for (const shared_ptr<data::SignalBase> &base : session->signalbases())
-		channels.append(base->name());
+		if (is_capture_channel(*base))
+			channels.append(base->name());
 
 	QJsonObject result;
 	result["capture_id"] = id;

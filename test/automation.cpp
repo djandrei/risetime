@@ -2367,6 +2367,11 @@ BOOST_AUTO_TEST_CASE(LoadBringsBackDecoders)
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	const int loaded = result.value("capture_id").toInt();
 	BOOST_CHECK(result.value("setup_path").toString() == temp.path() + "/decoded.pvs");
+	// Channels are the capture's channels only; the decoder trace is not one.
+	const QJsonArray logic({"D0", "D1", "D2", "D3", "D4", "D5", "D6", "D7"});
+	BOOST_CHECK(result.value("channels").toArray() == logic);
+	BOOST_CHECK(run("capture_status", {{"capture_id", loaded}})
+		.value("channels").toArray() == logic);
 	const QJsonArray decoders = result.value("decoders").toArray();
 	BOOST_REQUIRE_EQUAL(decoders.size(), 1);
 	const QJsonObject restored = decoders[0].toObject();
