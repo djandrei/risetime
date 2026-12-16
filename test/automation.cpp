@@ -2207,6 +2207,19 @@ BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
 	BOOST_CHECK_EQUAL(dialogs, 0);
 }
 
+BOOST_AUTO_TEST_CASE(StopKeepsTheEndOfAnEndedCapture)
+{
+	// Stopping a capture that has already ended changes nothing.
+	const int id = capture();
+	BOOST_REQUIRE(run("capture_status", {{"capture_id", id}})
+		.value("end_reason").toString() == "completed");
+	const QJsonObject result = run("stop_capture", {{"capture_id", id}});
+	BOOST_CHECK(!error.failed());
+	BOOST_CHECK(result.value("end_reason").toString() == "completed");
+	BOOST_CHECK(run("capture_status", {{"capture_id", id}})
+		.value("end_reason").toString() == "completed");
+}
+
 BOOST_AUTO_TEST_CASE(BusyDeviceIsRefused)
 {
 	endless = true;

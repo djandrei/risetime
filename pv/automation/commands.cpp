@@ -1705,7 +1705,9 @@ QJsonValue Commands::stop_capture(const QJsonObject &parameters,
 	if (!capture)
 		return QJsonValue();
 
-	capture->end->client_stop = true;
+	// A capture that has already ended keeps the reason it ended for.
+	if (!capture_finished(*capture))
+		capture->end->client_stop = true;
 	capture->session->stop_capture();
 	QCoreApplication::processEvents();
 
