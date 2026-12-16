@@ -2036,6 +2036,14 @@ BOOST_AUTO_TEST_CASE(CaptureEndReasons)
 BOOST_AUTO_TEST_CASE(CaptureRecordsAndIds)
 {
 	const int first = capture();
+	// A start_capture refused for its arguments uses no id up.
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 0}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"channel", "D0"},
+			{"min_us", 10}, {"max_us", 5}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	const int second = capture();
 	BOOST_CHECK_EQUAL(second, first + 1);
 	run("save_capture", {{"capture_id", second},

@@ -14,7 +14,7 @@ Every request needs an automation token. The server is only part of builds made 
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
-local time. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
+local time, and a `start_capture` refused for its arguments used up a capture id. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
 `min_us`, and its CSV from `export_raw_data` headed every column `logic`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
@@ -112,7 +112,8 @@ on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
 `sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`,
 `save_path`, `overwrite`]. Returns `capture_id`, the sample rate, requested samples, duration,
 enabled channels, buffer, `estimated_memory_bytes` and `save_path`. A device that another
-capture is still recording on is refused with `device_error`.
+capture is still recording on is refused with `device_error`. A refused call uses no capture
+id up.
 |`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
 |`wait_capture`|`capture_id`; [`timeout_ms`, `until`]. Returns `finished`, `samples`, `state`,
 `end_reason`, `requested_samples`, `progress_percent` while it still runs (not while armed),

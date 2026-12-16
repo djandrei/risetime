@@ -1639,20 +1639,19 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
-	const int id = register_capture(session, parameters.value("mode").toString());
-	Capture &capture = captures_[id];
-	capture.save_path = save_path;
-	capture.save_overwrite = save_overwrite;
+	// The arguments are checked on the session before the capture gets an
+	// id, so that a refused call uses none up.
+	Capture prepared;
+	prepared.session = session;
 
 	bool configured = false;
 	try {
-		configured = configure_capture(capture, parameters, error);
+		configured = configure_capture(prepared, parameters, error);
 	} catch (const Error &e) {
 		fail(error, ErrorDevice, e.what());
 	}
 
 	if (!configured) {
-		captures_.erase(id);
 		host_.close_session(session);
 		return QJsonValue();
 	}
@@ -1674,21 +1673,27 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		analog_channels * sizeof(float);
 	const uint64_t buffer = (uint64_t)parameters.value("buffer_mb").toInt(0) *
 		1024 * 1024;
-	uint64_t estimate = capture.requested_samples ?
-		capture.requested_samples * bytes_per_sample : buffer;
+	uint64_t estimate = prepared.requested_samples ?
+		prepared.requested_samples * bytes_per_sample : buffer;
 	// A software trigger fills its whole buffer while it waits.
-	if (capture.software_trigger)
+	if (prepared.software_trigger)
 		estimate = std::max(estimate, buffer);
 	const uint64_t available = available_memory();
 
 	if ((available > 0) && (estimate > available)) {
-		captures_.erase(id);
 		host_.close_session(session);
 		fail(error, ErrorOutOfMemory, tr("The capture needs about %1 MB, but "
 			"the system reports only %2 MB available.")
 			.arg(estimate / (1024 * 1024)).arg(available / (1024 * 1024)));
 		return QJsonValue();
 	}
+
+	const int id = register_capture(session, parameters.value("mode").toString());
+	Capture &capture = captures_[id];
+	capture.save_path = save_path;
+	capture.save_overwrite = save_overwrite;
+	capture.requested_samples = prepared.requested_samples;
+	capture.software_trigger = prepared.software_trigger;
 
 	run_capture(capture);
 
