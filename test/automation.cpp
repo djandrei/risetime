@@ -2364,6 +2364,75 @@ BOOST_AUTO_TEST_CASE(SetupSavedWithTheCapture)
 }
 #endif
 
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(LoadedCaptureTimes)
+{
+	host->with_views = true; // a setup file holds the view's settings
+	const int id = capture();
+	const shared_ptr<pv::Session> recorded = host->sessions.back();
+	BOOST_REQUIRE(recorded->acquisition_start_known());
+	const QString expected = QDateTime::fromMSecsSinceEpoch(
+		recorded->acquisition_start_microseconds() / 1000, QTimeZone::UTC)
+		.toString(Qt::ISODateWithMs);
+	run("save_capture", {{"capture_id", id}, {"path", temp.path() + "/timed.sr"},
+		{"with_setup", true}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	run("save_capture", {{"capture_id", id}, {"path", temp.path() + "/bare.sr"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+
+	const auto load = [&](const QString &name) {
+		const int loaded = run("load_capture", {{"path", temp.path() + "/" + name}})
+			.value("capture_id").toInt();
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		return loaded;
+	};
+	const auto table = [&](int capture_id, bool iso) {
+		const int decoder = run("add_decoder", {{"capture_id", capture_id},
+			{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})}})
+			.value("decoder_id").toInt();
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		run("export_decoder_table", {{"capture_id", capture_id},
+			{"decoder_id", decoder}, {"path", temp.path() + "/table.csv"},
+			{"iso_timestamps", iso}, {"overwrite", true}});
+	};
+
+	// With its setup file: created is when it was recorded, and ISO times
+	// count from it.
+	const int known = load("timed.sr");
+	QJsonObject status = run("capture_status", {{"capture_id", known}});
+	BOOST_CHECK_MESSAGE(status.value("created").toString() == expected,
+		status.value("created").toString().toStdString() + " != " +
+		expected.toStdString());
+	BOOST_CHECK(!status.value("loaded_at").toString().isEmpty());
+	table(known, true);
+	BOOST_CHECK_MESSAGE(!error.failed(), error.message.toStdString());
+
+	// Without one: the start is not known, so created is null and ISO
+	// times are refused rather than counted from the load time.
+	const int unknown = load("bare.sr");
+	status = run("capture_status", {{"capture_id", unknown}});
+	BOOST_CHECK(status.value("created").isNull());
+	BOOST_CHECK(!status.value("loaded_at").toString().isEmpty());
+	table(unknown, true);
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.startsWith("iso_timestamps:"));
+	table(unknown, false);
+	BOOST_CHECK_MESSAGE(!error.failed(), error.message.toStdString());
+
+	// A setup file written for it keeps the start unknown.
+	run("save_capture", {{"capture_id", unknown},
+		{"path", temp.path() + "/resaved.sr"}, {"with_setup", true}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	status = run("capture_status", {{"capture_id", load("resaved.sr")}});
+	BOOST_CHECK(status.value("created").isNull());
+
+	// A live capture keeps its created time.
+	BOOST_CHECK(!run("capture_status", {{"capture_id", id}}).value("created")
+		.toString().isEmpty());
+	BOOST_CHECK(!run("capture_status", {{"capture_id", id}}).contains("loaded_at"));
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(ArmedSamplesStayWithinTheRequest)
 {
 	// D0 stays high, so the trigger never fires.

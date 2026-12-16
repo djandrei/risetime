@@ -139,7 +139,8 @@ Session::Session(DeviceManager &device_manager, QString name) :
 	soft_after_samples_(0),
 	protocol_holdoff_samples_(0),
 	soft_stop_sent_(false),
-	stop_requested_(false)
+	stop_requested_(false),
+	acq_start_known_(false)
 {
 	// Use this name also for the QObject instance
 	setObjectName(name_);
@@ -350,7 +351,9 @@ void Session::save_setup(QSettings &settings) const
 	settings.setValue("repeat_interval", repeat_interval_ms_);
 	settings.setValue("memory_limit", memory_limit_mb_);
 	settings.setValue("capture_notes", capture_notes_);
-	settings.setValue("acquisition_start", acquisition_start_microseconds());
+	// 0 when it is not known, rather than the time a file was loaded.
+	settings.setValue("acquisition_start", acq_start_known_ ?
+		acquisition_start_microseconds() : 0);
 	settings.setValue("trim_after_stop", trim_after_stop_ms_);
 
 	settings.beginGroup("analysis_measure");
@@ -499,9 +502,11 @@ void Session::restore_setup(QSettings &settings)
 	set_memory_limit(settings.value("memory_limit", 0).toInt());
 	capture_notes_ = settings.value("capture_notes").toString();
 	const qint64 start = settings.value("acquisition_start", 0).toLongLong();
-	if (start > 0)
+	if (start > 0) {
 		acq_start_time_ = Glib::DateTime::create_now_utc(start / 1000000)
 			.add_seconds((start % 1000000) / 1e6);
+		acq_start_known_ = true;
+	}
 	set_trim_after_stop(settings.value("trim_after_stop", 0).toInt());
 
 	settings.beginGroup("analysis_measure");
@@ -756,6 +761,7 @@ void Session::set_device(shared_ptr<backend::Device> device)
 	signals_changed();
 
 	device_ = std::move(device);
+	acq_start_known_ = false;
 
 	try {
 		device_->open();
@@ -1016,7 +1022,14 @@ void Session::start_capture(function<void (const QString)> error_handler,
 		name_changed();
 	}
 
-	acq_start_time_ = Glib::DateTime::create_now_local();
+	// A file holds no start time of its own: one restored from its setup
+	// file is kept. Without one, the load time stands in for it, but is
+	// not known to be the recording start.
+	if (device_->kind() == backend::DeviceKind::Hardware) {
+		acq_start_time_ = Glib::DateTime::create_now_local();
+		acq_start_known_ = true;
+	} else if (!acq_start_known_)
+		acq_start_time_ = Glib::DateTime::create_now_local();
 
 	stop_requested_ = false;
 	ignore_trigger_ = ignore_trigger;
@@ -1124,6 +1137,11 @@ double Session::get_samplerate() const
 Glib::DateTime Session::get_acquisition_start_time() const
 {
 	return acq_start_time_;
+}
+
+bool Session::acquisition_start_known() const
+{
+	return acq_start_known_;
 }
 
 qint64 Session::acquisition_start_microseconds() const

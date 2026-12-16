@@ -292,7 +292,10 @@ const vector<Command>& Commands::commands()
 			"file next to it (the .pvs that save_capture with_setup "
 			"writes) brings back its decoders: they are listed in decoders "
 			"(decoder_id, decoder, stack, outputs), ready for "
-			"get_decoder_text without add_decoder.", {
+			"get_decoder_text without add_decoder. It also holds when the "
+			"capture was recorded: capture_status gives it as created, "
+			"and loaded_at the time it was loaded; without one created is "
+			"null.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file. Returns the "
 			"files written.", {capture_id,
@@ -330,7 +333,8 @@ const vector<Command>& Commands::commands()
 			{"columns", "array", false, "Columns to write, in order.", TableColumns},
 			{"filter", "string", false, "Only rows containing this text.", {}},
 			{"iso_timestamps", "boolean", false, "Write the time column as "
-				"ISO 8601 UTC timestamps.", {}},
+				"ISO 8601 UTC timestamps. Refused for a capture loaded from a "
+				"file whose recording start is not known (created null).", {}},
 			{"overwrite", "boolean", false, "Replace the file if it exists; "
 				"false if not given.", {}}}},
 		{"get_decoder_rows", "A decoder's annotations, returned in pages: "
@@ -1085,7 +1089,16 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 	if (!capture.setup_error.isEmpty())
 		result["setup_error"] = capture.setup_error;
 	result["memory_bytes"] = (double)memory_bytes(session);
-	result["created"] = capture.created.toString(Qt::ISODateWithMs);
+	if (capture.mode == "file") {
+		// When it was recorded, as its setup file tells; null when no
+		// setup file holds it.
+		result["created"] = session.acquisition_start_known() ?
+			QJsonValue(QDateTime::fromMSecsSinceEpoch(
+				session.acquisition_start_microseconds() / 1000, QTimeZone::UTC)
+				.toString(Qt::ISODateWithMs)) : QJsonValue();
+		result["loaded_at"] = capture.created.toString(Qt::ISODateWithMs);
+	} else
+		result["created"] = capture.created.toString(Qt::ISODateWithMs);
 	if (capture.end->ended)
 		result["ended_at"] = capture.end->ended_at.toString(Qt::ISODateWithMs);
 	return result;
@@ -2644,6 +2657,14 @@ QJsonValue Commands::export_decoder_table(const QJsonObject &parameters,
 
 	const QString filter = parameters.value("filter").toString();
 	const bool iso = parameters.value("iso_timestamps").toBool(false);
+	if (iso && !session.acquisition_start_known()) {
+		fail(error, ErrorInvalidRequest, tr("iso_timestamps: the recording "
+			"start of capture %1 is not known: its file has no setup file "
+			"(.pvs) that holds it. Leave iso_timestamps out to get times from "
+			"the start of the capture.").arg(parameters.value("capture_id")
+				.toInt()));
+		return QJsonValue();
+	}
 	const double samplerate = session.get_samplerate();
 	const qint64 start_time = session.acquisition_start_microseconds();
 

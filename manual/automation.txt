@@ -16,7 +16,9 @@ interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it cou
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
 local time, and a `start_capture` refused for its arguments used up a capture id, and an armed pulse trigger could report more `samples` than
 `requested_samples`. It had no `with_setup` in `start_capture`, whose `save_path` never wrote a
-`.pvs`, so decoders added during the capture were lost. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
+`.pvs`, so decoders added during the capture were lost. For a capture opened with
+`load_capture`, it gave the load time as `created` and counted `iso_timestamps` from it.
+Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
 `min_us`, and its CSV from `export_raw_data` headed every column `logic`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
@@ -137,7 +139,9 @@ needs a token with a folder.
 and `decoders`. A setup file next to the capture (the `.pvs` that `save_capture` with
 `with_setup` or the window's Save writes) brings back its decoders, numbered from 1 and listed
 with `decoder_id`, `decoder`, `stack` (each decoder's `channels` and `options`) and `outputs`,
-so that `get_decoder_text` works without `add_decoder`.
+so that `get_decoder_text` works without `add_decoder`. The setup file also holds when the
+capture was recorded: `capture_status` gives it as `created`, and the load time as
+`loaded_at`. Without a setup file that holds it, the start is not known and `created` is null.
 |`save_capture`|`capture_id`, `path`; [`with_setup`, `overwrite`]. Writes a sigrok session file
 and, with `with_setup`, a `.pvs` setup file next to it. Returns `files`.
 |`close_capture`|`capture_id`.
@@ -161,7 +165,9 @@ Returns `shown`.
 |`export_raw_data`|`capture_id`, `path`, `format`; [`start_ms`, `end_ms`, `downsample_ratio`,
 `overwrite`]. Returns `files`. A `csv` file heads its columns with the channel names.
 |`export_decoder_table`|`capture_id`, `decoder_id`, `path`; [`columns`, `filter`,
-`iso_timestamps`, `overwrite`]. Returns `rows` and `files`.
+`iso_timestamps`, `overwrite`]. Returns `rows` and `files`. `iso_timestamps` counts from when
+the capture was recorded; for a loaded capture whose start is not known (`created` null) it is
+refused with `invalid_request`.
 |`export_decoder_output`|`capture_id`, `decoder_id`, `path`; [`output`, `overwrite`]. Writes the
 raw bytes of a decoder output. Returns `bytes` and `files`.
 |===
