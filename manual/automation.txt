@@ -13,7 +13,7 @@ It offers the same commands in two forms on one port:
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.3.0. Version 2.2.0 counted decoder ids across the run rather than per
-capture, had no `until` in `wait_capture` and did not bring back decoders in `load_capture`. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
+capture, had no `until` or `progress_percent` in `wait_capture` and did not bring back decoders in `load_capture`. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
 `get_decoder_text`, no `add_decoder` arguments in `uart_guess` and no `capture_id` in the result
 of `add_decoder`; 2.0.0 had no trigger state, and 1.0.0 had no tokens.
 
@@ -109,7 +109,8 @@ on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
 enabled channels, buffer, `estimated_memory_bytes` and `save_path`.
 |`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
 |`wait_capture`|`capture_id`; [`timeout_ms`, `until`]. Returns `finished`, `samples`, `state`,
-`end_reason`, `requested_samples`, `memory_bytes`, for triggered captures `trigger_state`
+`end_reason`, `requested_samples`, `progress_percent` while it still runs (not while armed),
+`memory_bytes`, for triggered captures `trigger_state`
 and `trigger_time_ms`, and for captures with a `save_path` `saved_path` and `save_error`.
 |`list_captures`|Returns every capture of this run, open or closed, as `capture_status` does.
 |`capture_status`|`capture_id`. Returns the device, mode, `state`, `end_reason`, error, sample

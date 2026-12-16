@@ -219,7 +219,8 @@ const vector<Command>& Commands::commands()
 		{"stop_capture", "Stop a running capture.", {capture_id}},
 		{"wait_capture", "Wait until a capture has ended, or with until "
 			"triggered until its trigger has fired. Returns finished, "
-			"samples, state, end_reason, requested_samples, for mode "
+			"samples, state, end_reason, requested_samples, "
+			"progress_percent while it still runs (not while armed), for mode "
 			"triggered trigger_state and trigger_time_ms, and with a "
 			"save_path saved_path or save_error. Many clients "
 			"cancel tool calls after about 60 s: wait in steps of at most "
@@ -1704,13 +1705,23 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	result["end_reason"] = end_reason(snapshot);
 	result["requested_samples"] = snapshot.requested_samples ?
 		QJsonValue((double)snapshot.requested_samples) : QJsonValue();
+	// Progress of a capture still running, as capture_status gives it.
+	const bool running = state(snapshot) == "running";
+	if (running && (snapshot.requested_samples > 0))
+		result["progress_percent"] = std::min(100.0, 100.0 *
+			sample_count(*snapshot.session) / snapshot.requested_samples);
 	if (trigger_progress(snapshot, trigger_state, trigger_ms, expected, done)) {
 		result["trigger_state"] = trigger_state;
 		result["trigger_time_ms"] = (trigger_ms >= 0) ?
 			QJsonValue(trigger_ms) : QJsonValue();
-		// While triggered, the samples kept so far, as capture_status.
-		if ((trigger_state == "triggered") && !finished)
+		// No progress while armed; once triggered, the samples kept so far.
+		result.remove("progress_percent");
+		if ((trigger_state == "triggered") && running) {
 			result["samples"] = (double)done;
+			if (expected > 0)
+				result["progress_percent"] =
+					std::min(100.0, 100.0 * done / expected);
+		}
 	}
 	if (!capture->save_path.isEmpty()) {
 		result["saved_path"] = capture->saved_path.isEmpty() ?

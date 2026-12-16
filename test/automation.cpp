@@ -627,11 +627,27 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 	BOOST_CHECK(!error.failed());
 	BOOST_CHECK(!result.value("finished").toBool());
 	BOOST_CHECK(device->continuous);
+	// A manual capture has no length, so no progress.
+	BOOST_CHECK(!result.contains("progress_percent"));
 	result = run("stop_capture", {{"capture_id", id}});
 	BOOST_CHECK(!error.failed());
 	BOOST_CHECK_GT(result.value("samples").toDouble(), 8000.0);
 	result = run("wait_capture", {{"capture_id", id}});
 	BOOST_CHECK(result.value("finished").toBool());
+	run("close_capture", {{"capture_id", id}});
+
+	// A timed capture that has not ended yet: wait_capture gives progress.
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 50000000}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 150}});
+	BOOST_CHECK(!result.value("finished").toBool());
+	BOOST_CHECK_GT(result.value("progress_percent").toDouble(), 0.0);
+	BOOST_CHECK_LT(result.value("progress_percent").toDouble(), 100.0);
+	run("stop_capture", {{"capture_id", id}});
+	result = run("wait_capture", {{"capture_id", id}});
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(!result.contains("progress_percent"));
 	run("close_capture", {{"capture_id", id}});
 
 	result = run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
@@ -728,6 +744,7 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	BOOST_CHECK(!result.value("finished").toBool());
 	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+	BOOST_CHECK(!result.contains("progress_percent"));
 
 	// Armed for longer than the buffer holds: the oldest samples are
 	// dropped, and samples and memory_bytes count what is held.
@@ -749,6 +766,13 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	BOOST_CHECK_LT(waited.elapsed(), 10000);
+	// While it records, progress counts the kept samples, as in status.
+	if (result.value("state").toString() == "running") {
+		BOOST_CHECK(result.contains("progress_percent"));
+		BOOST_CHECK_CLOSE(result.value("samples").toDouble(),
+			result.value("progress_percent").toDouble() * 10000.0, 1e-6);
+	} else
+		BOOST_CHECK(!result.contains("progress_percent"));
 	result = status(id);
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	if (result.value("state").toString() == "running") {
@@ -764,6 +788,7 @@ BOOST_AUTO_TEST_CASE(TriggerStateAndProgress)
 	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(!result.contains("progress_percent"));
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 200.0, 1e-6);
 	BOOST_CHECK(result.value("end_reason").toString() == "completed");
