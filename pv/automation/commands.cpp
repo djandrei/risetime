@@ -222,7 +222,8 @@ const vector<Command>& Commands::commands()
 			"samples, state, end_reason, requested_samples, "
 			"progress_percent while it still runs (not while armed), for mode "
 			"triggered trigger_state and trigger_time_ms, and with a "
-			"save_path saved_path or save_error. Many clients "
+			"save_path saved_path or save_error; samples as capture_status "
+			"describes it. Many clients "
 			"cancel tool calls after about 60 s: wait in steps of at most "
 			"50000 ms and call capture_status in between.", {capture_id,
 			{"timeout_ms", "integer", false, "Longest time to wait. If not "
@@ -244,8 +245,10 @@ const vector<Command>& Commands::commands()
 			"trigger_state (armed while waiting, then triggered, or "
 			"not_triggered if it ended without firing; no progress while "
 			"armed) and trigger_time_ms, where the trigger lies in the kept "
-			"samples. While triggered, samples counts the samples kept so "
-			"far; memory_bytes is the memory held, which includes armed "
+			"samples. While a pulse trigger is armed, samples is how full "
+			"its pre-trigger buffer is (at most requested_samples); when it "
+			"fires, samples drops to the samples kept, and while triggered "
+			"counts the samples kept so far; memory_bytes is the memory held, which includes armed "
 			"samples not yet dropped. A closed capture holds none: "
 			"memory_bytes 0.", {capture_id}},
 		{"load_capture", "Open a capture file in a new session. A setup "

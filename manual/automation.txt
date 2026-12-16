@@ -208,7 +208,9 @@ A triggered capture also has `trigger_state`: `armed` while it waits for the tri
 `state` is `running`, but it has no `progress_percent` yet), `triggered` once it has fired, and
 `not_triggered` when it ended without firing. `trigger_time_ms` is where the trigger lies in
 the samples the capture keeps, once it is known; `progress_percent` and `samples` then count
-the samples kept. `memory_bytes` is the memory held: until newer samples push them out of the
+the samples kept. While a pulse trigger is armed, `samples` is how full its pre-trigger buffer
+is (at most `requested_samples`); when it fires, `samples` drops to the samples kept, so a
+client that plots `samples` over time sees it fall at the trigger. `memory_bytes` is the memory held: until newer samples push them out of the
 buffer, it includes samples from before the kept window, which are dropped when the capture ends.
 A closed capture keeps its `samples` as a record, with `memory_bytes` 0.
 
