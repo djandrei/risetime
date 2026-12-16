@@ -894,6 +894,24 @@ BOOST_AUTO_TEST_CASE(DecoderCommands)
 		{"path", table}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 
+	// Ids count per capture; a removed decoder's id is not used again.
+	BOOST_CHECK_EQUAL(decoder, 1);
+	const QJsonObject uart = {{"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D0"}})}};
+	QJsonObject parameters = uart;
+	parameters["capture_id"] = id;
+	BOOST_CHECK_EQUAL(run("add_decoder", parameters).value("decoder_id").toInt(), 2);
+	const int other = capture();
+	parameters["capture_id"] = other;
+	BOOST_CHECK_EQUAL(run("add_decoder", parameters).value("decoder_id").toInt(), 1);
+	BOOST_CHECK_EQUAL(run("add_decoder", parameters).value("decoder_id").toInt(), 2);
+	// libsigrokdecode can crash when a decoder is destroyed while another
+	// decodes: reading the rows waits until each has finished.
+	for (int k = 1; k <= 2; k++)
+		run("get_decoder_rows", {{"capture_id", other}, {"decoder_id", k}});
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", 2}});
+	run("close_capture", {{"capture_id", other}});
+
 	run("close_capture", {{"capture_id", id}});
 }
 #endif

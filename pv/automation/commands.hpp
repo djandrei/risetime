@@ -183,6 +183,8 @@ private:
 		std::shared_ptr<EndFacts> end;
 		std::map<int, std::shared_ptr<data::DecodeSignal>> decoders;
 		std::map<int, QJsonObject> decoder_settings;
+		/// Decoder ids count per capture from 1 and are not used twice.
+		int next_decoder_id = 1;
 		bool terminal_shown = false;
 		bool software_trigger = false; ///< A pulse trigger in the session.
 		int log_mark = 0; ///< Device library problems logged before the run.
@@ -294,7 +296,6 @@ private:
 	QString instance_id_;
 	int first_capture_id_;
 	int next_capture_id_;
-	int next_decoder_id_;
 };
 
 } // namespace automation

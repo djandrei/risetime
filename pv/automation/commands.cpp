@@ -82,7 +82,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.2.0";
+const char *const InterfaceVersion = "2.3.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -252,8 +252,9 @@ const vector<Command>& Commands::commands()
 				"false if not given.", {}}}},
 		{"close_capture", "Close a session.", {capture_id}},
 		{"add_decoder", "Add a protocol decoder to a capture. Returns its "
-			"decoder_id, which is unique in this run of Risetime, not "
-			"counted per capture, with the capture_id it belongs to.", {capture_id,
+			"decoder_id, counted per capture from 1 (a removed "
+			"decoder's id is not used again), with the capture_id it "
+			"belongs to.", {capture_id,
 			{"decoder", "string", true, "Decoder id, for example uart.", {}},
 			{"channels", "object", false, "Decoder channel id to signal name.", {}},
 			{"options", "object", false, "Decoder option id to value.", {}},
@@ -478,8 +479,7 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	host_(host),
 	instance_id_(QUuid::createUuid().toString(QUuid::WithoutBraces)),
 	first_capture_id_(std::max(1, QSettings().value(NextCaptureIdKey, 1).toInt())),
-	next_capture_id_(first_capture_id_),
-	next_decoder_id_(1)
+	next_capture_id_(first_capture_id_)
 {
 	host_.watch_closing(this, [this](shared_ptr<Session> session) {
 		session_closing(session);
@@ -2150,7 +2150,7 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 			return QJsonValue();
 		}
 		signal->stack_decoder(decoder, false);
-		id = next_decoder_id_++;
+		id = capture->next_decoder_id++;
 		capture->decoders[id] = signal;
 	}
 
