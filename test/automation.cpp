@@ -2207,6 +2207,41 @@ BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
 	BOOST_CHECK_EQUAL(dialogs, 0);
 }
 
+BOOST_AUTO_TEST_CASE(BusyDeviceIsRefused)
+{
+	endless = true;
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "manual"}, {"buffer_mb", 1}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	QElapsedTimer clock;
+	clock.start();
+	while ((run("capture_status", {{"capture_id", id}}).value("samples")
+		.toDouble() == 0) && (clock.elapsed() < 5000))
+		QApplication::processEvents(QEventLoop::AllEvents, 10);
+	BOOST_REQUIRE(device->is_open);
+
+	// A second capture on the same device is refused before the device is
+	// touched: opening and closing it would end the running capture's data
+	// under its acquisition thread.
+	error = CommandError();
+	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 100}});
+	BOOST_CHECK(error.failed());
+	BOOST_CHECK(error.error_class == "device_error");
+	BOOST_CHECK_MESSAGE(error.message.contains(QString("capture %1").arg(id)),
+		error.message.toStdString());
+	BOOST_CHECK(device->is_open);
+	BOOST_CHECK(run("capture_status", {{"capture_id", id}})
+		.value("state").toString() == "running");
+
+	// Once it has ended, the device can be used again.
+	error = CommandError();
+	run("stop_capture", {{"capture_id", id}});
+	run("wait_capture", {{"capture_id", id}});
+	endless = false;
+	capture();
+}
+
 BOOST_AUTO_TEST_CASE(WindowSizeFollowsTheScreen)
 {
 	// Without a saved size the window takes half of the screen.

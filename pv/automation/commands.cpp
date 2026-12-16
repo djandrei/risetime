@@ -82,7 +82,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.4.0";
+const char *const InterfaceVersion = "2.4.1";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -1542,6 +1542,26 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 				.arg(parameters.value("device_id").toString()) :
 			tr("device_id: there is no device \"%1\"; device ids are %2.")
 				.arg(parameters.value("device_id").toString(), ids.join(", ")));
+		return QJsonValue();
+	}
+
+	// A device that is capturing for another session is refused before it
+	// is touched: opening, closing or attaching it below would pull it from
+	// under that capture while its acquisition thread still writes data.
+	for (const shared_ptr<Session> &other : host_.all_sessions()) {
+		if (!other->device() ||
+			(other->device()->full_name() != device->full_name()) ||
+			(other->get_capture_state() == Session::Stopped))
+			continue;
+
+		QString holder = tr("the session \"%1\" in the Risetime window")
+			.arg(other->name());
+		for (const auto &entry : captures_)
+			if (entry.second.session == other)
+				holder = tr("capture %1").arg(entry.first);
+		fail(error, ErrorDevice, tr("device_id: the device %1 is in use by %2, "
+			"which is still capturing; wait for it to end or stop it, then "
+			"try again.").arg(device->full_name(), holder));
 		return QJsonValue();
 	}
 
