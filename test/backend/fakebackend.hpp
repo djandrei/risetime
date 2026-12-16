@@ -141,6 +141,9 @@ public:
 	std::vector<bool> triggered_runs;
 	int start_count;
 	std::atomic<int> stop_count;
+	/// stop() ends the data at once, on the calling thread, as libsigrok's
+	/// demo device does when stopped from its own data feed.
+	bool end_on_stop;
 	std::function<void (backend::DataSink&)> script;
 
 private:

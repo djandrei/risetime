@@ -137,6 +137,7 @@ FakeDevice::FakeDevice(FakeBackend *backend, const string &model,
 	continuous(false),
 	supports_continuous(true),
 	stop_count(0),
+	end_on_stop(false),
 	run_count(0),
 	start_count(0),
 	backend_(backend),
@@ -270,6 +271,8 @@ void FakeDevice::run()
 void FakeDevice::stop()
 {
 	stop_count++;
+	if (end_on_stop && sink_)
+		sink_->feed_end();
 }
 
 bool FakeDevice::is_valid() const

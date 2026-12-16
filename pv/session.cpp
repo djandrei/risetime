@@ -2347,7 +2347,11 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 		signal_new_segment();
 	}
 
-	const uint64_t first_sample = cur_logic_segment_->get_sample_count();
+	// A device may end its data inside device_->stop() below (libsigrok's
+	// demo does), which releases cur_logic_segment_ while this call still
+	// uses the segment; keep it for the rest of the call.
+	const shared_ptr<data::LogicSegment> segment = cur_logic_segment_;
+	const uint64_t first_sample = segment->get_sample_count();
 	uint64_t sample_count = data_size / unit_size;
 
 	if (memory_limit_samples_ &&
@@ -2374,7 +2378,7 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 	}
 
 	if (sample_count > 0)
-		cur_logic_segment_->append_payload((void*)data, sample_count * unit_size);
+		segment->append_payload((void*)data, sample_count * unit_size);
 
 	if (soft_trigger_kind_) {
 		uint64_t trigger_sample = 0;
@@ -2395,7 +2399,7 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 	}
 
 	segment_sample_count_[highest_segment_id_] =
-		max(segment_sample_count_[highest_segment_id_], cur_logic_segment_->get_sample_count());
+		max(segment_sample_count_[highest_segment_id_], segment->get_sample_count());
 
 	data_received();
 }

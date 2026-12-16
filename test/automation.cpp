@@ -2236,6 +2236,40 @@ BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
 	BOOST_CHECK_EQUAL(dialogs, 0);
 }
 
+BOOST_AUTO_TEST_CASE(PulseTriggerOnADeviceThatEndsAtOnce)
+{
+	// A device such as libsigrok's demo ends its data inside stop(), so the
+	// stop a pulse trigger sends from the data feed ends the segment before
+	// the feed returns.
+	device->end_on_stop = true;
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		// D0 low for 100 µs at 1000 µs; the 1 ms after it lies in this block.
+		vector<uint8_t> block(3000, 0xff);
+		for (int i = 1000; i < 1100; i++)
+			block[i] = 0xfe;
+		sink.feed_logic(block.data(), block.size(), 1);
+		if (device->stop_count == 0)
+			sink.feed_end();
+	};
+
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"buffer_mb", 1},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"channel", "D0"},
+			{"polarity", "low"}, {"min_us", 50}, {"before_ms", 1},
+			{"after_ms", 1}})}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const QJsonObject result = run("wait_capture", {{"capture_id", id},
+		{"timeout_ms", 10000}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("finished").toBool());
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 2000.0);
+	run("close_capture", {{"capture_id", id}});
+	device->end_on_stop = false;
+}
+
 BOOST_AUTO_TEST_CASE(StopKeepsTheEndOfAnEndedCapture)
 {
 	// Stopping a capture that has already ended changes nothing.
