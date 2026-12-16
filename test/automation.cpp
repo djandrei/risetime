@@ -2299,6 +2299,26 @@ BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 		BOOST_CHECK_EQUAL(guess.value("invert").toBool(), test.invert);
 		BOOST_CHECK_LT(guess.value("error_percent").toDouble(), 1.0);
 
+		// The ready-made arguments add a decoder that reads the bytes.
+		QJsonObject arguments = guess.value("add_decoder").toObject();
+		BOOST_CHECK(arguments.value("decoder").toString() == "uart");
+		BOOST_CHECK(arguments.value("channels").toObject().value("rx")
+			.toString() == "D0");
+		BOOST_CHECK_EQUAL(arguments.value("options").toObject()
+			.value("baudrate").toDouble(), test.baud);
+		BOOST_CHECK_EQUAL(arguments.value("options").toObject()
+			.contains("invert_rx"), test.invert);
+#ifdef ENABLE_DECODE
+		arguments["capture_id"] = id;
+		const QJsonObject decoder = run("add_decoder", arguments);
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		const QJsonObject text = run("get_decoder_text", {{"capture_id", id},
+			{"decoder_id", decoder.value("decoder_id")}});
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		BOOST_CHECK(text.value("text").toString().contains("Hello, boot log"));
+		BOOST_CHECK_EQUAL(text.value("errors").toInt(), 0);
+#endif
+
 		const QJsonObject clock = channels[1].toObject();
 		BOOST_CHECK(clock.value("uart_guess").isNull());
 		BOOST_CHECK_CLOSE(clock.value("frequency").toDouble(), rate / 50, 0.5);

@@ -312,7 +312,9 @@ const vector<Command>& Commands::commands()
 			"glitches left out; lows longer than a frame, such as a board "
 			"that is off, do not disturb it). "
 			"Call it before adding a uart decoder to find the channel and "
-			"rate.", {capture_id,
+			"rate: uart_guess.add_decoder holds the decoder, channels and "
+			"options to pass to add_decoder with the capture_id (the "
+			"channel as rx).", {capture_id,
 			{"channels", "array", false, "Channel names; all enabled logic "
 				"channels if not given.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
@@ -2786,7 +2788,20 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 				{"us", median / samplerate * 1e6}});
 		}
 
-		const QJsonObject guess = uart_guess(pulses.widths, samplerate, idle_high);
+		QJsonObject guess = uart_guess(pulses.widths, samplerate, idle_high);
+		if (!guess.isEmpty()) {
+			// The arguments of add_decoder for this guess, to pass on as
+			// they are. Whether the channel is rx or tx cannot be told.
+			QJsonObject options;
+			options["baudrate"] = guess.value("baud");
+			if (!idle_high)
+				options["invert_rx"] = "yes";
+			QJsonObject arguments;
+			arguments["decoder"] = "uart";
+			arguments["channels"] = QJsonObject({{"rx", base->name()}});
+			arguments["options"] = options;
+			guess["add_decoder"] = arguments;
+		}
 		entry["uart_guess"] = guess.isEmpty() ? QJsonValue() : QJsonValue(guess);
 
 		if (guess.isEmpty() && (pulses.edges > 2) && periodic(pulses.widths)) {

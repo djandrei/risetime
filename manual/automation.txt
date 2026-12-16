@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.2.0; version 2.1.0 did not return `capture_id` from `add_decoder`, 2.0.0
+interface version is 2.2.0; version 2.1.0 did not return `capture_id` from `add_decoder` or
+`add_decoder` arguments in `uart_guess`, 2.0.0
 had no trigger state, and 1.0.0 had no tokens.
 
 === Switching it on
@@ -236,7 +237,9 @@ measured rate and its difference, the idle level and `glitches`, the pulses shor
 that it left out; it is `null` when the pulses do not look like a UART. The bit time comes from
 the shortest pulses that are common, and lows longer than a frame are not counted, so a range
 that includes a power cycle (the line low while the board is off, a glitch at power-up) still
-gets a guess. Call it before adding a `uart` decoder.
+gets a guess. Call it before adding a `uart` decoder: `uart_guess.add_decoder` holds the
+`decoder`, `channels` (the channel as `rx`) and `options` (`baudrate`, and `invert_rx` for a
+line that idles low) to pass to `add_decoder` with the `capture_id`.
 
 === The window
 
