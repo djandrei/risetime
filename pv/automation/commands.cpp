@@ -496,6 +496,10 @@ bool Commands::validate(const Command &command, const QJsonObject &parameters,
 }
 
 static const char *const NextCaptureIdKey = "Automation/next_capture_id";
+/// Where captures were saved, by capture id, kept between runs.
+static const char *const SavedCapturesGroup = "Automation/saved_captures";
+/// Saved captures remembered: those within this many ids of the newest.
+static const int SavedCapturesKept = 1000;
 
 Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	device_manager_(device_manager),
@@ -746,9 +750,25 @@ Commands::Capture* Commands::find_capture(const QJsonObject &parameters,
 	}
 
 	if ((id > 0) && (id < first_capture_id_)) {
-		fail(error, ErrorInvalidRequest, tr("capture_id: capture %1 belongs to "
-			"an earlier run of Risetime; this run's captures start at %2.")
-			.arg(id).arg(first_capture_id_));
+		QString message = tr("capture_id: capture %1 belongs to an earlier run "
+			"of Risetime; this run's captures start at %2.")
+			.arg(id).arg(first_capture_id_);
+
+		// Where it was saved, if the file is still there and the caller
+		// may read it.
+		const QString saved = QSettings().value(QString("%1/%2")
+			.arg(SavedCapturesGroup).arg(id)).toString();
+		QString resolved;
+		CommandError unused;
+		if (!saved.isEmpty() && QFileInfo::exists(saved) &&
+			resolve_path(saved, PathUse::Read, false, resolved, unused))
+			message += tr(" It was saved as %1; open it with load_capture.")
+				.arg(resolved);
+		else
+			message += tr(" No saved file of it is known: it was not saved, or "
+				"its file is gone or outside the token's folder.");
+
+		fail(error, ErrorInvalidRequest, message);
 		return nullptr;
 	}
 
@@ -1048,6 +1068,17 @@ static bool store(Session &session, DeviceManager &device_manager,
 	std::pair<uint64_t, uint64_t> range, uint64_t decimation,
 	CommandError &error, QJsonArray &files, bool with_setup);
 
+void Commands::remember_saved(int id, const QString &path) const
+{
+	QSettings settings;
+	settings.beginGroup(SavedCapturesGroup);
+	settings.setValue(QString::number(id), path);
+	for (const QString &key : settings.childKeys())
+		if (key.toInt() <= id - SavedCapturesKept)
+			settings.remove(key);
+	settings.endGroup();
+}
+
 void Commands::save_on_end(int id)
 {
 	const auto entry = captures_.find(id);
@@ -1066,9 +1097,10 @@ void Commands::save_on_end(int id)
 		capture.save_error = tr("%1 was created while the capture ran; it is "
 			"kept, as overwrite was not given.").arg(capture.save_path);
 	else if (store(*capture.session, device_manager_, capture.save_path,
-		"srzip", {0, 0}, 1, error, files, false))
+		"srzip", {0, 0}, 1, error, files, false)) {
 		capture.saved_path = capture.save_path;
-	else
+		remember_saved(id, capture.saved_path);
+	} else
 		capture.save_error = error.message;
 
 	if (!capture.save_error.isEmpty())
@@ -1886,6 +1918,7 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 
 	captures_[id].requested_samples = sample_count(*session);
 	captures_[id].saved_path = path;
+	remember_saved(id, path);
 
 	QJsonArray channels;
 	for (const shared_ptr<data::SignalBase> &base : session->signalbases())
@@ -1971,6 +2004,7 @@ QJsonValue Commands::save_capture(const QJsonObject &parameters,
 		error, files, with_setup))
 		return QJsonValue();
 	capture->saved_path = path;
+	remember_saved(parameters.value("capture_id").toInt(), path);
 
 	QJsonObject result;
 	result["path"] = path;

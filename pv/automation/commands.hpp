@@ -226,6 +226,8 @@ private:
 	/// Gives ids to the decoders a setup file brought into the capture's
 	/// session and returns them as load_capture lists them.
 	QJsonArray register_restored_decoders(Capture &capture);
+	/// Records where a capture was saved, for the next runs' errors.
+	void remember_saved(int id, const QString &path) const;
 	/// Writes a capture that has ended to its save_path, once.
 	void save_on_end(int id);
 	/// Logs a capture whose samples are lost: still running or armed, or

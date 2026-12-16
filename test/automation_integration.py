@@ -269,6 +269,10 @@ def headless(binary, directory, token_file):
                            mode='timed', samplerate=1000000,
                            sample_count=1000)['capture_id']
         rpc.call('wait_capture', capture_id=capture)
+        kept = rpc.call('start_capture', device_id=devices[0]['id'],
+                        mode='timed', samplerate=1000000, sample_count=1000,
+                        save_path='headless-kept.sr')['capture_id']
+        assert rpc.call('wait_capture', capture_id=kept)['saved_path']
 
         # A second one on the same port ends with an error.
         second = run([], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -286,6 +290,26 @@ def headless(binary, directory, token_file):
         saved = handle.read()
     assert 'marker=kept' in saved, saved
     assert '[MainWindow]' not in saved, saved
+
+    # The next run says where the earlier run saved a capture.
+    again = run(['--automation-token-file', token_file,
+                 '--automation-folder', directory],
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    try:
+        for _ in range(100):
+            if port_open(port):
+                break
+            time.sleep(0.1)
+        status, reply = post(port, '/rpc', {
+            'jsonrpc': '2.0', 'id': 1, 'method': 'capture_status',
+            'params': {'capture_id': kept}})
+        message = reply['error']['message']
+        assert 'earlier run' in message and 'load_capture' in message, reply
+        assert os.path.join(os.path.realpath(directory), 'headless-kept.sr') \
+            in message, reply
+    finally:
+        again.terminate()
+        again.wait(timeout=15)
 
     # Without any token it says that agents cannot connect.
     without_token = run([], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)

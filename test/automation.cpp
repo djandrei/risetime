@@ -2030,6 +2030,27 @@ BOOST_AUTO_TEST_CASE(CaptureRecordsAndIds)
 	BOOST_CHECK(next_info.value("instance_id") != info.value("instance_id"));
 	next_run.execute("capture_status", {{"capture_id", second}}, error);
 	BOOST_CHECK(error.message.contains("earlier run"));
+	// The earlier run saved it: the error says where, for load_capture.
+	BOOST_CHECK_MESSAGE(error.message.contains("It was saved as " +
+		QFileInfo(temp.path() + "/kept.sr").canonicalFilePath() +
+		"; open it with load_capture."), error.message.toStdString());
+	error = CommandError();
+	next_run.execute("capture_status", {{"capture_id", first}}, error);
+	BOOST_CHECK(error.message.contains("No saved file of it is known"));
+	// A token whose folder does not hold the file is not told where it is.
+	Caller elsewhere;
+	elsewhere.name = "elsewhere";
+	elsewhere.scopes = TokenStore::all_scopes();
+	elsewhere.folder = temp.path() + "/elsewhere";
+	BOOST_REQUIRE(QDir().mkpath(elsewhere.folder));
+	error = CommandError();
+	next_run.execute("capture_status", {{"capture_id", second}}, error, elsewhere);
+	BOOST_CHECK(!error.message.contains("kept.sr"));
+	// Gone from disk: not offered.
+	BOOST_REQUIRE(QFile::remove(temp.path() + "/kept.sr"));
+	error = CommandError();
+	next_run.execute("capture_status", {{"capture_id", second}}, error);
+	BOOST_CHECK(error.message.contains("No saved file of it is known"));
 	error = CommandError();
 	next_run.execute("capture_status", {{"capture_id", second + 50}}, error);
 	BOOST_CHECK(error.message.contains("there is no capture"));
