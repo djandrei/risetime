@@ -2256,6 +2256,49 @@ BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
 	BOOST_CHECK_EQUAL(dialogs, 0);
 }
 
+BOOST_AUTO_TEST_CASE(ArmedSamplesStayWithinTheRequest)
+{
+	// D0 stays high, so the trigger never fires.
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		const vector<uint8_t> idle(10000, 0xff);
+		while (device->stop_count == 0) {
+			sink.feed_logic(idle.data(), idle.size(), 1);
+			std::this_thread::sleep_for(std::chrono::milliseconds(1));
+		}
+		sink.feed_end();
+	};
+
+	// 40000 samples kept, but the buffer is sized in whole megabytes, so it
+	// holds more of them while it waits.
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"samplerate", 1000000},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"channel", "D0"},
+			{"polarity", "low"}, {"min_us", 1000}, {"before_ms", 20},
+			{"after_ms", 20}})}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+
+	QElapsedTimer clock;
+	clock.start();
+	while ((host->sessions.back()->get_segment_sample_count(0) < 200000) &&
+		(clock.elapsed() < 5000))
+		QApplication::processEvents(QEventLoop::AllEvents, 10);
+	BOOST_REQUIRE_GE(host->sessions.back()->get_segment_sample_count(0), 200000u);
+
+	QJsonObject result = run("capture_status", {{"capture_id", id}});
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+	BOOST_CHECK_EQUAL(result.value("requested_samples").toDouble(), 40000.0);
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 40000.0);
+	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 0}});
+	BOOST_CHECK(result.value("trigger_state").toString() == "armed");
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 40000.0);
+	result = run("list_captures", {}).value("captures").toArray().last().toObject();
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 40000.0);
+
+	run("close_capture", {{"capture_id", id}});
+}
+
 BOOST_AUTO_TEST_CASE(PulseTriggerOnADeviceThatEndsAtOnce)
 {
 	// A device such as libsigrok's demo ends its data inside stop(), so the

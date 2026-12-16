@@ -1038,6 +1038,11 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		result["trigger_time_ms"] = (trigger_ms >= 0) ?
 			QJsonValue(trigger_ms) : QJsonValue();
 		result.remove("progress_percent");
+		// The buffer is sized in whole megabytes, so it can hold more than
+		// the samples it will keep while it waits.
+		if ((trigger_state == "armed") && (capture.requested_samples > 0))
+			result["samples"] = (double)std::min(held_samples(session),
+				capture.requested_samples);
 		if ((trigger_state == "triggered") && (state(capture) == "running")) {
 			// The buffer still holds samples from before the window until
 			// newer ones push them out; they are dropped at the end.
@@ -1809,6 +1814,9 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 			QJsonValue(trigger_ms) : QJsonValue();
 		// No progress while armed; once triggered, the samples kept so far.
 		result.remove("progress_percent");
+		if ((trigger_state == "armed") && (snapshot.requested_samples > 0))
+			result["samples"] = (double)std::min(held_samples(*snapshot.session),
+				snapshot.requested_samples);
 		if ((trigger_state == "triggered") && running) {
 			result["samples"] = (double)done;
 			if (expected > 0)
