@@ -836,6 +836,7 @@ BOOST_AUTO_TEST_CASE(DecoderCommands)
 		{"options", QJsonObject({{"baudrate", 100000}})}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	const int decoder = result.value("decoder_id").toInt();
+	BOOST_CHECK_EQUAL(result.value("capture_id").toInt(), id);
 
 	const QString table = temp.path() + "/table.csv";
 	result = run("export_decoder_table", {{"capture_id", id},

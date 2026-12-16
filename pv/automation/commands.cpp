@@ -81,7 +81,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.1.0";
+const char *const InterfaceVersion = "2.2.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -245,7 +245,7 @@ const vector<Command>& Commands::commands()
 		{"close_capture", "Close a session.", {capture_id}},
 		{"add_decoder", "Add a protocol decoder to a capture. Returns its "
 			"decoder_id, which is unique in this run of Risetime, not "
-			"counted per capture.", {capture_id,
+			"counted per capture, with the capture_id it belongs to.", {capture_id,
 			{"decoder", "string", true, "Decoder id, for example uart.", {}},
 			{"channels", "object", false, "Decoder channel id to signal name.", {}},
 			{"options", "object", false, "Decoder option id to value.", {}},
@@ -2081,6 +2081,7 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 
 	QJsonObject result;
 	result["decoder_id"] = id;
+	result["capture_id"] = parameters.value("capture_id").toInt();
 	result["outputs"] = outputs;
 	return result;
 #else

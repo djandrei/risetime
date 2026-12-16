@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.1.0; version 2.0.0 had no trigger state, and 1.0.0 had no tokens.
+interface version is 2.2.0; version 2.1.0 did not return `capture_id` from `add_decoder`, 2.0.0
+had no trigger state, and 1.0.0 had no tokens.
 
 === Switching it on
 
@@ -118,8 +119,8 @@ rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `o
 and, with `with_setup`, a `.pvs` setup file next to it. Returns `files`.
 |`close_capture`|`capture_id`.
 |`add_decoder`|`capture_id`, `decoder`; [`channels`, `options`, `stack_on`]. Returns
-`decoder_id`, unique in this run of Risetime rather than counted per capture, and the
-decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
+`decoder_id`, unique in this run of Risetime rather than counted per capture, its `capture_id`
+and the decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
 |`remove_decoder`|`capture_id`, `decoder_id`.
 |`get_decoder_rows`|`capture_id`, `decoder_id`; [`offset`, `limit`, `classes`, `rows`, `filter`,
 `start_ms`, `end_ms`]. Returns `rows` (`sample`, `time`, `decoder`, `row`, `class`, `value`),
