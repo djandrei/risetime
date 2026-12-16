@@ -184,7 +184,7 @@ def scenario(client, directory, label):
     assert os.path.getsize(raw) == 20000, os.path.getsize(raw)
 
     saved = os.path.join(directory, label + '-capture.sr')
-    client.call('save_capture', capture_id=capture, path=saved)
+    client.call('save_capture', capture_id=capture, path=saved, with_setup=True)
     client.call('close_capture', capture_id=capture)
     closed = [c for c in client.call('list_captures')['captures']
               if c['capture_id'] == capture][0]
@@ -194,6 +194,13 @@ def scenario(client, directory, label):
 
     loaded = client.call('load_capture', path=saved)
     assert loaded['samples'] == 20000 and loaded['samplerate'] == 1000000, loaded
+    # The setup file brought the decoder back, numbered from 1.
+    assert [(d['decoder_id'], d['decoder']) for d in loaded['decoders']] == \
+        [(1, 'timing')], loaded
+    assert loaded['decoders'][0]['stack'][0]['channels'] == {'data': 'D0'}, loaded
+    restored = client.call('get_decoder_rows', capture_id=loaded['capture_id'],
+                           decoder_id=1, limit=5000)
+    assert restored['total'] == rows['total'], (restored['total'], rows['total'])
 
     # save_path: saved as soon as the capture ends.
     early = os.path.join(directory, label + '-early.sr')

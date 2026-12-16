@@ -223,6 +223,9 @@ private:
 	QString state(const Capture &capture) const;
 	QJsonObject describe(int id, const Capture &capture) const;
 	void close_record(int id, Capture &capture, const QString &closed_by);
+	/// Gives ids to the decoders a setup file brought into the capture's
+	/// session and returns them as load_capture lists them.
+	QJsonArray register_restored_decoders(Capture &capture);
 	/// Writes a capture that has ended to its save_path, once.
 	void save_on_end(int id);
 	/// Logs a capture whose samples are lost: still running or armed, or

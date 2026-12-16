@@ -103,8 +103,15 @@ public:
 	{
 		sessions.push_back(make_shared<pv::Session>(manager_,
 			QString("Session %1").arg(sessions.size() + 1)));
+		// Setup files hold the views, which sessions in the window always
+		// have; tests that save or load them ask for one.
+		if (with_views)
+			sessions.back()->register_view(make_shared<pv::views::trace::View>(
+				*sessions.back(), true));
 		return sessions.back();
 	}
+
+	bool with_views = false;
 
 	void close_session(shared_ptr<pv::Session> session) override
 	{
@@ -2214,6 +2221,58 @@ BOOST_AUTO_TEST_CASE(DecoderDataInline)
 #endif
 
 #ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(LoadBringsBackDecoders)
+{
+	host->with_views = true;
+	const int id = capture();
+	const int decoder = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}}).value("decoder_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", decoder}});
+	const QString path = temp.path() + "/decoded.sr";
+	run("save_capture", {{"capture_id", id}, {"path", path}, {"with_setup", true}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	run("save_capture", {{"capture_id", id}, {"path", temp.path() + "/plain.sr"}});
+	run("close_capture", {{"capture_id", id}});
+
+	// With its setup file: the decoder is back, numbered from 1.
+	QJsonObject result = run("load_capture", {{"path", path}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int loaded = result.value("capture_id").toInt();
+	BOOST_CHECK(result.value("setup_path").toString() == temp.path() + "/decoded.pvs");
+	const QJsonArray decoders = result.value("decoders").toArray();
+	BOOST_REQUIRE_EQUAL(decoders.size(), 1);
+	const QJsonObject restored = decoders[0].toObject();
+	BOOST_CHECK_EQUAL(restored.value("decoder_id").toInt(), 1);
+	BOOST_CHECK(restored.value("decoder").toString() == "uart");
+	BOOST_CHECK(restored.value("outputs").toArray().contains("rx"));
+	const QJsonObject first = restored.value("stack").toArray()[0].toObject();
+	BOOST_CHECK(first.value("channels").toObject().value("rx").toString() == "D0");
+	BOOST_CHECK_EQUAL(first.value("options").toObject().value("baudrate").toDouble(),
+		100000.0);
+
+	// It decodes without add_decoder, and capture_status lists it.
+	result = run("get_decoder_text", {{"capture_id", loaded}, {"decoder_id", 1}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("text").toString() == "ABCDEFGHIJKLMNOPQRST");
+	BOOST_CHECK_EQUAL(run("capture_status", {{"capture_id", loaded}})
+		.value("decoders").toArray().size(), 1);
+	// Decoders added now continue the numbering.
+	BOOST_CHECK_EQUAL(run("add_decoder", {{"capture_id", loaded},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D1"}})}})
+		.value("decoder_id").toInt(), 2);
+	run("get_decoder_rows", {{"capture_id", loaded}, {"decoder_id", 2}});
+	run("close_capture", {{"capture_id", loaded}});
+
+	// Without a setup file there is nothing to bring back.
+	result = run("load_capture", {{"path", temp.path() + "/plain.sr"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("setup_path").isNull());
+	BOOST_CHECK(result.value("decoders").toArray().isEmpty());
+	run("close_capture", {{"capture_id", result.value("capture_id")}});
+}
+
 BOOST_AUTO_TEST_CASE(TerminalOpensForAgents)
 {
 	Caller agent;

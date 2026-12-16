@@ -247,7 +247,11 @@ const vector<Command>& Commands::commands()
 			"far; memory_bytes is the memory held, which includes armed "
 			"samples not yet dropped. A closed capture holds none: "
 			"memory_bytes 0.", {capture_id}},
-		{"load_capture", "Open a capture file in a new session.", {
+		{"load_capture", "Open a capture file in a new session. A setup "
+			"file next to it (the .pvs that save_capture with_setup "
+			"writes) brings back its decoders: they are listed in decoders "
+			"(decoder_id, decoder, stack, outputs), ready for "
+			"get_decoder_text without add_decoder.", {
 			{"path", "string", true, "File to open.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file. Returns the "
 			"files written.", {capture_id,
@@ -1770,6 +1774,23 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
+	// A setup file next to the capture (save_capture with_setup, or the
+	// window's Save) brings back its decoders, as when the window opens
+	// the file. One that the path rules refuse, such as a link out of the
+	// token's folder, is not read.
+	QString setup = path;
+	setup.truncate(setup.lastIndexOf('.') > setup.lastIndexOf('/') ?
+		setup.lastIndexOf('.') : setup.size());
+	setup += ".pvs";
+	QString setup_path;
+	CommandError setup_error;
+	if (QFileInfo::exists(setup) && resolve_path(setup, PathUse::Read, false,
+		setup_path, setup_error)) {
+		QSettings settings(setup_path, QSettings::IniFormat);
+		session->restore_setup(settings);
+	} else
+		setup_path.clear();
+
 	const int id = register_capture(session, "file");
 	const Capture capture = captures_[id];
 	captures_[id].session->set_name(QFileInfo(path).fileName());
@@ -1801,6 +1822,9 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 	result["samples"] = (double)sample_count(*session);
 	result["samplerate"] = session->get_samplerate();
 	result["channels"] = channels;
+	result["setup_path"] = setup_path.isEmpty() ?
+		QJsonValue() : QJsonValue(setup_path);
+	result["decoders"] = register_restored_decoders(captures_[id]);
 	return result;
 }
 
@@ -2036,6 +2060,81 @@ QStringList lower_strings(const QJsonValue &value)
 
 } // namespace
 #endif
+
+#ifdef ENABLE_DECODE
+/// A decoder option's value as add_decoder takes it.
+static QJsonValue option_to_json(GVariant *value)
+{
+	if (g_variant_is_of_type(value, G_VARIANT_TYPE_STRING))
+		return QString::fromUtf8(g_variant_get_string(value, nullptr));
+	if (g_variant_is_of_type(value, G_VARIANT_TYPE_INT64))
+		return (double)g_variant_get_int64(value);
+	if (g_variant_is_of_type(value, G_VARIANT_TYPE_UINT64))
+		return (double)g_variant_get_uint64(value);
+	if (g_variant_is_of_type(value, G_VARIANT_TYPE_DOUBLE))
+		return g_variant_get_double(value);
+	gchar *const text = g_variant_print(value, false);
+	const QString printed = QString::fromUtf8(text);
+	g_free(text);
+	return printed;
+}
+#endif
+
+QJsonArray Commands::register_restored_decoders(Capture &capture)
+{
+	QJsonArray listed;
+#ifdef ENABLE_DECODE
+	for (const shared_ptr<data::SignalBase> &base : capture.session->signalbases()) {
+		const shared_ptr<data::DecodeSignal> signal =
+			std::dynamic_pointer_cast<data::DecodeSignal>(base);
+		if (!signal || signal->decoder_stack().empty())
+			continue;
+
+		// The stack as add_decoder calls would have built it.
+		QJsonArray stack;
+		for (const shared_ptr<data::decode::Decoder> &decoder :
+			signal->decoder_stack()) {
+			QJsonObject channels;
+			for (const data::decode::DecodeChannel &channel : signal->get_channels())
+				if ((channel.decoder_ == decoder) && channel.assigned_signal)
+					channels[channel.pdch_->id] = channel.assigned_signal->name();
+			QJsonObject options;
+			for (const auto &option : decoder->options())
+				options[QString::fromStdString(option.first)] =
+					option_to_json(option.second);
+
+			QJsonObject entry;
+			entry["decoder"] = decoder->get_srd_decoder()->id;
+			entry["channels"] = channels;
+			entry["options"] = options;
+			stack.append(entry);
+		}
+
+		const int id = capture.next_decoder_id++;
+		capture.decoders[id] = signal;
+		QJsonObject &recorded = capture.decoder_settings[id];
+		recorded["decoder"] = stack.first().toObject().value("decoder");
+		recorded["stack"] = stack;
+
+		QJsonArray outputs;
+		for (const DecoderOutput &output : decoder_outputs(*signal))
+			outputs.append(output.name);
+
+		QJsonObject entry = recorded;
+		entry["decoder_id"] = id;
+		entry["outputs"] = outputs;
+		listed.append(entry);
+
+		// As add_decoder: the person working with an agent sees the text.
+		if (!outputs.isEmpty() && caller_.restricted && !capture.terminal_shown)
+			capture.terminal_shown =
+				host_.show_terminal(capture.session, signal.get());
+	}
+#else
+	(void)capture;
+#endif
+	return listed;
+}
 
 QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 	CommandError &error)
