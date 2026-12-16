@@ -1902,6 +1902,112 @@ BOOST_AUTO_TEST_CASE(CaptureRecordsAndIds)
 	BOOST_CHECK(error.message.contains("there is no capture"));
 }
 
+static QStringList logged_warnings;
+
+static void keep_warning(QtMsgType type, const QMessageLogContext&,
+	const QString &message)
+{
+	if (type == QtWarningMsg)
+		logged_warnings << message;
+}
+
+BOOST_AUTO_TEST_CASE(CaptureSavedWhenItEnds)
+{
+	const QString folder = temp.path() + "/agent";
+	BOOST_REQUIRE(QDir().mkpath(folder));
+	Caller agent;
+	agent.name = "router agent";
+	agent.scopes = TokenStore::all_scopes();
+	agent.folder = folder;
+	const auto call = [&](const QString &name, const QJsonObject &parameters) {
+		error = CommandError();
+		return commands->execute(name, parameters, error, agent).toObject();
+	};
+
+	// A timed capture is saved as soon as it ends.
+	QJsonObject result = call("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", 8000}, {"save_path", "boot.sr"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("save_path").toString() == folder + "/boot.sr");
+	int id = result.value("capture_id").toInt();
+	result = call("wait_capture", {{"capture_id", id}});
+	BOOST_REQUIRE(result.value("finished").toBool());
+	BOOST_CHECK(result.value("saved_path").toString() == folder + "/boot.sr");
+	BOOST_CHECK(!result.contains("save_error"));
+	BOOST_CHECK(call("capture_status", {{"capture_id", id}}).value("saved_path")
+		.toString() == folder + "/boot.sr");
+	result = call("load_capture", {{"path", "boot.sr"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 8000.0);
+	call("close_capture", {{"capture_id", result.value("capture_id")}});
+	call("close_capture", {{"capture_id", id}});
+
+	// The file is checked before the capture starts.
+	const size_t sessions = host->sessions.size();
+	call("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 8000}, {"save_path", "boot.sr"}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
+	BOOST_CHECK(error.message.startsWith("save_path:"));
+	BOOST_CHECK(error.message.contains("overwrite"));
+	call("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 8000}, {"save_path", "../outside.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	BOOST_CHECK(error.message.startsWith("save_path:"));
+	BOOST_CHECK_EQUAL(host->sessions.size(), sessions);
+
+	// A manual capture is saved when it is stopped; overwrite replaces.
+	endless = true;
+	id = call("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}, {"save_path", "boot.sr"}, {"overwrite", true}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	QElapsedTimer clock;
+	clock.start();
+	while ((call("capture_status", {{"capture_id", id}}).value("samples")
+		.toDouble() == 0) && (clock.elapsed() < 5000))
+		QApplication::processEvents(QEventLoop::AllEvents, 10);
+	call("stop_capture", {{"capture_id", id}});
+	result = call("wait_capture", {{"capture_id", id}, {"timeout_ms", 5000}});
+	endless = false;
+	BOOST_CHECK(result.value("saved_path").toString() == folder + "/boot.sr");
+	const double stopped_samples = result.value("samples").toDouble();
+	result = call("load_capture", {{"path", "boot.sr"}});
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), stopped_samples);
+	call("close_capture", {{"capture_id", result.value("capture_id")}});
+	call("close_capture", {{"capture_id", id}});
+
+	// Captures that are lost are logged: unsaved, or still running.
+	logged_warnings.clear();
+	const QtMessageHandler previous = qInstallMessageHandler(keep_warning);
+	id = call("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 8000}}).value("capture_id").toInt();
+	call("wait_capture", {{"capture_id", id}});
+	host->close_in_window(host->sessions.back());
+	{
+		Commands other_run(*manager, *host);
+		endless = true;
+		error = CommandError();
+		const int running = other_run.execute("start_capture", {
+			{"device_id", device_id}, {"mode", "manual"}, {"buffer_mb", 1}},
+			error, agent).toObject().value("capture_id").toInt();
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		// The fake device misses a stop sent before it runs.
+		clock.restart();
+		while ((other_run.execute("capture_status", {{"capture_id", running}},
+			error, agent).toObject().value("samples").toDouble() == 0) &&
+			(clock.elapsed() < 5000))
+			QApplication::processEvents(QEventLoop::AllEvents, 10);
+	}
+	endless = false;
+	qInstallMessageHandler(previous);
+	const QString log = logged_warnings.join("\n");
+	BOOST_CHECK_MESSAGE(log.contains(QString("capture %1 of router agent had not "
+		"been saved when its tab was closed; its 8000 samples are lost").arg(id)),
+		log.toStdString());
+	BOOST_CHECK_MESSAGE(log.contains("was running when Risetime closed"),
+		log.toStdString());
+}
+
 BOOST_AUTO_TEST_CASE(CaptureOwnerAndMemory)
 {
 	Caller agent;

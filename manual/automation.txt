@@ -12,9 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.2.0; version 2.1.0 did not return `capture_id` from `add_decoder` or
-`add_decoder` arguments in `uart_guess` and no `find` in `get_decoder_text`, 2.0.0
-had no trigger state, and 1.0.0 had no tokens.
+interface version is 2.2.0. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
+`get_decoder_text`, no `add_decoder` arguments in `uart_guess` and no `capture_id` in the result
+of `add_decoder`; 2.0.0 had no trigger state, and 1.0.0 had no tokens.
 
 === Switching it on
 
@@ -103,13 +103,13 @@ every start) and `first_capture_id` of this run.
 |`list_devices`|[`rescan`]. Returns `devices` (`id`, `name`, `driver`, `is_demo`), `problems` and,
 on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
 |`start_capture`|`device_id`, `mode` (`manual`, `timed` or `triggered`); [`samplerate`,
-`sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`]. Returns
-`capture_id`, the sample rate, requested samples, duration, enabled channels, buffer and
-`estimated_memory_bytes`.
+`sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`,
+`save_path`, `overwrite`]. Returns `capture_id`, the sample rate, requested samples, duration,
+enabled channels, buffer, `estimated_memory_bytes` and `save_path`.
 |`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
 |`wait_capture`|`capture_id`; [`timeout_ms`]. Returns `finished`, `samples`, `state`,
-`end_reason`, `requested_samples`, `memory_bytes` and, for triggered captures, `trigger_state`
-and `trigger_time_ms`.
+`end_reason`, `requested_samples`, `memory_bytes`, for triggered captures `trigger_state`
+and `trigger_time_ms`, and for captures with a `save_path` `saved_path` and `save_error`.
 |`list_captures`|Returns every capture of this run, open or closed, as `capture_status` does.
 |`capture_status`|`capture_id`. Returns the device, mode, `state`, `end_reason`, error, sample
 rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `owner`,
@@ -170,6 +170,15 @@ The tools that write files refuse to replace an existing file unless `overwrite`
 
 Capture ids are never used twice on the same computer: they continue across runs of Risetime.
 A call with an id from an earlier run says so, and `app_info` gives the first id of this run.
+
+A capture lives only as long as this run of Risetime: when Risetime closes or restarts, a capture
+that is armed, running or not yet saved is lost. `start_capture` with `save_path` saves the
+capture to that sigrok session file as soon as it ends, also when it is stopped, so that it
+survives; the path is checked before the capture starts, like `save_capture`'s, and an existing
+file is only replaced with `overwrite`. `saved_path` then names the file, or `save_error` says
+why it could not be written. A capture still armed or running cannot be kept. Risetime logs a
+warning for each capture it drops in this way, when it closes or when the capture's tab is
+closed in the window.
 
 A capture's `state` is `running`, `ended` or `closed`. Closed captures keep their record, so
 calls on them say when and by whom they were closed. `end_reason` tells why a capture ended:
@@ -339,10 +348,10 @@ The tool then lists the commands its token allows as tools. Reading the boot log
 through its serial console goes like this:
 
 . `list_devices` gives the analyzer's `device_id`.
-. `start_capture` with `mode` `timed` and a `duration_ms` long enough for the boot, then power
-  the board on.
+. `start_capture` with `mode` `timed`, a `duration_ms` long enough for the boot and a
+  `save_path`, then power the board on.
 . `analyze_channels` finds the channel that carries the console and its baud rate.
 . `add_decoder` with `decoder` `uart`, `channels` `{"rx": "D1"}` and `options`
   `{"baudrate": 115200}`; the Terminal View opens in the window and shows the log as it arrives.
 . `wait_capture` in steps until `state` is `ended`, then `get_decoder_text` page by page.
-. `save_capture` keeps the capture; `close_capture` ends it.
+. The capture is saved to `save_path` when it ends; `close_capture` ends it.

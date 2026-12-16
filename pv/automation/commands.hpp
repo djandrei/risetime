@@ -189,6 +189,11 @@ private:
 		QString mode;
 		QString owner;
 		QString saved_path;
+		/// start_capture's save_path, resolved: written when it ends.
+		QString save_path;
+		bool save_overwrite = false;
+		bool save_attempted = false;
+		QString save_error; ///< Why writing save_path failed.
 		uint64_t requested_samples = 0;
 		QDateTime created;
 		QDateTime closed_at;
@@ -216,6 +221,11 @@ private:
 	QString state(const Capture &capture) const;
 	QJsonObject describe(int id, const Capture &capture) const;
 	void close_record(int id, Capture &capture, const QString &closed_by);
+	/// Writes a capture that has ended to its save_path, once.
+	void save_on_end(int id);
+	/// Logs a capture whose samples are lost: still running or armed, or
+	/// ended without being saved. how: what closes it.
+	void log_if_lost(int id, const Capture &capture, const QString &how) const;
 	void session_closing(std::shared_ptr<Session> session);
 	static bool wait_until(const std::function<bool ()> &condition, int timeout_ms);
 	static uint64_t sample_count(const Session &session);

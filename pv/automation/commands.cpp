@@ -201,6 +201,12 @@ const vector<Command>& Commands::commands()
 			{"channels", "array", false, "Names of the channels to enable; "
 				"all others are disabled.", {}},
 			{"buffer_mb", "integer", false, "Memory buffer size in megabytes.", {}},
+			{"save_path", "string", false, "Save the capture to this sigrok "
+				"session file as soon as it ends, also when it is stopped, so "
+				"that it survives a restart of Risetime; saved_path or "
+				"save_error tells the outcome.", {}},
+			{"overwrite", "boolean", false, "Replace the save_path file if it "
+				"exists; false if not given.", {}},
 			{"glitch_filters", "object", false, "Channel name to minimum "
 				"pulse width in seconds.", {}},
 			{"trigger", "object", false, "For mode triggered. "
@@ -212,8 +218,9 @@ const vector<Command>& Commands::commands()
 				"for example min_us 1000 at 115200 Bd.", {}}}},
 		{"stop_capture", "Stop a running capture.", {capture_id}},
 		{"wait_capture", "Wait until a capture has ended. Returns finished, "
-			"samples, state, end_reason, requested_samples and, for mode "
-			"triggered, trigger_state and trigger_time_ms. Many clients "
+			"samples, state, end_reason, requested_samples, for mode "
+			"triggered trigger_state and trigger_time_ms, and with a "
+			"save_path saved_path or save_error. Many clients "
 			"cancel tool calls after about 60 s: wait in steps of at most "
 			"50000 ms and call capture_status in between.", {capture_id,
 			{"timeout_ms", "integer", false, "Longest time to wait. If not "
@@ -497,8 +504,10 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 Commands::~Commands()
 {
 	for (auto &entry : captures_)
-		if (entry.second.session)
+		if (entry.second.session) {
+			log_if_lost(entry.first, entry.second, tr("Risetime closed"));
 			entry.second.session->stop_capture();
+		}
 }
 
 Caller Caller::unrestricted()
@@ -736,10 +745,11 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 	capture.owner = caller_.name;
 	capture.created = QDateTime::currentDateTimeUtc();
 
+	const int id = next_capture_id_++;
 	const shared_ptr<EndFacts> end = capture.end;
 	const std::weak_ptr<Session> weak_session = session;
 	connect(session.get(), &Session::capture_state_changed, this,
-		[end, weak_session](int state) {
+		[this, id, end, weak_session](int state) {
 			if (state != Session::Stopped)
 				return;
 			const shared_ptr<Session> stopped = weak_session.lock();
@@ -753,9 +763,9 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 					end->kept_by_trigger = std::min(soft.sample, soft.before) +
 						soft.after;
 			}
+			save_on_end(id);
 		});
 
-	const int id = next_capture_id_++;
 	QSettings().setValue(NextCaptureIdKey, next_capture_id_);
 	captures_[id] = capture;
 
@@ -982,6 +992,10 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 	result["owner"] = capture.owner;
 	result["saved_path"] = capture.saved_path.isEmpty() ?
 		QJsonValue() : QJsonValue(capture.saved_path);
+	if (!capture.save_path.isEmpty())
+		result["save_path"] = capture.save_path;
+	if (!capture.save_error.isEmpty())
+		result["save_error"] = capture.save_error;
 	result["memory_bytes"] = (double)memory_bytes(session);
 	result["created"] = capture.created.toString(Qt::ISODateWithMs);
 	if (capture.end->ended)
@@ -999,12 +1013,68 @@ void Commands::close_record(int id, Capture &capture, const QString &closed_by)
 	capture.decoders.clear();
 }
 
+static bool store(Session &session, DeviceManager &device_manager,
+	const QString &path, const QString &format_name,
+	std::pair<uint64_t, uint64_t> range, uint64_t decimation,
+	CommandError &error, QJsonArray &files, bool with_setup);
+
+void Commands::save_on_end(int id)
+{
+	const auto entry = captures_.find(id);
+	if (entry == captures_.end())
+		return;
+	Capture &capture = entry->second;
+	if (!capture.session || capture.save_path.isEmpty() || capture.save_attempted)
+		return;
+	capture.save_attempted = true;
+
+	CommandError error;
+	QJsonArray files;
+	if (sample_count(*capture.session) == 0)
+		capture.save_error = tr("the capture has no samples to save.");
+	else if (!capture.save_overwrite && QFileInfo::exists(capture.save_path))
+		capture.save_error = tr("%1 was created while the capture ran; it is "
+			"kept, as overwrite was not given.").arg(capture.save_path);
+	else if (store(*capture.session, device_manager_, capture.save_path,
+		"srzip", {0, 0}, 1, error, files, false))
+		capture.saved_path = capture.save_path;
+	else
+		capture.save_error = error.message;
+
+	if (!capture.save_error.isEmpty())
+		qWarning().noquote() << tr("Automation: capture %1 was not saved to "
+			"%2: %3").arg(id).arg(capture.save_path, capture.save_error);
+}
+
+void Commands::log_if_lost(int id, const Capture &capture,
+	const QString &how) const
+{
+	if (!capture.session)
+		return;
+	if (!capture_finished(capture)) {
+		QString trigger_state;
+		double trigger_ms = -1;
+		uint64_t expected = 0, done = 0;
+		const bool armed = trigger_progress(capture, trigger_state, trigger_ms,
+			expected, done) && (trigger_state == "armed");
+		qWarning().noquote() << tr("Automation: capture %1 of %2 was %3 when "
+			"%4; it ended there.").arg(id).arg(capture.owner,
+			armed ? tr("armed") : tr("running"), how);
+	} else if (capture.saved_path.isEmpty() &&
+		(sample_count(*capture.session) > 0))
+		qWarning().noquote() << tr("Automation: capture %1 of %2 had not been "
+			"saved when %3; its %4 samples are lost.").arg(id).arg(capture.owner,
+			how).arg(sample_count(*capture.session));
+}
+
 void Commands::session_closing(shared_ptr<Session> session)
 {
 	for (auto &entry : captures_) {
 		Capture &capture = entry.second;
 		if (capture.session != session)
 			continue;
+
+		log_if_lost(entry.first, capture, tr("its tab was closed"));
 
 		if (!capture_finished(capture))
 			capture.end->closed_in_window = true;
@@ -1404,6 +1474,18 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
+	// The file to save to is checked before anything starts.
+	const bool save_overwrite = parameters.value("overwrite").toBool(false);
+	QString save_path;
+	if (parameters.contains("save_path") && !resolve_path(
+		parameters.value("save_path").toString(), PathUse::Write,
+		save_overwrite, save_path, error)) {
+		// The message names the parameter as path.
+		if (error.message.startsWith("path:"))
+			error.message.replace(0, 5, "save_path:");
+		return QJsonValue();
+	}
+
 	const int problems_before = logging.device_problems().size();
 	const auto with_log = [&](const QString &reason) {
 		QString message = reason;
@@ -1457,6 +1539,8 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 
 	const int id = register_capture(session, parameters.value("mode").toString());
 	Capture &capture = captures_[id];
+	capture.save_path = save_path;
+	capture.save_overwrite = save_overwrite;
 
 	bool configured = false;
 	try {
@@ -1518,6 +1602,8 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	if (parameters.contains("buffer_mb"))
 		result["buffer_mb"] = parameters.value("buffer_mb");
 	result["estimated_memory_bytes"] = (double)estimate;
+	if (!save_path.isEmpty())
+		result["save_path"] = save_path;
 	return result;
 }
 
@@ -1592,6 +1678,12 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 		// While triggered, the samples kept so far, as capture_status.
 		if ((trigger_state == "triggered") && !finished)
 			result["samples"] = (double)done;
+	}
+	if (!capture->save_path.isEmpty()) {
+		result["saved_path"] = capture->saved_path.isEmpty() ?
+			QJsonValue() : QJsonValue(capture->saved_path);
+		if (!capture->save_error.isEmpty())
+			result["save_error"] = capture->save_error;
 	}
 	result["memory_bytes"] = (double)memory_bytes(*snapshot.session);
 	return result;

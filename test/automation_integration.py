@@ -194,6 +194,17 @@ def scenario(client, directory, label):
 
     loaded = client.call('load_capture', path=saved)
     assert loaded['samples'] == 20000 and loaded['samplerate'] == 1000000, loaded
+
+    # save_path: saved as soon as the capture ends.
+    early = os.path.join(directory, label + '-early.sr')
+    started = client.call('start_capture', device_id=demo[0]['id'],
+                          mode='timed', samplerate=1000000, sample_count=10000,
+                          save_path=early)
+    assert started['save_path'] == early, started
+    waited = client.call('wait_capture', capture_id=started['capture_id'])
+    assert waited['saved_path'] == early and 'save_error' not in waited, waited
+    assert os.path.getsize(early) > 0
+    client.call('close_capture', capture_id=started['capture_id'])
     again = os.path.join(directory, label + '-reloaded.bin')
     client.call('export_raw_data', capture_id=loaded['capture_id'], path=again,
                 format='binary')
