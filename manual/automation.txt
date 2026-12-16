@@ -12,7 +12,7 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is only part of builds made with
 `-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.3.0. Version 2.2.0 counted decoder ids across the run rather than per
+interface version is 2.4.0. Version 2.3.0 had no `list_files`. Version 2.2.0 counted decoder ids across the run rather than per
 capture, had no `until` or `progress_percent` in `wait_capture` and did not bring back decoders in `load_capture`. Version 2.1.0 had no `save_path` in `start_capture`, no `find` in
 `get_decoder_text`, no `add_decoder` arguments in `uart_guess` and no `capture_id` in the result
 of `add_decoder`; 2.0.0 had no trigger state, and 1.0.0 had no tokens.
@@ -60,7 +60,7 @@ What a token allows (its scopes):
 `get_decoder_rows`, `get_decoder_text`, `analyze_channels`, `show_terminal`
 |capture|`start_capture`, `stop_capture`, `close_capture`, `add_decoder`, `remove_decoder`,
 `list_devices` with `rescan`
-|files|`load_capture`, `save_capture`, `export_raw_data`, `export_decoder_table`,
+|files|`list_files`, `load_capture`, `save_capture`, `export_raw_data`, `export_decoder_table`,
 `export_decoder_output`
 |===
 
@@ -117,6 +117,11 @@ and `trigger_time_ms`, and for captures with a `save_path` `saved_path` and `sav
 rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `owner`,
 `saved_path`, `memory_bytes`, times and, for triggered captures, `trigger_state` and
 `trigger_time_ms`.
+|`list_files`|[`pattern`]. Returns the token's `folder` and its `files`, newest first: `name`
+(relative to the folder, as `load_capture` takes it), `size`, `modified` and, for a `.sr`
+capture, `has_setup` (a `.pvs` next to it, so `load_capture` brings back its decoders), and
+`truncated` beyond 1000 files. Only files directly in the folder; links and hidden files are
+left out. It needs a token with a folder.
 |`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate`, `channels`, `setup_path`
 and `decoders`. A setup file next to the capture (the `.pvs` that `save_capture` with
 `with_setup` or the window's Save writes) brings back its decoders, numbered from 1 and listed

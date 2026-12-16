@@ -82,7 +82,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.3.0";
+const char *const InterfaceVersion = "2.4.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -251,6 +251,15 @@ const vector<Command>& Commands::commands()
 			"counts the samples kept so far; memory_bytes is the memory held, which includes armed "
 			"samples not yet dropped. A closed capture holds none: "
 			"memory_bytes 0.", {capture_id}},
+		{"list_files", "The files in the token's folder, newest first: "
+			"name (relative to the folder, for load_capture), size, "
+			"modified time and, for a .sr capture, has_setup (a .pvs next "
+			"to it, so load_capture brings back its decoders). Use it to "
+			"find earlier captures. Only files directly in the folder; "
+			"links and hidden files are left out.", {
+			{"pattern", "string", false, "Only names matching this "
+				"wildcard pattern, for example *.sr; all files if not "
+				"given.", {}}}},
 		{"load_capture", "Open a capture file in a new session. A setup "
 			"file next to it (the .pvs that save_capture with_setup "
 			"writes) brings back its decoders: they are listed in decoders "
@@ -506,6 +515,7 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	handlers_["wait_capture"] = &Commands::wait_capture;
 	handlers_["list_captures"] = &Commands::list_captures;
 	handlers_["capture_status"] = &Commands::capture_status;
+	handlers_["list_files"] = &Commands::list_files;
 	handlers_["load_capture"] = &Commands::load_capture;
 	handlers_["save_capture"] = &Commands::save_capture;
 	handlers_["close_capture"] = &Commands::close_capture;
@@ -556,6 +566,7 @@ QString Commands::scope_of(const QString &name)
 		{"close_capture", ScopeCapture},
 		{"add_decoder", ScopeCapture},
 		{"remove_decoder", ScopeCapture},
+		{"list_files", ScopeFiles},
 		{"load_capture", ScopeFiles},
 		{"save_capture", ScopeFiles},
 		{"export_raw_data", ScopeFiles},
@@ -1733,6 +1744,55 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 			result["save_error"] = capture->save_error;
 	}
 	result["memory_bytes"] = (double)memory_bytes(*snapshot.session);
+	return result;
+}
+
+QJsonValue Commands::list_files(const QJsonObject &parameters,
+	CommandError &error)
+{
+	// Most files returned; a folder with more says so in truncated.
+	const int MaxFiles = 1000;
+
+	if (!caller_.restricted || caller_.folder.isEmpty()) {
+		fail(error, ErrorInvalidRequest, tr("list_files lists the folder of a "
+			"token; this caller has none."));
+		return QJsonValue();
+	}
+	const QString folder = QFileInfo(caller_.folder).canonicalFilePath();
+	if (folder.isEmpty()) {
+		fail(error, ErrorForbidden, tr("The folder of the token \"%1\" (%2) "
+			"does not exist.").arg(caller_.name, caller_.folder));
+		return QJsonValue();
+	}
+
+	QStringList filters;
+	if (parameters.contains("pattern"))
+		filters << parameters.value("pattern").toString();
+
+	// No links: their size and time would describe files outside it.
+	const QFileInfoList entries = QDir(folder).entryInfoList(filters,
+		QDir::Files | QDir::NoSymLinks, QDir::Time);
+
+	QJsonArray files;
+	for (const QFileInfo &entry : entries) {
+		if (files.size() == MaxFiles)
+			break;
+		QJsonObject file;
+		file["name"] = entry.fileName();
+		file["size"] = (double)entry.size();
+		file["modified"] = entry.lastModified().toUTC()
+			.toString(Qt::ISODateWithMs);
+		if (entry.suffix().compare("sr", Qt::CaseInsensitive) == 0) {
+			const QFileInfo setup(folder + "/" + entry.completeBaseName() + ".pvs");
+			file["has_setup"] = setup.isFile() && !setup.isSymLink();
+		}
+		files.append(file);
+	}
+
+	QJsonObject result;
+	result["folder"] = folder;
+	result["files"] = files;
+	result["truncated"] = entries.size() > MaxFiles;
 	return result;
 }
 

@@ -246,6 +246,7 @@ private:
 	QJsonValue wait_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue list_captures(const QJsonObject &parameters, CommandError &error);
 	QJsonValue capture_status(const QJsonObject &parameters, CommandError &error);
+	QJsonValue list_files(const QJsonObject &parameters, CommandError &error);
 	QJsonValue load_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue save_capture(const QJsonObject &parameters, CommandError &error);
 	QJsonValue close_capture(const QJsonObject &parameters, CommandError &error);

@@ -378,7 +378,7 @@ BOOST_AUTO_TEST_CASE(CommandTable)
 {
 	const QStringList expected = {"app_info", "list_devices", "start_capture",
 		"stop_capture", "wait_capture", "list_captures", "capture_status",
-		"load_capture", "save_capture",
+		"list_files", "load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
 		"export_decoder_table", "get_decoder_rows", "get_decoder_text",
 		"analyze_channels", "show_terminal", "export_decoder_output"};
@@ -1652,6 +1652,69 @@ BOOST_AUTO_TEST_CASE(PathsStayInTheFolder)
 	caller.folder = temp.path() + "/does-not-exist";
 	call("save_capture", {{"capture_id", id}, {"path", "x.sr"}});
 	BOOST_CHECK(error.error_class == ErrorForbidden);
+}
+
+BOOST_AUTO_TEST_CASE(ListFilesInTheFolder)
+{
+	const QString folder = temp.path() + "/files";
+	BOOST_REQUIRE(QDir().mkpath(folder + "/sub"));
+	const auto write = [](const QString &path, const QByteArray &data,
+		const QDateTime &modified) {
+		QFile file(path);
+		BOOST_REQUIRE(file.open(QIODevice::WriteOnly));
+		file.write(data);
+		file.flush();
+		BOOST_REQUIRE(file.setFileTime(modified, QFileDevice::FileModificationTime));
+	};
+	const QDateTime now = QDateTime::currentDateTimeUtc();
+	write(folder + "/boot.sr", "12345", now.addSecs(-30));
+	write(folder + "/boot.pvs", "[x]", now.addSecs(-40));
+	write(folder + "/plain.sr", "1", now.addSecs(-10));
+	write(folder + "/notes.txt", "hello", now.addSecs(-60));
+	write(folder + "/.hidden", "x", now);
+	write(temp.path() + "/outside.sr", "secret", now);
+	BOOST_REQUIRE(QFile::link(temp.path() + "/outside.sr", folder + "/link.sr"));
+
+	Caller agent;
+	agent.name = "lister";
+	agent.scopes = TokenStore::all_scopes();
+	agent.folder = folder;
+	const auto call = [&](const QJsonObject &parameters) {
+		error = CommandError();
+		return commands->execute("list_files", parameters, error, agent).toObject();
+	};
+
+	// Newest first; no folders, links or hidden files.
+	QJsonObject result = call({});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("folder").toString() ==
+		QFileInfo(folder).canonicalFilePath());
+	BOOST_CHECK(!result.value("truncated").toBool());
+	QStringList names;
+	for (const QJsonValue entry : result.value("files").toArray())
+		names << entry.toObject().value("name").toString();
+	BOOST_CHECK_MESSAGE(names == QStringList({"plain.sr", "boot.sr", "boot.pvs",
+		"notes.txt"}), names.join(", ").toStdString());
+
+	const QJsonArray files = result.value("files").toArray();
+	const QJsonObject boot = files[1].toObject();
+	BOOST_CHECK_EQUAL(boot.value("size").toDouble(), 5.0);
+	BOOST_CHECK(boot.value("has_setup").toBool());
+	BOOST_CHECK(QDateTime::fromString(boot.value("modified").toString(),
+		Qt::ISODateWithMs).isValid());
+	BOOST_CHECK(!files[0].toObject().value("has_setup").toBool());
+	BOOST_CHECK(!files[3].toObject().contains("has_setup"));
+
+	// A pattern; the names work with load_capture's relative paths.
+	result = call({{"pattern", "*.sr"}});
+	BOOST_CHECK_EQUAL(result.value("files").toArray().size(), 2);
+
+	// Needs the files scope and a token folder.
+	agent.scopes = QStringList({"read"});
+	call({});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	run("list_files", {});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 }
 
 BOOST_AUTO_TEST_CASE(TokenEditDialogFields)

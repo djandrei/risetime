@@ -137,7 +137,7 @@ class McpStatelessClient:
 
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '2.3.0', info
+    assert info['interface_version'] == '2.4.0', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]
@@ -194,6 +194,11 @@ def scenario(client, directory, label):
 
     loaded = client.call('load_capture', path=saved)
     assert loaded['samples'] == 20000 and loaded['samplerate'] == 1000000, loaded
+    # list_files shows the saved capture and its setup file.
+    listed = client.call('list_files', pattern=label + '-capture.*')['files']
+    assert [f['name'] for f in listed if f['name'].endswith('.sr')] == \
+        [label + '-capture.sr'], listed
+    assert [f for f in listed if f['name'].endswith('.sr')][0]['has_setup'], listed
     # The setup file brought the decoder back, numbered from 1.
     assert [(d['decoder_id'], d['decoder']) for d in loaded['decoders']] == \
         [(1, 'timing')], loaded
