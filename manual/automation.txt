@@ -15,7 +15,8 @@ Every request needs an automation token. The server is only part of builds made 
 interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
 local time, and a `start_capture` refused for its arguments used up a capture id, and an armed pulse trigger could report more `samples` than
-`requested_samples`. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
+`requested_samples`. It had no `with_setup` in `start_capture`, whose `save_path` never wrote a
+`.pvs`, so decoders added during the capture were lost. Version 2.4.1 accepted a pulse trigger whose `max_us` is below its
 `min_us`, and its CSV from `export_raw_data` headed every column `logic`. Version 2.4.0 let `start_capture` open a device that another
 capture was still recording on, which could crash Risetime. Version 2.3.0 had no `list_files`, and its error for a capture of an
 earlier run did not name the file it was saved to. Version 2.2.0 counted decoder ids across the run rather than per
@@ -111,8 +112,9 @@ every start) and `first_capture_id` of this run.
 on Linux, `unsupported_usb` (see <<automation_devices,Devices>>).
 |`start_capture`|`device_id`, `mode` (`manual`, `timed` or `triggered`); [`samplerate`,
 `sample_count` or `duration_ms`, `channels`, `buffer_mb`, `glitch_filters`, `trigger`,
-`save_path`, `overwrite`]. Returns `capture_id`, the sample rate, requested samples, duration,
-enabled channels, buffer, `estimated_memory_bytes` and `save_path`. A device that another
+`save_path`, `with_setup`, `overwrite`]. Returns `capture_id`, the sample rate, requested
+samples, duration, enabled channels, buffer, `estimated_memory_bytes`, `save_path` and, with
+`with_setup` true, `setup_path`. A device that another
 capture is still recording on is refused with `device_error`. A refused call uses no capture
 id up.
 |`stop_capture`|`capture_id`. Returns `samples`, `state` and `end_reason`.
@@ -204,7 +206,16 @@ that is armed, running or not yet saved is lost. `start_capture` with `save_path
 capture to that sigrok session file as soon as it ends, also when it is stopped, so that it
 survives; the path is checked before the capture starts, like `save_capture`'s, and an existing
 file is only replaced with `overwrite`. `saved_path` then names the file, or `save_error` says
-why it could not be written. A capture still armed or running cannot be kept. Risetime logs a
+why it could not be written.
+
+Next to it, a `.pvs` setup file with the same name keeps the decoders, so that `load_capture`
+brings them back. Without `with_setup`, it is written when the capture has decoders when it
+ends, such as one added with `add_decoder` while it ran. `with_setup` true always writes it,
+and its path is checked before the capture starts like `save_path`'s; `with_setup` false never
+writes it, so those decoders are not saved. `with_setup` needs `save_path`. A `.pvs` that
+exists when the capture ends is only replaced with `overwrite`; otherwise the setup is left
+out, and the capture itself is still saved. `saved_setup_path` names the setup written, or
+`setup_error` says why it was not; both are in `wait_capture` and `capture_status`. A capture still armed or running cannot be kept. Risetime logs a
 warning for each capture it drops in this way, when it closes or when the capture's tab is
 closed in the window.
 

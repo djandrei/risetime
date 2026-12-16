@@ -172,6 +172,15 @@ static double configured_samplerate(const Session &session)
 	return session.get_samplerate();
 }
 
+/// The setup file written next to a session file, as StoreSession names it.
+static QString setup_path_of(const QString &path)
+{
+	QString setup = path;
+	setup.truncate(setup.lastIndexOf('.') > setup.lastIndexOf('/') ?
+		setup.lastIndexOf('.') : setup.size());
+	return setup + ".pvs";
+}
+
 /// A channel of the capture itself, as the channels lists report them:
 /// decoder and math traces are signals of the session but not channels.
 static bool is_capture_channel(const data::SignalBase &base)
@@ -212,9 +221,19 @@ const vector<Command>& Commands::commands()
 			{"save_path", "string", false, "Save the capture to this sigrok "
 				"session file as soon as it ends, also when it is stopped, so "
 				"that it survives a restart of Risetime; saved_path or "
-				"save_error tells the outcome.", {}},
-			{"overwrite", "boolean", false, "Replace the save_path file if it "
-				"exists; false if not given.", {}},
+				"save_error tells the outcome. If the capture has decoders "
+				"then (added during the capture), the view setup with them "
+				"is also written to a .pvs file next to it, so that "
+				"load_capture brings them back; with_setup changes that.", {}},
+			{"with_setup", "boolean", false, "Only with save_path. true: "
+				"always write the .pvs setup file next to it, checked before "
+				"the capture starts like save_path. false: never write it, "
+				"so decoders added during the capture are not saved. If not "
+				"given: written only when the capture has decoders when it "
+				"ends. saved_setup_path names the file written; setup_error "
+				"tells why it was not.", {}},
+			{"overwrite", "boolean", false, "Replace the save_path file, and "
+				"its .pvs file, if they exist; false if not given.", {}},
 			{"glitch_filters", "object", false, "Channel name to minimum "
 				"pulse width in seconds.", {}},
 			{"trigger", "object", false, "For mode triggered. "
@@ -1061,6 +1080,10 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		result["save_path"] = capture.save_path;
 	if (!capture.save_error.isEmpty())
 		result["save_error"] = capture.save_error;
+	if (!capture.saved_setup_path.isEmpty())
+		result["saved_setup_path"] = capture.saved_setup_path;
+	if (!capture.setup_error.isEmpty())
+		result["setup_error"] = capture.setup_error;
 	result["memory_bytes"] = (double)memory_bytes(session);
 	result["created"] = capture.created.toString(Qt::ISODateWithMs);
 	if (capture.end->ended)
@@ -1111,16 +1134,39 @@ void Commands::save_on_end(int id)
 	else if (!capture.save_overwrite && QFileInfo::exists(capture.save_path))
 		capture.save_error = tr("%1 was created while the capture ran; it is "
 			"kept, as overwrite was not given.").arg(capture.save_path);
-	else if (store(*capture.session, device_manager_, capture.save_path,
-		"srzip", {0, 0}, 1, error, files, false)) {
-		capture.saved_path = capture.save_path;
-		remember_saved(id, capture.saved_path);
-	} else
-		capture.save_error = error.message;
+	else {
+		// Without with_setup, the setup is written when the capture has
+		// decoders, which would be lost without it.
+		bool has_decoders = false;
+		for (const shared_ptr<data::SignalBase> &base :
+			capture.session->signalbases())
+			has_decoders = has_decoders ||
+				(base->type() == data::SignalBase::DecodeChannel);
+		bool with_setup = capture.save_setup_given ? capture.save_setup :
+			has_decoders;
+		const QString setup = setup_path_of(capture.save_path);
+		if (with_setup && !capture.save_overwrite && QFileInfo::exists(setup)) {
+			with_setup = false;
+			capture.setup_error = tr("%1 exists; it is kept, as overwrite was "
+				"not given, and the setup was not written.").arg(setup);
+		}
+
+		if (store(*capture.session, device_manager_, capture.save_path,
+			"srzip", {0, 0}, 1, error, files, with_setup)) {
+			capture.saved_path = capture.save_path;
+			if (files.size() > 1)
+				capture.saved_setup_path = files[1].toString();
+			remember_saved(id, capture.saved_path);
+		} else
+			capture.save_error = error.message;
+	}
 
 	if (!capture.save_error.isEmpty())
 		qWarning().noquote() << tr("Automation: capture %1 was not saved to "
 			"%2: %3").arg(id).arg(capture.save_path, capture.save_error);
+	if (!capture.setup_error.isEmpty())
+		qWarning().noquote() << tr("Automation: the setup of capture %1 was "
+			"not saved: %2").arg(id).arg(capture.setup_error);
 }
 
 void Commands::log_if_lost(int id, const Capture &capture,
@@ -1592,6 +1638,22 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 			error.message.replace(0, 5, "save_path:");
 		return QJsonValue();
 	}
+	const bool save_setup_given = parameters.contains("with_setup");
+	const bool save_setup = parameters.value("with_setup").toBool(false);
+	if (save_setup_given && save_path.isEmpty()) {
+		fail(error, ErrorInvalidRequest, tr("with_setup: only allowed with "
+			"save_path."));
+		return QJsonValue();
+	}
+	if (save_setup) {
+		QString resolved_setup;
+		if (!resolve_path(setup_path_of(save_path), PathUse::Write,
+			save_overwrite, resolved_setup, error)) {
+			if (error.message.startsWith("path:"))
+				error.message.replace(0, 5, "with_setup:");
+			return QJsonValue();
+		}
+	}
 
 	const int problems_before = logging.device_problems().size();
 	const auto with_log = [&](const QString &reason) {
@@ -1697,6 +1759,8 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	Capture &capture = captures_[id];
 	capture.save_path = save_path;
 	capture.save_overwrite = save_overwrite;
+	capture.save_setup_given = save_setup_given;
+	capture.save_setup = save_setup;
 	capture.requested_samples = prepared.requested_samples;
 	capture.software_trigger = prepared.software_trigger;
 
@@ -1716,6 +1780,8 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	result["estimated_memory_bytes"] = (double)estimate;
 	if (!save_path.isEmpty())
 		result["save_path"] = save_path;
+	if (save_setup)
+		result["setup_path"] = setup_path_of(save_path);
 	return result;
 }
 
@@ -1829,6 +1895,10 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 			QJsonValue() : QJsonValue(capture->saved_path);
 		if (!capture->save_error.isEmpty())
 			result["save_error"] = capture->save_error;
+		if (!capture->saved_setup_path.isEmpty())
+			result["saved_setup_path"] = capture->saved_setup_path;
+		if (!capture->setup_error.isEmpty())
+			result["setup_error"] = capture->setup_error;
 	}
 	result["memory_bytes"] = (double)memory_bytes(*snapshot.session);
 	return result;

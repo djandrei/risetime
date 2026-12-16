@@ -2256,6 +2256,114 @@ BOOST_AUTO_TEST_CASE(SessionErrorDoesNotBlockOffscreen)
 	BOOST_CHECK_EQUAL(dialogs, 0);
 }
 
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(SetupSavedWithTheCapture)
+{
+	host->with_views = true; // a setup file holds the view's settings
+	const QString folder = temp.path() + "/setups";
+	BOOST_REQUIRE(QDir().mkpath(folder));
+	Caller agent;
+	agent.name = "setup agent";
+	agent.scopes = TokenStore::all_scopes();
+	agent.folder = folder;
+	const auto call = [&](const QString &name, const QJsonObject &parameters) {
+		error = CommandError();
+		return commands->execute(name, parameters, error, agent).toObject();
+	};
+	// A manual capture saved when it is stopped, with a decoder added
+	// while it runs.
+	const auto record = [&](QJsonObject parameters, bool decoder) {
+		endless = true;
+		parameters["device_id"] = device_id;
+		parameters["mode"] = "manual";
+		parameters["buffer_mb"] = 1;
+		const int id = call("start_capture", parameters).value("capture_id").toInt();
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		QElapsedTimer clock;
+		clock.start();
+		while ((call("capture_status", {{"capture_id", id}}).value("samples")
+			.toDouble() == 0) && (clock.elapsed() < 5000))
+			QApplication::processEvents(QEventLoop::AllEvents, 10);
+		if (decoder) {
+			call("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+				{"channels", QJsonObject({{"rx", "D0"}})}});
+			BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		}
+		call("stop_capture", {{"capture_id", id}});
+		const QJsonObject result = call("wait_capture", {{"capture_id", id},
+			{"timeout_ms", 5000}});
+		endless = false;
+		BOOST_CHECK(result.value("saved_path").toString().endsWith(
+			parameters.value("save_path").toString()));
+		// libsigrokdecode can crash or hang when a decoder is destroyed
+		// while it decodes (TODO 6.1); let it finish before closing.
+		if (decoder)
+			call("get_decoder_rows", {{"capture_id", id}, {"decoder_id", 1}});
+		call("close_capture", {{"capture_id", id}});
+		return result;
+	};
+	const auto loaded_decoders = [&](const QString &path) {
+		const QJsonObject result = call("load_capture", {{"path", path}});
+		BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+		for (const QJsonValue decoder : result.value("decoders").toArray())
+			call("get_decoder_rows", {{"capture_id", result.value("capture_id")},
+				{"decoder_id", decoder.toObject().value("decoder_id")}});
+		call("close_capture", {{"capture_id", result.value("capture_id")}});
+		return result.value("decoders").toArray().size();
+	};
+
+	// Without with_setup: a capture with decoders gets its setup, so
+	// load_capture brings them back.
+	QJsonObject result = record({{"save_path", "auto.sr"}}, true);
+	BOOST_CHECK(result.value("saved_setup_path").toString() == folder + "/auto.pvs");
+	BOOST_CHECK(QFileInfo::exists(folder + "/auto.pvs"));
+	BOOST_CHECK_EQUAL(loaded_decoders("auto.sr"), 1);
+
+	// ... and one without decoders does not.
+	result = record({{"save_path", "plain.sr"}}, false);
+	BOOST_CHECK(!result.contains("saved_setup_path"));
+	BOOST_CHECK(!QFileInfo::exists(folder + "/plain.pvs"));
+
+	// with_setup false wins over decoders; true writes it without them.
+	result = record({{"save_path", "nosetup.sr"}, {"with_setup", false}}, true);
+	BOOST_CHECK(!result.contains("saved_setup_path"));
+	BOOST_CHECK(!QFileInfo::exists(folder + "/nosetup.pvs"));
+	BOOST_CHECK_EQUAL(loaded_decoders("nosetup.sr"), 0);
+	result = record({{"save_path", "setup.sr"}, {"with_setup", true}}, false);
+	BOOST_CHECK(result.value("saved_setup_path").toString() == folder + "/setup.pvs");
+
+	// with_setup needs save_path, and true checks the .pvs before it starts.
+	const size_t sessions = host->sessions.size();
+	call("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 8000}, {"with_setup", true}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.startsWith("with_setup:"));
+	QFile::remove(folder + "/setup.sr");
+	call("start_capture", {{"device_id", device_id}, {"mode", "timed"},
+		{"sample_count", 8000}, {"save_path", "setup.sr"}, {"with_setup", true}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
+	BOOST_CHECK_MESSAGE(error.message.startsWith("with_setup:"),
+		error.message.toStdString());
+	BOOST_CHECK_EQUAL(host->sessions.size(), sessions);
+
+	// An automatic setup does not replace a .pvs without overwrite; the
+	// capture itself is still saved.
+	QFile::remove(folder + "/auto.sr");
+	const QByteArray kept = "[kept]\n";
+	{
+		QFile file(folder + "/auto.pvs");
+		BOOST_REQUIRE(file.open(QIODevice::WriteOnly | QIODevice::Truncate));
+		file.write(kept);
+	}
+	result = record({{"save_path", "auto.sr"}}, true);
+	BOOST_CHECK(!result.contains("saved_setup_path"));
+	BOOST_CHECK(result.value("setup_error").toString().contains("overwrite"));
+	QFile file(folder + "/auto.pvs");
+	BOOST_REQUIRE(file.open(QIODevice::ReadOnly));
+	BOOST_CHECK(file.readAll() == kept);
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(ArmedSamplesStayWithinTheRequest)
 {
 	// D0 stays high, so the trigger never fires.

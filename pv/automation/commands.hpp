@@ -194,8 +194,14 @@ private:
 		/// start_capture's save_path, resolved: written when it ends.
 		QString save_path;
 		bool save_overwrite = false;
+		/// start_capture's with_setup: whether a .pvs is written next to
+		/// save_path. Not given: written when the capture has decoders.
+		bool save_setup_given = false;
+		bool save_setup = false;
 		bool save_attempted = false;
 		QString save_error; ///< Why writing save_path failed.
+		QString saved_setup_path; ///< The .pvs written next to saved_path.
+		QString setup_error; ///< Why the .pvs was not written.
 		uint64_t requested_samples = 0;
 		QDateTime created;
 		QDateTime closed_at;
