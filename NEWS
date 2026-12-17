@@ -1,7 +1,7 @@
 Risetime 0.1.0 (unreleased)
 ---------------------------
 
- * Automation interface 2.0.0. It is not compatible with 1.0.0: every request
+ * Automation interface 2.5.0. It is not compatible with 1.0.0: every request
    to /rpc and /mcp needs a token ("Authorization: Bearer rt_...").
    - Tokens are created, edited, regenerated, disabled and deleted on the
      Automation page of the settings, and are shown only once. Each allows
@@ -20,6 +20,26 @@ Risetime 0.1.0 (unreleased)
    - save_capture writes the .pvs setup file only when asked (with_setup),
      and file tools refuse to replace files without overwrite and list the
      files they wrote.
+   - Triggered captures report trigger_state (armed, triggered,
+     not_triggered), trigger_time_ms and the samples they keep (2.1.0);
+     wait_capture can return as soon as the trigger fires (until).
+   - start_capture can save the capture as soon as it ends (save_path),
+     with its .pvs setup when it has decoders or with_setup asks for it.
+   - get_decoder_text searches with find; uart_guess gives ready-made
+     add_decoder arguments; add_decoder returns its capture_id, and
+     decoder ids count per capture (2.2.0, 2.3.0).
+   - load_capture brings back the decoders of a .pvs setup file and the
+     time the capture was recorded (created; loaded_at gives the load
+     time); iso_timestamps is refused when that time is not known.
+   - list_files lists the files in the token's folder (2.4.0).
+   - start_capture refuses a device another capture is still recording on,
+     and a pulse trigger whose max_us is below its min_us; a refused call
+     uses no capture id. CSV exports name their columns after the channels.
+ * risetime --headless runs only the automation server, without a window,
+   for example as the systemd user service risetime-automation.
+ * Debian packaging for Ubuntu (debian/); the DreamSourceLab library is
+   installed in a private folder.
+ * The window opens at half the screen when no size is saved.
  * The Terminal View shows decoded text while a capture runs, with
    encodings, terminal colours, timestamps, follow, search and saving, and
    double-click to the waveform. It opens by itself when an automation client
