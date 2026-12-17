@@ -29,6 +29,8 @@ ui_*.h
 *.cpp_parameters
 
 config.h
+# Not generated: DSView's fixed configuration of its device library.
+!third_party/dsl/libsigrok4DSL/config.h
 
 android/libs/
 android/assets/
