@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.12.0. Version 2.11.1 had no `periodic` in `measure`, and gave
+interface version is 2.12.1. Version 2.12.0 wrote "1 warnings" in summaries, printed analog
+values with all their digits (and rounding noise such as 8.4e-17 V), and halved the channel
+list when shortening it, which could leave room unused. Version 2.11.1 had no `periodic` in `measure`, and gave
 `frequency_hz`, `period_us` and `duty_cycle_percent` for any logic channel with enough edges,
 also for data lines, where they were the mean edge rate. Version 2.11.0 listed every channel in the summary's protocols
 line, kept analog channels before busy logic channels and the decoders' counts per class
@@ -492,8 +494,8 @@ signals with frequency and duty, UART-like lines with their baud rate, glitches;
 with only an edge or two) and the channels without any edge in one line; and the first and last
 part of each decoder's text. It stays within `max_chars` (4000 if not given): the decoded text
 is cut first, to what fits (left out when less than about 100 characters would remain), then the
-decoder lines lose their counts per class, then the list of channels is shortened to its
-busiest logic channels (analog channels come after them, the channels without edges last), and
+decoder lines lose their counts per class, then the list of channels is shortened to as many
+of its busiest logic channels as fit (analog channels come after them, the channels without edges last), and
 the lists of decoders and protocols to their first lines. If it is still too long, it ends at
 the last whole line that fits. `shortened` names
 what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full,

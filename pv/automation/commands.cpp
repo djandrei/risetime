@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.12.0";
+const char *const InterfaceVersion = "2.12.1";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -4502,6 +4502,19 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 			measured.value("frequency_hz").isDouble();
 	};
 
+	// "1 warning", "2 warnings".
+	const auto counted = [](double count, const QString &noun) {
+		return QString("%1 %2%3").arg(count).arg(noun)
+			.arg(count == 1 ? QString() : QString("s"));
+	};
+	// Volts to 4 significant digits; rounding noise around zero, below a
+	// millionth of the swing, as 0.
+	const auto volts = [](double value, double swing) {
+		if (std::fabs(value) < 1e-6 * swing)
+			value = 0;
+		return QString::number(value, 'g', 4);
+	};
+
 	QJsonArray channel_data;
 	QStringList channel_lines, idle;
 	// How much each line of channel_lines says, for shortening: the edges
@@ -4513,12 +4526,15 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		const QJsonObject measured = measured_channels[base->name()];
 		if (base->type() == data::SignalBase::AnalogChannel) {
 			channel_data.append(measured);
-			if (measured.value("valid").toBool())
+			if (measured.value("valid").toBool()) {
+				const double swing = measured.value("peak_to_peak").toDouble();
 				channel_lines << QString("%1: analog, %2 to %3 V, mean %4 V, RMS %5 V")
-					.arg(base->name()).arg(measured.value("min").toDouble())
-					.arg(measured.value("max").toDouble())
-					.arg(measured.value("mean").toDouble())
-					.arg(measured.value("rms").toDouble());
+					.arg(base->name(),
+						volts(measured.value("min").toDouble(), swing),
+						volts(measured.value("max").toDouble(), swing),
+						volts(measured.value("mean").toDouble(), swing),
+						volts(measured.value("rms").toDouble(), swing));
+			}
 			if (channel_weight.size() < (size_t)channel_lines.size())
 				channel_weight.push_back(0.5);
 			continue;
@@ -4535,9 +4551,8 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 			idle << base->name();
 			continue;
 		}
-		QString line = QString("%1: %2 %3, idle %4").arg(base->name())
-			.arg(edges).arg(edges == 1 ? "edge" : "edges")
-			.arg(activity.value("idle_level").toString());
+		QString line = QString("%1: %2, idle %3").arg(base->name(),
+			counted(edges, "edge"), activity.value("idle_level").toString());
 		const QJsonObject guess = activity.value("uart_guess").toObject();
 		if (periodic_timing(measured))
 			line += QString(", periodic at %1 Hz, duty %2 %").arg(
@@ -4632,8 +4647,9 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 
 		const QString name = capture->decoder_settings[entry.first]
 			.value("decoder").toString();
-		const QString decoder_line = QString("Decoder %1 (%2): %3 annotations, "
-			"%4 warnings").arg(entry.first).arg(name).arg(annotations).arg(warnings);
+		const QString decoder_line = QString("Decoder %1 (%2): %3, %4")
+			.arg(entry.first).arg(name, counted(annotations, "annotation"),
+				counted(warnings, "warning"));
 		QString status;
 		if (!wait_error.error_class.isEmpty())
 			status = "; " + wait_error.message;
@@ -4767,8 +4783,9 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 			.arg(channel_lines.size() - count);
 		return kept;
 	};
-	for (int count = channel_lines.size() / 2; too_long() && (count >= 1);
-		count /= 2) {
+	// As many of them as fit: one fewer at a time.
+	for (int count = channel_lines.size() - 1; too_long() && (count >= 1);
+		count--) {
 		channel_part = busiest_lines(count);
 		if (cut.isEmpty() || !cut.last().startsWith("channels"))
 			cut << "channels (analyze_channels)";

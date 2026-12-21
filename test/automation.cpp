@@ -3584,6 +3584,14 @@ BOOST_AUTO_TEST_CASE(ShortSummaryKeepsBusyChannels)
 	}
 	lines.push_back(protocolsignals::uart_signal(10e6, 115200,
 		"U-Boot 2026.01\r\nDRAM: 128 MiB\r\nStarting kernel ...\r\n", "UART"));
+	// A break at the end, as when the board is switched off: one warning.
+	{
+		Line &console = lines.back();
+		const uint64_t bit = 87;
+		console.set(console.edges.end + 10 * bit, false);
+		console.set(console.edges.end + 40 * bit, true);
+		console.finish(console.edges.end + 60 * bit);
+	}
 	data = render(lines, lines.back().edges.end + 1000);
 	device->script = [this](DataSink &sink) {
 		sink.feed_header();
@@ -3622,6 +3630,25 @@ BOOST_AUTO_TEST_CASE(ShortSummaryKeepsBusyChannels)
 	BOOST_CHECK(!text.contains("RX data bits"));
 	BOOST_CHECK(result.value("shortened").toArray().contains(
 		"decoder class counts (data.decoders)"));
+
+	// One warning, not "1 warnings".
+	const QString full_text = run("summarize_capture", {{"capture_id", id},
+		{"max_chars", 20000}}).value("text").toString();
+	BOOST_TEST_MESSAGE(full_text.toStdString());
+	BOOST_CHECK(full_text.contains(" annotations, 1 warning;"));
+	BOOST_CHECK(!full_text.contains("1 warnings"));
+
+	// The channel list fills its room: when channels are dropped, the next
+	// one (21 characters and a line break) would not have fitted.
+	for (int budget = 500; budget < 900; budget += 10) {
+		const QJsonObject fitted = run("summarize_capture", {{"capture_id", id},
+			{"max_chars", budget}});
+		const QJsonArray shortened = fitted.value("shortened").toArray();
+		if (shortened.contains("channels (analyze_channels)") &&
+			!shortened.contains("the rest"))
+			BOOST_CHECK_MESSAGE(budget - fitted.value("text").toString().size() < 22,
+				budget << ": " << fitted.value("text").toString().size());
+	}
 
 	// Every line kept is whole: the final cut falls between lines.
 	const QStringList full = run("summarize_capture", {{"capture_id", id},
@@ -4140,11 +4167,13 @@ BOOST_AUTO_TEST_CASE(MeasureAnalog)
 			analog_channels.push_back(channel);
 	BOOST_REQUIRE_EQUAL(analog_channels.size(), 2u);
 
-	// A0: a 1 kHz square wave from 0 to 3 V; A1: 1.5 V.
+	// A0: a 1 kHz square wave from 0 to 3 V; A1: a 1 kHz sine of 1.5 V RMS,
+	// whose mean is zero but for rounding.
 	vector<float> analog(2 * 20000);
 	for (size_t i = 0; i < 20000; i++) {
 		analog[i * 2] = ((i / 500) % 2 == 0) ? 3.0f : 0.0f;
-		analog[i * 2 + 1] = 1.5f;
+		analog[i * 2 + 1] = (float)(1.5 * std::sqrt(2.0) *
+			std::sin(2 * M_PI * i / 1000.0));
 	}
 	mso->script = [&](DataSink &sink) {
 		sink.feed_header();
@@ -4170,6 +4199,13 @@ BOOST_AUTO_TEST_CASE(MeasureAnalog)
 	BOOST_CHECK_CLOSE(square.value("mean").toDouble(), 1.5, 0.5);
 	BOOST_CHECK_CLOSE(square.value("frequency_hz").toDouble(), 1000, 1);
 	BOOST_CHECK_CLOSE(channels[1].toObject().value("rms").toDouble(), 1.5, 0.01);
+
+	// The summary rounds analog values and prints no rounding noise.
+	const QString text = run("summarize_capture", {{"capture_id", id}})
+		.value("text").toString();
+	BOOST_TEST_MESSAGE(text.toStdString());
+	BOOST_CHECK(text.contains("A1: analog, -2.121 to 2.121 V, mean 0 V, RMS 1.5 V"));
+	BOOST_CHECK(!text.contains("e-"));
 }
 
 BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
