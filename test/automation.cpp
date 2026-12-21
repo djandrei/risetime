@@ -3650,6 +3650,7 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 	for (const QJsonValue row : selected)
 		BOOST_CHECK(row.toObject().value("row").toString() == rx_row);
 
+
 	detected = summary().value("text").toString();
 	BOOST_CHECK(detected.contains(
 		"\nProtocols (detect_protocols, verified, all logic channels, 0-" + end_ms +
@@ -3959,6 +3960,13 @@ BOOST_AUTO_TEST_CASE(McpResourcesAndPrompts)
 			.contains("bogus"));
 		BOOST_CHECK(bogus.value("error").toObject().value("message").toString()
 			.contains("capture_id"));
+		// Every unknown argument is named, not only the first.
+		const QString both = send(modern, "prompts/get",
+			{{"name", "capture_boot_log"}, {"arguments", QJsonObject({
+				{"baud", "1"}, {"device_id", "2"}, {"seconds", "3"}})}})
+			.value("error").toObject().value("message").toString();
+		BOOST_CHECK_MESSAGE(both.contains("baud") && both.contains("device_id") &&
+			!both.contains("seconds;"), both.toStdString());
 		// Prompts need no scope.
 		BOOST_CHECK(send(modern, "prompts/list", {}, read_only).contains("result"));
 		}

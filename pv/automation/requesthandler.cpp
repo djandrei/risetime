@@ -720,12 +720,15 @@ QJsonObject RequestHandler::get_prompt(const QJsonValue &id,
 		QStringList taken;
 		for (const auto &argument : prompt.arguments)
 			taken << argument.first;
+		QStringList unknown;
 		for (const QString &key : given.keys())
 			if (!taken.contains(key))
-				return rpc_error(id, InvalidParams, QString("The prompt %1 takes "
-					"no argument %2; it takes %3.").arg(name, key,
-						taken.isEmpty() ? QString("none") : taken.join(", ")),
-					ErrorInvalidRequest);
+				unknown << key;
+		if (!unknown.isEmpty())
+			return rpc_error(id, InvalidParams, QString("The prompt %1 takes "
+				"no argument %2; it takes %3.").arg(name, unknown.join(", "),
+					taken.isEmpty() ? QString("none") : taken.join(", ")),
+				ErrorInvalidRequest);
 
 		QStringList lines;
 		for (const auto &argument : prompt.arguments) {
