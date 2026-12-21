@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.11.0. Version 2.10.0 gave, in `summarize_capture`, the protocols of the
+interface version is 2.11.1. Version 2.11.0 listed every channel in the summary's protocols
+line, kept analog channels before busy logic channels and the decoders' counts per class
+before channels when shortening, and could end its text in the middle of a line. Version 2.10.0 gave, in `summarize_capture`, the protocols of the
 last `detect_protocols` call without saying what that call covered or whether it verified them,
 and nothing at all before the first call; when shortening, it kept the first channels rather
 than the busiest, and could cut its own note on what was shortened. Version 2.9.0 checked `detect_protocols` candidates by decoding
@@ -474,7 +476,7 @@ sample while it holds. It returns the first `limit` matches and the `total` in t
 
 `summarize_capture` writes what a capture holds in a few lines, to read before asking for
 more: the device, rate, length and how it ended; the protocols the last `detect_protocols` call
-found, after a line that says which channels and time range it looked at and whether it
+found, after a line that says which channels (or "all logic channels") and time range it looked at and whether it
 verified its candidates (unverified ones are marked so), or that it has not been called yet;
 each
 decoder with its annotations per class and warnings; one line per active channel (periodic
@@ -482,8 +484,10 @@ signals with frequency and duty, UART-like lines with their baud rate, glitches;
 with only an edge or two) and the channels without any edge in one line; and the first and last
 part of each decoder's text. It stays within `max_chars` (4000 if not given): the decoded text
 is cut first, to what fits (left out when less than about 100 characters would remain), then the
-list of channels is shortened to its busiest channels, and the lists of decoders and protocols
-to their first lines. `shortened` names
+decoder lines lose their counts per class, then the list of channels is shortened to its
+busiest logic channels (analog channels come after them, the channels without edges last), and
+the lists of decoders and protocols to their first lines. If it is still too long, it ends at
+the last whole line that fits. `shortened` names
 what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full,
 with what detection covered in `protocol_detection` (null before the first call).
 

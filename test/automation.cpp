@@ -3438,7 +3438,7 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK_EQUAL(result.value("data").toObject().value("channels").toArray()
 		.size(), 4);
 #ifdef ENABLE_DECODE
-	BOOST_CHECK(text.contains("Protocols (detect_protocols, verified, D0, D1, D2, D3, 0-"));
+	BOOST_CHECK(text.contains("Protocols (detect_protocols, verified, all logic channels, 0-"));
 	BOOST_CHECK(text.contains("uart (rx D3)"));
 	BOOST_CHECK(text.contains(QString("Decoder %1 (uart)").arg(decoder)));
 	BOOST_CHECK(text.contains("Hello from the bench"));
@@ -3545,14 +3545,14 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 	run("detect_protocols", {{"capture_id", id}, {"verify", false}});
 	QString detected = summary().value("text").toString();
 	BOOST_CHECK(detected.contains(
-		"\nProtocols (detect_protocols, not verified, D0, D1, D2, 0-" + end_ms +
+		"\nProtocols (detect_protocols, not verified, all logic channels, 0-" + end_ms +
 		" ms):\nuart (rx D2), confidence"));
 	BOOST_CHECK(detected.contains("(not verified)"));
 
 	run("detect_protocols", {{"capture_id", id}});
 	detected = summary().value("text").toString();
 	BOOST_CHECK(detected.contains(
-		"\nProtocols (detect_protocols, verified, D0, D1, D2, 0-" + end_ms +
+		"\nProtocols (detect_protocols, verified, all logic channels, 0-" + end_ms +
 		" ms):\nuart (rx D2), confidence"));
 	BOOST_CHECK(!detected.contains("not verified"));
 }
@@ -3601,6 +3601,25 @@ BOOST_AUTO_TEST_CASE(ShortSummaryKeepsBusyChannels)
 	for (const QString &line : text.split('\n'))
 		if (line.startsWith("[shortened") || line.startsWith("[cut"))
 			BOOST_CHECK_MESSAGE(line.endsWith("]"), line.toStdString());
+
+	// The decoder line loses its class counts before channels go.
+	BOOST_CHECK(text.contains("\nDecoder 1 (uart): "));
+	BOOST_CHECK(!text.contains("RX data bits"));
+	BOOST_CHECK(result.value("shortened").toArray().contains(
+		"decoder class counts (data.decoders)"));
+
+	// Every line kept is whole: the final cut falls between lines.
+	const QStringList full = run("summarize_capture", {{"capture_id", id},
+		{"max_chars", 20000}}).value("text").toString().split('\n');
+	for (int budget = 500; budget < 700; budget += 9) {
+		const QJsonObject shorter = run("summarize_capture", {{"capture_id", id},
+			{"max_chars", budget}});
+		for (const QString &line : shorter.value("text").toString().split('\n'))
+			if ((line.size() > 1) && (line[0] == 'D') && line[1].isDigit())
+				BOOST_CHECK_MESSAGE(full.contains(line), budget << ": " <<
+					line.toStdString());
+		BOOST_CHECK(!shorter.value("text").toString().contains("Channels:\n["));
+	}
 }
 #endif
 

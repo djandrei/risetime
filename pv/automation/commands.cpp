@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.11.0";
+const char *const InterfaceVersion = "2.11.1";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -4503,7 +4503,7 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 	QJsonArray channel_data;
 	QStringList channel_lines, idle;
 	// How much each line of channel_lines says, for shortening: the edges
-	// of a logic channel; analog lines before all, the idle list after.
+	// of a logic channel, then analog lines, then the idle list.
 	vector<double> channel_weight;
 	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
 		if (!base->enabled() || !is_capture_channel(*base))
@@ -4518,7 +4518,7 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 					.arg(measured.value("mean").toDouble())
 					.arg(measured.value("rms").toDouble());
 			if (channel_weight.size() < (size_t)channel_lines.size())
-				channel_weight.push_back(std::numeric_limits<double>::max());
+				channel_weight.push_back(0.5);
 			continue;
 		}
 
@@ -4566,11 +4566,20 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		protocol_header = "Protocols: not detected yet (detect_protocols)";
 	else {
 		const bool verified = detection.value("verified").toBool();
-		QStringList checked_channels;
+		QStringList checked_channels, enabled_logic;
 		for (const QJsonValue channel : detection.value("channels").toArray())
 			checked_channels << channel.toString();
+		for (const shared_ptr<data::SignalBase> &base : session.signalbases())
+			if ((base->type() == data::SignalBase::LogicChannel) && base->enabled())
+				enabled_logic << base->name();
+		QStringList sorted_checked = checked_channels;
+		sorted_checked.sort();
+		enabled_logic.sort();
+		const bool all_logic = !checked_channels.isEmpty() &&
+			(sorted_checked == enabled_logic);
 		protocol_header = QString("Protocols (detect_protocols, %1, %2, %3-%4 ms):")
 			.arg(verified ? "verified" : "not verified",
+				all_logic ? QString("all logic channels") :
 				checked_channels.isEmpty() ? QString("no channels") :
 					checked_channels.join(", "),
 				QString::number(detection.value("start_ms").toDouble()),
@@ -4593,6 +4602,8 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 	// Decoders.
 	QJsonArray decoder_data;
 	QStringList decoder_lines, decoder_text;
+	// The same without the counts per class, for short summaries.
+	QStringList decoder_compact;
 #ifdef ENABLE_DECODE
 	for (const auto &entry : capture->decoders) {
 		data::DecodeSignal &signal = *entry.second;
@@ -4619,13 +4630,16 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 
 		const QString name = capture->decoder_settings[entry.first]
 			.value("decoder").toString();
-		decoder_lines << QString("Decoder %1 (%2): %3 annotations, %4 warnings%5")
-			.arg(entry.first).arg(name).arg(annotations).arg(warnings)
-			.arg(counts.isEmpty() ? QString() : "; " + counts.join(", "));
+		const QString decoder_line = QString("Decoder %1 (%2): %3 annotations, "
+			"%4 warnings").arg(entry.first).arg(name).arg(annotations).arg(warnings);
+		QString status;
 		if (!wait_error.error_class.isEmpty())
-			decoder_lines.last() += "; " + wait_error.message;
+			status = "; " + wait_error.message;
 		else if (!complete)
-			decoder_lines.last() += "; still decoding";
+			status = "; still decoding";
+		decoder_lines << decoder_line + (counts.isEmpty() ? QString() :
+			"; " + counts.join(", ")) + status;
+		decoder_compact << decoder_line + status;
 
 		QJsonObject data;
 		data["decoder_id"] = entry.first;
@@ -4725,6 +4739,16 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		text = assemble(channel_part, decoder_part, text_part, protocol_part,
 			marker);
 	}
+	// Then the decoder lines lose their counts per class, which data
+	// holds.
+	if (too_long() && (decoder_compact != decoder_lines)) {
+		decoder_lines = decoder_compact;
+		decoder_part = decoder_lines;
+		cut << "decoder class counts (data.decoders)";
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			"[shortened: " + cut.join(", ") + "]");
+	}
+
 	// The busiest channels stay, in their order.
 	const auto busiest_lines = [&](int count) {
 		vector<int> order(channel_lines.size());
@@ -4774,7 +4798,13 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		const QString notes = "\n[cut at max_chars]\n[shortened: " +
 			cut.join(", ") + "]";
 		text = assemble(channel_part, decoder_part, text_part, protocol_part,
-			QString()).left((int)max_chars - notes.size());
+			QString()).left((int)max_chars - notes.size() + 1);
+		// Between lines, so that no line is left cut.
+		const int line_end = text.lastIndexOf('\n');
+		text.truncate(line_end > 0 ? line_end : text.size() - 1);
+		// Nor a heading without what it heads.
+		if (text.endsWith("\nChannels:"))
+			text.chop(QString("\nChannels:").size());
 		if (!text.isEmpty() && text.back().isHighSurrogate())
 			text.chop(1);
 		text += notes;
