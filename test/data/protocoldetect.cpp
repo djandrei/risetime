@@ -49,6 +49,32 @@ vector<ChannelEdges> edges_of(const vector<Line> &lines)
 	return result;
 }
 
+// The part of each channel from sample from to sample to, as a capture
+// that started and ended there would hold it.
+vector<ChannelEdges> cut(const vector<ChannelEdges> &channels, uint64_t from,
+	uint64_t to)
+{
+	vector<ChannelEdges> result;
+	for (const ChannelEdges &channel : channels) {
+		ChannelEdges part = channel;
+		part.initial = channel.level_at(from);
+		part.edges.clear();
+		for (const uint64_t edge : channel.edges)
+			if ((edge > from) && (edge < to))
+				part.edges.push_back(edge);
+		part.start = from;
+		part.end = to;
+		result.push_back(part);
+	}
+	return result;
+}
+
+// The first sample after the n-th edge of a channel (counted from 0).
+uint64_t after_edge(const ChannelEdges &channel, size_t n)
+{
+	return channel.edges.at(n) + 1;
+}
+
 } // namespace
 
 BOOST_AUTO_TEST_SUITE(ProtocolDetectTest)
@@ -131,6 +157,53 @@ BOOST_AUTO_TEST_CASE(OneWire)
 
 	// Too slow a sample rate to tell slots apart.
 	BOOST_CHECK(!find(detect_all(edges_of(lines), 100e3), "onewire_link"));
+}
+
+// A capture can start and end inside a pulse of a line that rests high:
+// inside a 1-Wire reset, an I²C transfer or a CAN frame. The line still
+// rests high (seen live: 1 in 8 captures of an ESP32's 1-Wire line began
+// inside a reset).
+BOOST_AUTO_TEST_CASE(StartAndEndInsideAPulse)
+{
+	{
+		const vector<ChannelEdges> wire = edges_of(onewire_signal(1e6, {0xcc, 0x44}, 3));
+		// From inside the first reset (edges 0 and 1) to inside a slot of the
+		// last byte.
+		const vector<ChannelEdges> part = cut(wire, after_edge(wire[0], 0),
+			after_edge(wire[0], wire[0].edges.size() - 2));
+		BOOST_REQUIRE(!part[0].initial && !part[0].final_level());
+		const Candidate *const found = find(detect_all(part, 1e6), "onewire_link");
+		BOOST_REQUIRE(found);
+		BOOST_CHECK(found->evidence.contains("2 reset pulses with 2 presence"));
+	}
+	{
+		// Data without long runs of zeros: here the gaps between transfers are
+		// short (10 bits), and a data line low for longer than them, cut at
+		// both ends, cannot be told from one that rests low.
+		const vector<ChannelEdges> bus = edges_of(i2c_signal(SampleRate, 100e3,
+			{{0xa0, 0x55}, {0xa1, 0x55}, {0x3c << 1, 0x5a, 0x34, 0x56}}));
+		// From after the first START (SDA low) to inside the last transfer.
+		const vector<ChannelEdges> part = cut(bus, after_edge(bus[1], 0),
+			after_edge(bus[1], bus[1].edges.size() - 2));
+		BOOST_REQUIRE(!part[1].initial && !part[1].final_level());
+		const Candidate *const found = find(detect_all(part, SampleRate), "i2c");
+		BOOST_REQUIRE(found);
+		BOOST_CHECK(found->channels.at("sda") == "SDA");
+	}
+	{
+		std::vector<std::pair<int, std::vector<uint8_t>>> frames;
+		for (int n = 0; n < 6; n++)
+			frames.push_back({0x100 + n, {(uint8_t)n, 0x55}});
+		const vector<ChannelEdges> bus = edges_of(can_signal(SampleRate, 500e3, frames));
+		// From inside the first frame's start of frame to inside the last frame.
+		const vector<ChannelEdges> part = cut(bus, after_edge(bus[0], 0),
+			after_edge(bus[0], bus[0].edges.size() - 2));
+		BOOST_REQUIRE(!part[0].initial && !part[0].final_level());
+		const Candidate *const found = find(detect_all(part, SampleRate), "can");
+		BOOST_REQUIRE(found);
+		BOOST_CHECK_MESSAGE(found->evidence.contains("4 of 4 frames have a valid CRC"),
+			found->evidence.toStdString());
+	}
 }
 
 BOOST_AUTO_TEST_CASE(CAN)

@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.3. Version 2.15.2 could report UART candidates on the lines of an
+interface version is 2.15.4. Version 2.15.3 missed I²C, 1-Wire and CAN on a line that was low at
+the start or end of the capture (a capture that began inside a 1-Wire reset), counted a CAN frame
+cut off by the end of the range as failed, and wrote "1 candidates were left out". Version 2.15.2 could report UART candidates on the lines of an
 SPI bus it had found (its clock as a 2 Mbaud UART, verified) and wrote baud rates of a million
 or more in `evidence` with an exponent. Version 2.15.1 took an I²C data line for CAN (its detection
 checked no CRC), and its summary channel lines gave numbers with 6 digits or an exponent
@@ -496,7 +498,8 @@ background; nothing is added to the capture. What it looks for:
   longer low runs, so the two are told apart. The frames must also check out: each classic data
   or remote frame (standard or extended) is read bit by bit, its stuff bits removed, and its
   CRC-15 and recessive delimiters and end of frame checked; at least half of them must pass, as
-  real CAN does (the evidence says how many). Other lines can have CAN's timing, such as an I²C
+  real CAN does (the evidence says how many; a frame cut off by the start or end of the range is
+  not counted). Other lines can have CAN's timing, such as an I²C
   data line at 93.75 kHz next to 100 kbit/s, and sigrok's `can` decoder checks no CRC, so
   decoding alone would not tell them apart.
 
@@ -516,7 +519,9 @@ clock explains the widths) is left out too, with a note naming that bus.
 With `verify` false nothing is decoded and `verified` is null. `evidence` says, in words, what
 was found. `add_decoder` holds the arguments to pass to `add_decoder` with the `capture_id`. A
 channel with more than 200 000 edges in the range limits the range for all; `notes` says so.
-When nothing fits, `candidates` is empty and `notes` says what was looked for. `list_decoders`
+A line that rests high (I²C, 1-Wire, CAN) is still taken for one when the capture starts or ends
+inside a pulse, such as a 1-Wire reset: it rests high when it is high at both ends or in its longest
+stretch without an edge. When nothing fits, `candidates` is empty and `notes` says what was looked for. `list_decoders`
 lists every installed decoder with its channels and options, for decoders this does not find.
 
 [[automation_measure]]

@@ -77,10 +77,30 @@ static QString frequency_text(double hz)
 	return QString("%1 Hz").arg(std::round(hz));
 }
 
-/// The level a channel rests at: the level at both ends of the range.
+/// Whether a channel rests high.
 static bool idle_high(const ChannelEdges &channel)
 {
-	return channel.initial && channel.final_level();
+	// High at both ends, or, since a capture can start or end inside a
+	// pulse (a 1-Wire reset, an I²C transfer, a CAN frame), high in the
+	// longest stretch without an edge, the stretches before the first and
+	// after the last edge included. (Either alone is not enough: a busy
+	// I²C data line can be low longer than its idle gaps.)
+	if (channel.initial && channel.final_level())
+		return true;
+	if (channel.edges.empty())
+		return false;
+	uint64_t longest = channel.edges.front() - channel.start;
+	bool level = channel.initial, longest_level = channel.initial;
+	for (size_t i = 1; i < channel.edges.size(); i++) {
+		level = !level;
+		if (channel.edges[i] - channel.edges[i - 1] > longest) {
+			longest = channel.edges[i] - channel.edges[i - 1];
+			longest_level = level;
+		}
+	}
+	if (channel.end - channel.edges.back() > longest)
+		longest_level = channel.final_level();
+	return longest_level;
 }
 
 /*
@@ -532,51 +552,58 @@ static void check_can_frames(const ChannelEdges &line, double bit,
 			return value;
 		};
 
+		// A frame that runs past the end of the range is not counted.
+		const auto frame_valid = [&]() {
+			// SOF, identifier, RTR or SRR, IDE.
+			if (!read(14) || bits[0])
+				return false;
+			size_t dlc_at;
+			bool remote;
+			if (!bits[13]) {
+				// Standard: r0, DLC.
+				if (!read(5))
+					return false;
+				remote = bits[12];
+				dlc_at = 15;
+			} else {
+				// Extended: identifier extension, RTR, r1, r0, DLC.
+				if (!read(25))
+					return false;
+				remote = bits[32];
+				dlc_at = 35;
+			}
+			const size_t bytes = remote ? 0 :
+				std::min<uint32_t>(field(dlc_at, 4), 8);
+			const size_t data_end = dlc_at + 4 + 8 * bytes;
+			if (!read(8 * bytes + 15))
+				return false;
+
+			uint32_t crc = 0;
+			for (size_t i = 0; i < data_end; i++) {
+				const bool top = ((crc >> 14) & 1) != 0;
+				crc = (crc << 1) & 0x7fff;
+				if (bits[i] != top)
+					crc ^= 0x4599;
+			}
+			if (crc != field(data_end, 15))
+				return false;
+			// Stuffing covers the CRC: after five equal bits at its end comes a
+			// stuff bit.
+			if ((run == 5) && (sample() == last))
+				return false;
+
+			// CRC delimiter, ACK slot (either level), ACK delimiter, EOF.
+			bool tail = sample();
+			sample();
+			for (int i = 0; i < 8; i++)
+				tail = sample() && tail;
+			return tail;
+		};
+		const bool frame_ok = frame_valid();
+		if (ended)
+			break;
 		checked++;
-		// SOF, identifier, RTR or SRR, IDE.
-		if (!read(14) || bits[0])
-			continue;
-		size_t dlc_at;
-		bool remote;
-		if (!bits[13]) {
-			// Standard: r0, DLC.
-			if (!read(5))
-				continue;
-			remote = bits[12];
-			dlc_at = 15;
-		} else {
-			// Extended: identifier extension, RTR, r1, r0, DLC.
-			if (!read(25))
-				continue;
-			remote = bits[32];
-			dlc_at = 35;
-		}
-		const size_t bytes = remote ? 0 :
-			std::min<uint32_t>(field(dlc_at, 4), 8);
-		const size_t data_end = dlc_at + 4 + 8 * bytes;
-		if (!read(8 * bytes + 15))
-			continue;
-
-		uint32_t crc = 0;
-		for (size_t i = 0; i < data_end; i++) {
-			const bool top = ((crc >> 14) & 1) != 0;
-			crc = (crc << 1) & 0x7fff;
-			if (bits[i] != top)
-				crc ^= 0x4599;
-		}
-		if (crc != field(data_end, 15))
-			continue;
-		// Stuffing covers the CRC: after five equal bits at its end comes a
-		// stuff bit.
-		if ((run == 5) && (sample() == last))
-			continue;
-
-		// CRC delimiter, ACK slot (either level), ACK delimiter, EOF.
-		bool tail = sample();
-		sample();
-		for (int i = 0; i < 8; i++)
-			tail = sample() && tail;
-		if (!ended && tail)
+		if (frame_ok)
 			valid++;
 	}
 }
