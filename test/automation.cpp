@@ -3494,6 +3494,98 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 }
 
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(SummaryChannelLines)
+{
+	// At 12 MHz: D0 a UART; D1 the 1-Wire line of an ESP32 (reset, presence,
+	// Skip ROM, Convert T: the edges as recorded, every 10 ms), whose
+	// pulses look like a UART at 115200 baud; D2 a pulse train with a duty
+	// of 99.7 %; D3 a clock of 7 samples (1714285.7 Hz); D4 irregular
+	// pulses of 4 samples (0.3333 us) and more.
+	const double rate = 12e6;
+	using protocolsignals::Line;
+	Line uart = protocolsignals::uart_signal(rate, 115200,
+		"Hello, boot log: 0123456789 abcdefghij\r\n", "UART");
+	const uint64_t transaction[] = {0, 5772, 6134, 7586, 11550, 12282, 12404,
+		13138, 13259, 13343, 14114, 14198, 14969, 15701, 15824, 16556, 16679,
+		16763, 17534, 17618, 18390, 19122, 19245, 19977, 20100, 20184, 20955,
+		21687, 21809, 22542, 22664, 23396, 23519, 23603, 24374, 25106};
+	Line onewire("OWR", true);
+	for (int n = 0; n < 20; n++)
+		for (size_t i = 0; i < sizeof(transaction) / sizeof(transaction[0]); i++)
+			onewire.set(1000 + n * 120007 + transaction[i], i % 2);
+	const uint64_t end = std::max(uart.edges.end, (uint64_t)(20 * 120007 + 2000));
+	uart.finish(end);
+	onewire.finish(end);
+	Line pulses("PULSES", true), clock("CLOCK", false), irregular("IRREGULAR", false);
+	for (uint64_t t = 500; t + 1000 < end; t += 1000) {
+		pulses.set(t, false);
+		pulses.set(t + 3, true);
+	}
+	for (uint64_t t = 10; t + 7 < end; t += 7) {
+		clock.set(t, true);
+		clock.set(t + 3, false);
+	}
+	uint64_t t = 10;
+	for (int n = 0; t + 100 < end; n++) {
+		irregular.set(t, true);
+		t += 4 + (n * 7) % 23;
+		irregular.set(t, false);
+		t += 9 + (n * 5) % 17;
+	}
+	pulses.finish(end);
+	clock.finish(end);
+	irregular.finish(end);
+	data = render({uart, onewire, pulses, clock, irregular}, end);
+	device->script = [this, rate](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(rate);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0", "D1", "D2", "D3", "D4"})}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	run("wait_capture", {{"capture_id", id}});
+
+	const auto line_of = [](const QString &text, const QString &channel) {
+		for (const QString &line : text.split('\n'))
+			if (line.startsWith(channel + ": "))
+				return line;
+		return QString();
+	};
+	QString text = run("summarize_capture", {{"capture_id", id}})
+		.value("text").toString();
+	BOOST_TEST_MESSAGE(text.toStdString());
+	BOOST_CHECK(line_of(text, "D0").contains("looks like a UART at 115200 baud"));
+	BOOST_REQUIRE(line_of(text, "D1").contains("looks like a UART"));
+	// A duty below 100 % is not rounded to 100.
+	BOOST_CHECK_MESSAGE(line_of(text, "D2").contains("periodic at 12000 Hz, duty 99.7 %"),
+		line_of(text, "D2").toStdString());
+	// Large values whole, small ones to 4 significant digits, no exponent.
+	BOOST_CHECK_MESSAGE(line_of(text, "D3").contains("periodic at 1714286 Hz, duty 43 %"),
+		line_of(text, "D3").toStdString());
+	BOOST_CHECK_MESSAGE(line_of(text, "D4").contains("shortest pulse 0.3333 us"),
+		line_of(text, "D4").toStdString());
+	BOOST_CHECK(!text.contains("e+"));
+
+	// Once a verified detection over the whole capture found no UART on D1,
+	// the summary does not guess one there; the real UART keeps its line.
+	// (D3 has more edges than detection looks at, which would shorten its
+	// range.)
+	run("detect_protocols", {{"capture_id", id}, {"channels", QJsonArray({"D0", "D1"})}});
+	text = run("summarize_capture", {{"capture_id", id}}).value("text").toString();
+	BOOST_TEST_MESSAGE(text.toStdString());
+	BOOST_CHECK(text.contains("onewire_link (owr D1)"));
+	BOOST_CHECK_MESSAGE(!line_of(text, "D1").contains("UART"),
+		line_of(text, "D1").toStdString());
+	BOOST_CHECK(line_of(text, "D0").contains("looks like a UART at 115200 baud"));
+	run("close_capture", {{"capture_id", id}});
+}
+#endif
+
 BOOST_AUTO_TEST_CASE(IrregularShortPulsesAreNotPeriodic)
 {
 	// D0: short pulse pairs of 4 to 6 samples, with now and then a long

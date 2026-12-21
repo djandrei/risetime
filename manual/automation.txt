@@ -12,7 +12,10 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.1. Version 2.15.0 named only the first unknown name in
+interface version is 2.15.2. Version 2.15.1 took an I²C data line for CAN (its detection
+checked no CRC), and its summary channel lines gave numbers with 6 digits or an exponent
+("1e+06 baud"), rounded a duty of 99.7 % to 100 % and called lines UART-like that verified
+detection had rejected. Version 2.15.0 named only the first unknown name in
 `get_decoder_rows`' `rows` and `classes`. Version 2.14.1 named only the first unknown prompt argument,
 returned no rows for `rows` or `classes` a decoder does not have, and gave analog channels a
 frequency without checking that they repeat, with no `periodic` or `period_us`. Version 2.14.0 repeated the last `decoder_output` event of a
@@ -552,7 +555,10 @@ verified its candidates (unverified ones are marked so), or that it has not been
 each
 decoder with its annotations per class and warnings; one line per active channel (periodic
 signals with frequency and duty, UART-like lines with their baud rate, glitches; also channels
-with only an edge or two) and the channels without any edge in one line; and the first and last
+with only an edge or two). Numbers in these lines are whole from 1000 on and otherwise have 4
+significant digits; a duty cycle just below 100 % reads as 99.7 %, not 100 %. A channel that a
+verified `detect_protocols` call over the whole capture looked at and found no UART on is not
+called UART-like, even when its pulse widths suggest it and the channels without any edge in one line; and the first and last
 part of each decoder's text. It stays within `max_chars` (4000 if not given): the decoded text
 is cut first, to what fits (left out when less than about 100 characters would remain), then the
 decoder lines lose their counts per class, then the list of channels is shortened to as many

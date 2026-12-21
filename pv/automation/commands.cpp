@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.15.1";
+const char *const InterfaceVersion = "2.15.2";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -4633,6 +4633,41 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		return QString("%1 %2%3").arg(count).arg(noun)
 			.arg(count == 1 ? QString() : plural);
 	};
+	// Numbers of logic channels: whole from 1000 on, else to 4 significant
+	// digits; never with an exponent.
+	const auto rounded = [](double value) {
+		if (std::fabs(value) >= 1000)
+			return QString::number((qlonglong)std::llround(value));
+		return QString::number(value, 'g', 4);
+	};
+	// A duty cycle in whole percent, but one between 99 and 100 or 0 and 1
+	// to a tenth, so that it does not read as a constant level.
+	const auto duty = [](double percent) {
+		if ((percent > 99.5) && (percent < 100))
+			return QString::number(std::min(99.9, std::round(percent * 10) / 10));
+		if ((percent > 0) && (percent < 0.5))
+			return QString::number(std::max(0.1, std::round(percent * 10) / 10));
+		return QString::number(std::round(percent));
+	};
+	// Channels a verified detection over the whole capture looked at, and
+	// those it found a UART on: there a UART guess by pulse widths alone is
+	// not repeated.
+	QStringList verified_channels, uart_channels;
+	{
+		const QJsonObject &detection = capture->detection;
+		const double length_ms = sample_count(session) * 1000.0 / samplerate;
+		if (detection.value("verified").toBool() &&
+			(detection.value("start_ms").toDouble() <= 0) &&
+			(detection.value("end_ms").toDouble() >= length_ms - 1000.0 / samplerate))
+			for (const QJsonValue channel : detection.value("channels").toArray())
+				verified_channels << channel.toString();
+		for (const QJsonValue value : capture->detected) {
+			const QJsonObject candidate = value.toObject();
+			if (candidate.value("protocol").toString() == "uart")
+				for (const QJsonValue channel : candidate.value("channels").toObject())
+					uart_channels << channel.toString();
+		}
+	}
 	// Volts to 4 significant digits; rounding noise around zero, below a
 	// millionth of the swing, as 0.
 	const auto volts = [](double value, double swing) {
@@ -4680,16 +4715,18 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		QString line = QString("%1: %2, idle %3").arg(base->name(),
 			counted(edges, "edge"), activity.value("idle_level").toString());
 		const QJsonObject guess = activity.value("uart_guess").toObject();
+		const bool uart_rejected = verified_channels.contains(base->name()) &&
+			!uart_channels.contains(base->name());
 		if (periodic_timing(measured))
 			line += QString(", periodic at %1 Hz, duty %2 %").arg(
-				measured.value("frequency_hz").toDouble()).arg(
-				std::round(measured.value("duty_cycle_percent").toDouble()));
-		else if (!guess.isEmpty())
+				rounded(measured.value("frequency_hz").toDouble()),
+				duty(measured.value("duty_cycle_percent").toDouble()));
+		else if (!guess.isEmpty() && !uart_rejected)
 			line += QString(", looks like a UART at %1 baud").arg(
-				guess.value("baud").toDouble());
+				rounded(guess.value("baud").toDouble()));
 		else if (activity.contains("min_pulse"))
-			line += QString(", shortest pulse %1 us").arg(activity.value("min_pulse")
-				.toObject().value("us").toDouble());
+			line += QString(", shortest pulse %1 us").arg(rounded(
+				activity.value("min_pulse").toObject().value("us").toDouble()));
 		if (measured.value("glitches").toDouble() > 0)
 			line += ", " + counted(measured.value("glitches").toDouble(), "glitch");
 		channel_lines << line;
