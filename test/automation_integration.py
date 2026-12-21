@@ -253,7 +253,7 @@ def events(port):
 
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '2.15.4', info
+    assert info['interface_version'] == '2.15.5', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]

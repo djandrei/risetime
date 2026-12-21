@@ -289,7 +289,7 @@ RangeMetrics range_metrics(LogicSegment &segment, int channel, uint64_t start,
 PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
 	uint64_t end, size_t limit)
 {
-	PulseWidths result = {false, 0, 0, 0, {}};
+	PulseWidths result = {false, 0, 0, 0, {}, 0, 0};
 
 	const uint64_t count = segment.get_sample_count();
 	if (count == 0)
@@ -321,6 +321,8 @@ PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
 				result.high_samples += edge - last_edge;
 			if (have_edge && (result.widths.size() < limit))
 				result.widths.push_back(edge - last_edge);
+			if (!have_edge)
+				result.leading = edge - start;
 
 			level = edges[i].second;
 			last_edge = edge;
@@ -333,6 +335,10 @@ PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
 
 	if (level)
 		result.high_samples += end - last_edge;
+	if (have_edge)
+		result.trailing = end - last_edge;
+	else
+		result.leading = end - start;
 
 	return result;
 }

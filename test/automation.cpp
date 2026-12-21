@@ -3394,9 +3394,19 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK_EQUAL(delay.value("count").toDouble(), 400);
 	BOOST_CHECK(delay.value("reference_channel").toString() == "D0");
 	BOOST_CHECK_EQUAL(channels[2].toObject().value("glitches").toDouble(), 5);
-	// Five pulses 2 ms apart repeat with one period.
-	BOOST_CHECK(channels[2].toObject().value("periodic").toBool());
-	BOOST_CHECK(channels[2].toObject().value("frequency_hz").isDouble());
+	// Five pulses 2 ms apart, from 1 to 9 ms of 20.1 ms, are a burst: over
+	// the whole capture the 11 ms after them are longer than any gap
+	// between them plus a period, so not periodic (R29); over 0.5 to 9.5
+	// ms they repeat with one period.
+	BOOST_CHECK(!channels[2].toObject().value("periodic").toBool());
+	BOOST_CHECK(channels[2].toObject().value("frequency_hz").isNull());
+	{
+		const QJsonObject burst = run("measure", {{"capture_id", id},
+			{"channels", QJsonArray({"D2"})}, {"start_ms", 0.5}, {"end_ms", 9.5}})
+			.value("channels").toArray()[0].toObject();
+		BOOST_CHECK(burst.value("periodic").toBool());
+		BOOST_CHECK_CLOSE(burst.value("frequency_hz").toDouble(), 500, 0.01);
+	}
 	BOOST_CHECK(clock.value("periodic").toBool());
 
 	// A UART is not periodic: no frequency, period or duty cycle, only the
@@ -3573,7 +3583,9 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 	// Skip ROM, Convert T: the edges as recorded, every 10 ms), whose
 	// pulses look like a UART at 115200 baud; D2 a pulse train with a duty
 	// of 99.7 %; D3 a clock of 7 samples (1714285.7 Hz); D4 irregular
-	// pulses of 4 samples (0.3333 us) and more.
+	// pulses of 4 samples (0.3333 us) and more; D5 bursts of an SPI clock
+	// as the ESP32 sends them (32 pulses at 1 MHz without a break, every
+	// 10 ms).
 	const double rate = 12e6;
 	using protocolsignals::Line;
 	Line uart = protocolsignals::uart_signal(rate, 115200,
@@ -3589,7 +3601,14 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 	const uint64_t end = std::max(uart.edges.end, (uint64_t)(20 * 120007 + 2000));
 	uart.finish(end);
 	onewire.finish(end);
-	Line pulses("PULSES", true), clock("CLOCK", false), irregular("IRREGULAR", false);
+	Line pulses("PULSES", true), clock("CLOCK", false), irregular("IRREGULAR", false),
+		bursts("BURSTS", false);
+	for (uint64_t t = 1000; t + 1000 < end; t += 120000)
+		for (int n = 0; n < 32; n++) {
+			bursts.set(t + 12 * n, true);
+			bursts.set(t + 12 * n + 6, false);
+		}
+	bursts.finish(end);
 	for (uint64_t t = 500; t + 1000 < end; t += 1000) {
 		pulses.set(t, false);
 		pulses.set(t + 3, true);
@@ -3608,7 +3627,7 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 	pulses.finish(end);
 	clock.finish(end);
 	irregular.finish(end);
-	data = render({uart, onewire, pulses, clock, irregular}, end);
+	data = render({uart, onewire, pulses, clock, irregular, bursts}, end);
 	device->script = [this, rate](DataSink &sink) {
 		sink.feed_header();
 		sink.feed_samplerate(rate);
@@ -3617,7 +3636,7 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 	};
 	const int id = run("start_capture", {{"device_id", device_id},
 		{"mode", "timed"}, {"sample_count", (double)data.size()},
-		{"channels", QJsonArray({"D0", "D1", "D2", "D3", "D4"})}})
+		{"channels", QJsonArray({"D0", "D1", "D2", "D3", "D4", "D5"})}})
 		.value("capture_id").toInt();
 	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
 	run("wait_capture", {{"capture_id", id}});
@@ -3642,6 +3661,38 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 	BOOST_CHECK_MESSAGE(line_of(text, "D4").contains("shortest pulse 0.3333 us"),
 		line_of(text, "D4").toStdString());
 	BOOST_CHECK(!text.contains("e+"));
+	// One clock burst with idle time before and after it, in 10 to 11 ms:
+	// its 32 pulses alike do not make the line periodic, as the idle
+	// stretches cut by the range are longer than any pulse plus a period
+	// (R29). Nor is it over the whole capture.
+	for (const bool whole : {false, true}) {
+		QJsonObject arguments = {{"capture_id", id}, {"channels", QJsonArray({"D5"})}};
+		if (!whole) {
+			arguments["start_ms"] = 10.0;
+			arguments["end_ms"] = 11.0;
+		}
+		const QJsonObject measured = run("measure", arguments)
+			.value("channels").toArray()[0].toObject();
+		BOOST_TEST_MESSAGE(QJsonDocument(measured).toJson(QJsonDocument::Compact)
+			.toStdString());
+		BOOST_CHECK_MESSAGE(!measured.value("periodic").toBool(), "whole " << whole);
+		BOOST_CHECK(measured.value("frequency_hz").isNull());
+		BOOST_CHECK(measured.value("duty_cycle_percent").isNull());
+		const QJsonObject activity = run("analyze_channels", arguments)
+			.value("channels").toArray()[0].toObject();
+		BOOST_CHECK_MESSAGE(!activity.contains("frequency"), "whole " << whole);
+	}
+	// A steady clock cut by a range in the middle of pulses is periodic.
+	for (const double start_ms : {1.0, 1.0001, 1.00017}) {
+		const QJsonObject clock = run("measure", {{"capture_id", id},
+			{"channels", QJsonArray({"D3"})}, {"start_ms", start_ms},
+			{"end_ms", start_ms + 0.10013}}).value("channels").toArray()[0].toObject();
+		BOOST_CHECK_MESSAGE(clock.value("periodic").toBool(), start_ms);
+		const QJsonObject activity = run("analyze_channels", {{"capture_id", id},
+			{"channels", QJsonArray({"D3"})}, {"start_ms", start_ms},
+			{"end_ms", start_ms + 0.10013}}).value("channels").toArray()[0].toObject();
+		BOOST_CHECK_MESSAGE(activity.contains("frequency"), start_ms);
+	}
 
 	// Once a verified detection over the whole capture found no UART on D1,
 	// the summary does not guess one there; the real UART keeps its line.
@@ -3686,7 +3737,9 @@ BOOST_AUTO_TEST_CASE(IrregularShortPulsesAreNotPeriodic)
 		clock.set(c, false);
 		c += (i % 2) ? 4 : 3;
 	}
-	data = render({irregular, clock}, std::max(t, c) + 10);
+	// The clock runs to the end, so that its line does not rest there
+	// longer than a pulse and a period.
+	data = render({irregular, clock}, std::max(t, c) + 3);
 	device->script = [this](DataSink &sink) {
 		sink.feed_header();
 		sink.feed_samplerate(1000000);

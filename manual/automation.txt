@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.4. Version 2.15.3 missed I²C, 1-Wire and CAN on a line that was low at
+interface version is 2.15.5. Version 2.15.4 called a burst of a clock periodic in a range where
+the idle time around it touched the range's ends (one SPI transfer in 10 ms), with a frequency and
+a duty cycle of the burst alone. Version 2.15.3 missed I²C, 1-Wire and CAN on a line that was low at
 the start or end of the capture (a capture that began inside a 1-Wire reset), counted a CAN frame
 cut off by the end of the range as failed, and wrote "1 candidates were left out". Version 2.15.2 could report UART candidates on the lines of an
 SPI bus it had found (its clock as a 2 Mbaud UART, verified) and wrote baud rates of a million
@@ -534,7 +536,10 @@ says when there were more):
 * `periodic`: whether the signal repeats with one period, by the rule `analyze_channels` uses
   (at least 4 high-and-low pairs, nearly all within 5 % of the median pair or two samples, and
   the pulses of each level steady: a standard deviation within 5 % of their mean or one sample;
-  so a clock needs 8 edges or more in the range);
+  so a clock needs 8 edges or more in the range; and the parts of pulses that the range cuts at
+  its start and end no longer than the longest whole pulse of their level plus a period, so that
+  a burst of a clock with idle time around it, such as one SPI transfer, is not periodic, while a
+  clock that starts or stops a little inside the range still is);
 * for periodic signals only, `frequency_hz` and `period_us` from the first to the last rising
   edge, and `duty_cycle_percent` from the mean high and low pulse; all three are null for data
   lines such as a UART, where they would be the mean edge rate;

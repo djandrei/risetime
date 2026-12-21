@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.15.4";
+const char *const InterfaceVersion = "2.15.5";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -3583,8 +3583,16 @@ static QJsonObject uart_guess(const vector<uint64_t> &widths,
  * sampling alone causes). UART data and other irregular signals are not;
  * nor are short pulses whose pairs only look alike because the allowed
  * difference of two samples is large next to them.
+ *
+ * leading and trailing are the parts of pulses before the first and after
+ * the last edge, cut by the range; 0 when not known. Cut pulses of a
+ * periodic signal are never longer than whole ones, so one longer by more
+ * than a period (idle time around a burst of a clock) makes the signal not
+ * periodic; a clock that starts or stops a little inside the range still
+ * is.
  */
-static bool periodic(const vector<uint64_t> &widths)
+static bool periodic(const vector<uint64_t> &widths, uint64_t leading,
+	uint64_t trailing)
 {
 	vector<uint64_t> periods;
 	for (size_t i = 0; i + 1 < widths.size(); i += 2)
@@ -3619,6 +3627,22 @@ static bool periodic(const vector<uint64_t> &widths)
 		if (deviation > std::max(0.05 * mean, 1.0))
 			return false;
 	}
+
+	// The level before the first edge is that of the pulses at odd
+	// positions; the level after the last edge that of the last pulse but
+	// one.
+	const auto longest = [&widths](size_t first) {
+		uint64_t value = 0;
+		for (size_t i = first; i < widths.size(); i += 2)
+			value = std::max(value, widths[i]);
+		return value;
+	};
+	const auto too_long = [median](uint64_t cut, uint64_t whole) {
+		return cut > whole + median;
+	};
+	if (too_long(leading, longest(1)) ||
+		too_long(trailing, longest(widths.size() % 2)))
+		return false;
 	return true;
 }
 
@@ -3745,7 +3769,11 @@ static QJsonObject channel_activity(const data::SignalBase &base,
 		}
 		entry["uart_guess"] = guess.isEmpty() ? QJsonValue() : QJsonValue(guess);
 
-		if (guess.isEmpty() && (pulses.edges > 2) && periodic(pulses.widths)) {
+		// Pulses beyond the limit are not in widths, so the stretch after
+		// the last edge cannot be compared then.
+		const bool all_widths = pulses.widths.size() + 1 == pulses.edges;
+		if (guess.isEmpty() && (pulses.edges > 2) && periodic(pulses.widths,
+				pulses.leading, all_widths ? pulses.trailing : 0)) {
 			const data::logicanalysis::RangeMetrics metrics =
 				data::logicanalysis::range_metrics(segment, bit, start, end,
 					samplerate);
@@ -4123,7 +4151,8 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 		const bool idle_high = 2 * high >= line.end - line.start;
 		// A UART never repeats with one period; a clock can look like one.
 		const vector<uint64_t> widths = line.widths();
-		if (periodic(widths))
+		if (!line.edges.empty() && periodic(widths, line.edges.front() - line.start,
+				line.end - line.edges.back()))
 			continue;
 		const QJsonObject guess = uart_guess(widths, samplerate, idle_high);
 		if (guess.isEmpty())
@@ -4485,7 +4514,9 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 		// Frequency, period and duty cycle mean something only for a signal
 		// that repeats with one period; the mean edge rate of a UART would
 		// read like a clock. The rule is that of analyze_channels.
-		const bool repeats = periodic(widths);
+		const bool repeats = !list.edges.empty() && periodic(widths,
+			list.edges.front() - list.start,
+			list.truncated ? 0 : list.end - list.edges.back());
 		entry["periodic"] = repeats;
 		if (repeats && (rising >= 2)) {
 			const double period = (double)(last_rise - first_rise) / (rising - 1);

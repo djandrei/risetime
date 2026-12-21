@@ -113,6 +113,8 @@ struct PulseWidths
 	uint64_t high_samples;  ///< Samples spent high in the range.
 	uint64_t samples;       ///< Samples in the range.
 	std::vector<uint64_t> widths; ///< Complete pulses, in samples.
+	uint64_t leading;   ///< Samples before the first edge (all, without one).
+	uint64_t trailing;  ///< Samples after the last edge.
 };
 
 /**

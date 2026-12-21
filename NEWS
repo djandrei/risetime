@@ -1,7 +1,7 @@
 Risetime 0.1.0 (unreleased)
 ---------------------------
 
- * Automation interface 2.15.4. It is not compatible with 1.0.0: every request
+ * Automation interface 2.15.5. It is not compatible with 1.0.0: every request
    to /rpc and /mcp needs a token ("Authorization: Bearer rt_...").
    - Tokens are created, edited, regenerated, disabled and deleted on the
      Automation page of the settings, and are shown only once. Each allows
@@ -86,6 +86,8 @@ Risetime 0.1.0 (unreleased)
      protocol it found, such as SPI's clock and data lines (2.15.3).
    - detect_protocols finds I²C, 1-Wire and CAN also when a capture starts
      or ends inside a pulse, such as a 1-Wire reset (2.15.4).
+   - measure and analyze_channels do not call a burst of a clock periodic
+     when the idle time around it reaches the ends of the range (2.15.5).
    - The token dialog also copies the JSON configuration (mcpServers) that
      MCP clients such as VS Code read; the manual says where each client
      takes it.
