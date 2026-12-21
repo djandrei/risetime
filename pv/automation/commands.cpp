@@ -351,10 +351,10 @@ const vector<Command>& Commands::commands()
 				"at most 5000.", {}},
 			{"classes", "array", false, "Only rows of these annotation classes, "
 				"by description as list_decoders gives it, for example "
-				"\"RX data\".", {}},
+				"\"RX data\"; a class the decoder lacks is refused.", {}},
 			{"rows", "array", false, "Only rows of these annotation rows, by "
 				"description as list_decoders gives it in annotation_rows, for "
-				"example \"RX\".", {}},
+				"example \"RX\"; a row the decoder lacks is refused.", {}},
 			{"filter", "string", false, "Only rows containing this text.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
@@ -3115,6 +3115,34 @@ QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
 	const QStringList rows = lower_strings(parameters.value("rows"));
 	const QString filter = parameters.value("filter").toString();
 	const double samplerate = configured_samplerate(*capture->session);
+
+	// A name the decoders do not have is a mistake, not a filter that
+	// matches nothing: refuse it, naming the ones they have.
+	QStringList row_names, class_names;
+	for (const shared_ptr<data::decode::Decoder> &decoder : signal->decoder_stack()) {
+		for (const data::decode::Row *row : decoder->get_rows())
+			if (!row_names.contains(row->description()))
+				row_names << row->description();
+		for (const data::decode::AnnotationClass *ann_class : decoder->ann_classes())
+			if (!class_names.contains(QString::fromUtf8(ann_class->description)))
+				class_names << QString::fromUtf8(ann_class->description);
+	}
+	const auto check_names = [&](const QString &parameter,
+		const QStringList &known) {
+		QStringList lower_known;
+		for (const QString &name : known)
+			lower_known << name.toLower();
+		for (const QJsonValue value : parameters.value(parameter).toArray()) {
+			const QString name = value.toString();
+			if (!lower_known.contains(name.toLower()))
+				return fail(error, ErrorInvalidRequest,
+					tr("%1: the decoder has no %2; it has %3.").arg(parameter,
+						name, known.join(", ")));
+		}
+		return true;
+	};
+	if (!check_names("rows", row_names) || !check_names("classes", class_names))
+		return QJsonValue();
 
 	vector<const data::decode::Annotation*> matching;
 	for (const data::decode::Annotation *annotation : sorted_annotations(*signal)) {

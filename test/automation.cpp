@@ -3650,6 +3650,24 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 	for (const QJsonValue row : selected)
 		BOOST_CHECK(row.toObject().value("row").toString() == rx_row);
 
+	// A row or class the decoder does not have is refused, naming the ones
+	// it has; one it has but that matches nothing gives no rows.
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", 1},
+		{"rows", QJsonArray({"RX stop"})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message.contains("RX stop") &&
+		error.message.contains("RX bits"), error.message.toStdString());
+	error = CommandError();
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", 1},
+		{"classes", QJsonArray({"RX data", "nonsense"})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message.contains("nonsense") &&
+		error.message.contains("RX break"), error.message.toStdString());
+	error = CommandError();
+	const QJsonObject none = run("get_decoder_rows", {{"capture_id", id},
+		{"decoder_id", 1}, {"classes", QJsonArray({"rx BREAK"})}});
+	BOOST_CHECK_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(none.value("total").toDouble(), 0);
 
 	detected = summary().value("text").toString();
 	BOOST_CHECK(detected.contains(

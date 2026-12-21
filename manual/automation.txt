@@ -440,6 +440,11 @@ wait until the decoder has finished.
   without reading the whole log. The `hex` encoding has no lines to search.
 * `errors` counts the decoder's error annotations (framing, parity) in the page.
 
+`get_decoder_rows` filters by `rows` and `classes`, matched by their descriptions as
+`list_decoders` gives them, ignoring case. A name that none of the decoder's rows or classes
+has is refused, and the error lists the ones it has; a name it has that matches nothing in the
+range gives no rows.
+
 The same conversion is used by the Terminal View, so the window and the client see the same text.
 
 === Finding the signal
