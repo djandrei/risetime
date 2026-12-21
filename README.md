@@ -5,8 +5,12 @@
 
 # Risetime
 
-Risetime is a graphical program for logic analyzers and oscilloscopes. It records, analyzes,
-decodes and exports logic and analog data.
+Risetime is a logic analyzer and oscilloscope program that AI agents and scripts can work with.
+While it runs, a server on 127.0.0.1 (MCP and JSON-RPC, with access tokens) lets an agent
+capture, find which protocols run on which wires, measure, and read decoded data such as a boot
+log, while the person at the bench sees the same captures in the window. It records, analyzes,
+decodes and exports logic and analog data, and works as an ordinary graphical program without
+any agent.
 
 It is derived from [PulseView](https://sigrok.org/wiki/PulseView), the graphical frontend of the
 sigrok suite, and uses libsigrok and libsigrokdecode for its devices and protocol decoders. It
@@ -26,6 +30,11 @@ boot log.
 
 ## Features
 
+- Agents and scripts: an MCP server (tools, resources, prompts, progress) and a JSON-RPC server
+  on the loopback address, on by default, with tokens that limit what each client may do and
+  where it may write. Tools for protocol detection (UART, I²C, SPI, 1-Wire, CAN), measurements,
+  capture summaries sized for a model, decoded text and events; a Python client
+  (`python3-risetime`) and a Claude Code plugin with skills.
 - Devices: logic analyzers, oscilloscopes and mixed-signal devices supported by libsigrok, and,
   when built with `-DENABLE_DSL=ON`, DreamSourceLab devices with their logic analyzer,
   oscilloscope and data acquisition modes.
@@ -36,8 +45,6 @@ boot log.
 - Measurement, search and analysis: measure panel, search panel, cursors and markers, spectrum,
   X-Y and terminal views, decoder table.
 - Extensions: measurements and decoders written in Python (`extensions/`).
-- Automation: JSON-RPC and MCP (Model Context Protocol) server on the loopback address, for
-  scripts and AI tools, on by default.
 - Import and export in the sigrok formats.
 
 ![Risetime decoding an I²C capture with the 24xx EEPROM decoder stacked on the I²C decoder](manual/images/pv_decoders_3.png)
@@ -50,7 +57,8 @@ The user manual in `manual/` describes each feature.
 Requirements:
 
 - libsigrok and its C++ bindings (0.5.2 or later), libsigrokdecode (0.5.2 or later)
-- Qt 6.2 or later (or Qt 5.3 or later) with the Svg and LinguistTools modules
+- Qt 6.4 or later with the Svg, LinguistTools and HttpServer modules (6.8 or later for
+  progress and events); Qt 5.3 or later only with `-DENABLE_AUTOMATION=OFF`
 - glibmm, Boost, FFTW3, libzip, Python 3 with its development files
 - CMake and a C++17 compiler
 
@@ -83,15 +91,29 @@ switch it off; `risetime --headless` runs the server without a window):
 Every request needs a token, created on the Automation page of the settings (the window offers
 it while there is none) or with `risetime --create-token NAME`, and sent as
 `Authorization: Bearer rt_...`. A token allows reading, capturing and file access separately,
-and file paths only in its own folder. Agents can capture, find a UART's channel and baud rate,
-and read decoded data such as a boot log directly; the Terminal View shows that log in the
-window as it arrives. The automation chapter of the manual lists the commands.
+and file paths only in its own folder.
+
+To connect an AI tool:
+
+- Claude Code: `claude mcp add --transport http risetime http://127.0.0.1:47810/mcp --header
+  "Authorization: Bearer rt_..."` (the token dialog copies it), or the plugin in
+  `contrib/claude-code` (installed in `/usr/share/risetime/claude-code`), which adds skills:
+  `claude plugin marketplace add /usr/share/risetime/claude-code`, then
+  `claude plugin install risetime@risetime`.
+- Other MCP clients: the token dialog copies an `mcpServers` JSON entry.
+- Python: `python3-risetime` (`python/`), `client = risetime.Client()`.
+
+Agents can capture, detect the buses on the wires, measure, summarize a capture and read decoded
+data such as a boot log directly; the Terminal View shows that log in the window as it arrives.
+`GET /events` streams what happens to captures. The automation chapter of the manual lists the
+commands.
 
 
 ## Status
 
-Risetime is built and packaged on Linux only (tarball and `.deb` through `cpack`). Windows and
-macOS builds have not been made.
+Risetime is built and packaged on Linux only: a Debian package (`debian/`, packages `risetime`
+and `python3-risetime`) and a tarball or `.deb` through `cpack`. Windows and macOS builds have not
+been made.
 
 
 ## Copyright and license

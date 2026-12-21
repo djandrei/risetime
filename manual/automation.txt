@@ -107,6 +107,63 @@ lists it as _this run only_. Add Qt's `offscreen` platform plugin to run without
 
 	QT_QPA_PLATFORM=offscreen risetime -c --automation --automation-token-file token.txt
 
+[[automation_clients]]
+=== Connecting an AI tool
+
+An AI tool reaches Risetime as an MCP server over Streamable HTTP at `http://127.0.0.1:47810/mcp`
+(or the port of the settings), sending the token in an `Authorization` header. Create a token;
+its dialog copies what each kind of client needs:
+
+* *Claude Code*: *Copy Claude Code command* gives
+
+	claude mcp add --transport http risetime http://127.0.0.1:47810/mcp \
+	  --header "Authorization: Bearer rt_..."
++
+Run it in a terminal. Or install the Risetime plugin for Claude Code, which adds the server and
+skills for common work (see below).
+* *Clients that read an `mcpServers` file*: *Copy MCP configuration* gives
++
+----
+{
+    "mcpServers": {
+        "risetime": {
+            "headers": {
+                "Authorization": "Bearer rt_..."
+            },
+            "type": "http",
+            "url": "http://127.0.0.1:47810/mcp"
+        }
+    }
+}
+----
++
+GitHub Copilot in VS Code reads it from `~/.copilot/mcp-config.json`, or from `.mcp.json` in a
+workspace (do not commit a file with a token in it; Copilot also takes `${NAME}` in header
+values, to read the token from an environment variable). Other clients that take this form
+need the same entry in their own file.
+* *Claude Desktop* cannot use Risetime: it reaches remote servers from Anthropic's cloud over
+  public HTTPS, so a server on 127.0.0.1 is out of its reach, and its configuration file takes
+  only local programs.
+
+These formats were checked against the clients' documentation in December 2026; clients change
+them, so check yours if a configuration is not picked up.
+
+[[automation_plugin]]
+==== The Claude Code plugin
+
+The Risetime plugin for Claude Code connects it to the server and adds four skills: `risetime`
+(tokens, scopes, folders and the rules for working on a bench), `risetime-boot-log`,
+`risetime-identify-bus` and `risetime-measure`; the last three are the texts of the MCP prompts.
+The package installs it in `/usr/share/risetime/claude-code` (in the source:
+`contrib/claude-code`), a folder that is also its own plugin marketplace:
+
+	claude plugin marketplace add /usr/share/risetime/claude-code
+	claude plugin install risetime@risetime
+
+Claude Code then asks for the token, which it keeps in its credential store, and the port
+(47810 if not changed). The plugin cannot make a token: make one in Risetime or with
+`risetime --create-token` first. Risetime must be running for the tools to answer.
+
 === Security
 
 * The server runs whenever Risetime runs, unless it is switched off (see above). It listens on
@@ -558,66 +615,18 @@ not set):
 
 === Example: an AI tool
 
-[[automation_clients]]
-==== Connecting a client
+The tool lists the commands its token allows as tools. Reading the boot log of a board through
+its serial console goes like this:
 
-An AI tool reaches Risetime as an MCP server over Streamable HTTP at `http://127.0.0.1:47810/mcp`
-(or the port of the settings), sending the token in an `Authorization` header. Create a token;
-its dialog copies what each kind of client needs:
-
-* *Claude Code*: *Copy Claude Code command* gives
-
-	claude mcp add --transport http risetime http://127.0.0.1:47810/mcp \
-	  --header "Authorization: Bearer rt_..."
-+
-Run it in a terminal. Or install the Risetime plugin for Claude Code, which adds the server and
-skills for common work (see below).
-* *Clients that read an `mcpServers` file*: *Copy MCP configuration* gives
-+
-----
-{
-    "mcpServers": {
-        "risetime": {
-            "headers": {
-                "Authorization": "Bearer rt_..."
-            },
-            "type": "http",
-            "url": "http://127.0.0.1:47810/mcp"
-        }
-    }
-}
-----
-+
-GitHub Copilot in VS Code reads it from `~/.copilot/mcp-config.json`, or from `.mcp.json` in a
-workspace (do not commit a file with a token in it; Copilot also takes `${NAME}` in header
-values, to read the token from an environment variable). Other clients that take this form
-need the same entry in their own file.
-* *Claude Desktop* cannot use Risetime: it reaches remote servers from Anthropic's cloud over
-  public HTTPS, so a server on 127.0.0.1 is out of its reach, and its configuration file takes
-  only local programs.
-
-These formats were checked against the clients' documentation in December 2026; clients change
-them, so check yours if a configuration is not picked up.
-
-[[automation_plugin]]
-==== The Claude Code plugin
-
-The Risetime plugin for Claude Code connects it to the server and adds four skills: `risetime`
-(tokens, scopes, folders and the rules for working on a bench), `risetime-boot-log`,
-`risetime-identify-bus` and `risetime-measure`; the last three are the texts of the MCP prompts.
-The package installs it in `/usr/share/risetime/claude-code` (in the source:
-`contrib/claude-code`), a folder that is also its own plugin marketplace:
-
-	claude plugin marketplace add /usr/share/risetime/claude-code
-	claude plugin install risetime@risetime
-
-Claude Code then asks for the token, which it keeps in its credential store, and the port
-(47810 if not changed). The plugin cannot make a token: make one in Risetime or with
-`risetime --create-token` first. Risetime must be running for the tools to answer.
-
-==== A session
-
-The tool lists the commands its token allows as tools.
+. `list_devices` gives the analyzer's `device_id`.
+. `start_capture` with `mode` `timed`, a `duration_ms` long enough for the boot and a
+  `save_path`, then power the board on.
+. `detect_protocols` (or `analyze_channels`) finds the channel that carries the console and its
+  baud rate.
+. `add_decoder` with `decoder` `uart`, `channels` `{"rx": "D1"}` and `options`
+  `{"baudrate": 115200}`; the Terminal View opens in the window and shows the log as it arrives.
+. `wait_capture` in steps until `state` is `ended`, then `get_decoder_text` page by page.
+. The capture is saved to `save_path` when it ends; `close_capture` ends it.
 
 [[automation_resources]]
 ==== Resources and prompts
@@ -656,14 +665,4 @@ it as UART and read the text.
 
 Each prompt's text is the body of a skill file of the Claude Code plugin
 (`contrib/claude-code/skills/` in the source), compiled into the program, so the two always
-agree. A missing required argument or an unknown prompt gives -32602. Reading the boot log of a board
-through its serial console goes like this:
-
-. `list_devices` gives the analyzer's `device_id`.
-. `start_capture` with `mode` `timed`, a `duration_ms` long enough for the boot and a
-  `save_path`, then power the board on.
-. `analyze_channels` finds the channel that carries the console and its baud rate.
-. `add_decoder` with `decoder` `uart`, `channels` `{"rx": "D1"}` and `options`
-  `{"baudrate": 115200}`; the Terminal View opens in the window and shows the log as it arrives.
-. `wait_capture` in steps until `state` is `ended`, then `get_decoder_text` page by page.
-. The capture is saved to `save_path` when it ends; `close_capture` ends it.
+agree. A missing required argument or an unknown prompt gives -32602.
