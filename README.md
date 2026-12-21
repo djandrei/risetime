@@ -5,12 +5,12 @@
 
 # Risetime
 
-Risetime is a logic analyzer and oscilloscope program that AI agents and scripts can work with.
-While it runs, a server on 127.0.0.1 (MCP and JSON-RPC, with access tokens) lets an agent
-capture, find which protocols run on which wires, measure, and read decoded data such as a boot
-log, while the person at the bench sees the same captures in the window. It records, analyzes,
-decodes and exports logic and analog data, and works as an ordinary graphical program without
-any agent.
+Risetime is an agentic-first logic analyzer and oscilloscope program: it is built to be driven by
+AI agents and scripts as much as by a person. While it runs, a server on 127.0.0.1 (MCP and
+JSON-RPC, with access tokens) lets an agent capture, find which protocols run on which wires,
+measure, and read decoded data such as a boot log, while the person at the bench sees the same
+captures in the window. It records, analyzes, decodes and exports logic and analog data, and works
+as an ordinary graphical program without any agent.
 
 It is derived from [PulseView](https://sigrok.org/wiki/PulseView), the graphical frontend of the
 sigrok suite, and uses libsigrok and libsigrokdecode for its devices and protocol decoders. It
