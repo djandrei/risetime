@@ -488,7 +488,12 @@ background; nothing is added to the capture. What it looks for:
   sample rate of at least 250 kHz.
 * CAN: a line that rests high, bits at a standard rate (10 kbit/s to 1 Mbit/s), no low run longer
   than 5 bits (bit stuffing) and long recessive gaps between frames. Text sent over a UART has
-  longer low runs, so the two are told apart.
+  longer low runs, so the two are told apart. The frames must also check out: each classic data
+  or remote frame (standard or extended) is read bit by bit, its stuff bits removed, and its
+  CRC-15 and recessive delimiters and end of frame checked; at least half of them must pass, as
+  real CAN does (the evidence says how many). Other lines can have CAN's timing, such as an I²C
+  data line at 93.75 kHz next to 100 kbit/s, and sigrok's `can` decoder checks no CRC, so
+  decoding alone would not tell them apart.
 
 Each candidate is checked by running its decoder over at most 2 000 000 samples, where the
 candidate's channels have the most edges, so that a console that starts late in a capture is

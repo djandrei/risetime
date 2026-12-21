@@ -163,9 +163,12 @@ inline std::vector<Line> onewire_signal(double samplerate,
 	return {owr};
 }
 
-/// Standard CAN data frames with stuffing, correct CRC and an ACK.
+/// CAN data frames with stuffing, correct CRC and an ACK: standard frames,
+/// extended ones for identifiers above 0x7ff. With bad_crc, every CRC is
+/// off by one bit.
 inline std::vector<Line> can_signal(double samplerate, double bitrate,
-	const std::vector<std::pair<int, std::vector<uint8_t>>> &frames)
+	const std::vector<std::pair<int, std::vector<uint8_t>>> &frames,
+	bool bad_crc = false)
 {
 	Line can("CAN", true);
 	const double bit = samplerate / bitrate;
@@ -182,10 +185,20 @@ inline std::vector<Line> can_signal(double samplerate, double bitrate,
 				bits.push_back((value >> i) & 1);
 		};
 		add(0, 1);                                 // SOF
-		add(frame.first, 11);                      // identifier
-		add(0, 1);                                 // RTR
-		add(0, 1);                                 // IDE
-		add(0, 1);                                 // r0
+		if (frame.first > 0x7ff) {
+			add(frame.first >> 18, 11);            // base identifier
+			add(1, 1);                             // SRR
+			add(1, 1);                             // IDE
+			add(frame.first & 0x3ffff, 18);        // identifier extension
+			add(0, 1);                             // RTR
+			add(0, 1);                             // r1
+			add(0, 1);                             // r0
+		} else {
+			add(frame.first, 11);                  // identifier
+			add(0, 1);                             // RTR
+			add(0, 1);                             // IDE
+			add(0, 1);                             // r0
+		}
 		add(frame.second.size(), 4);               // DLC
 		for (const uint8_t byte : frame.second)
 			add(byte, 8);
@@ -196,7 +209,7 @@ inline std::vector<Line> can_signal(double samplerate, double bitrate,
 			if (next)
 				crc ^= 0x4599;
 		}
-		add(crc, 15);
+		add(bad_crc ? (crc ^ 1) : crc, 15);
 
 		// Stuffing from SOF to the end of the CRC.
 		int run = 0;

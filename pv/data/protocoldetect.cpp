@@ -459,6 +459,129 @@ static const double CanBitrates[] = {10e3, 20e3, 50e3, 83333, 100e3, 125e3,
 	250e3, 500e3, 800e3, 1e6};
 
 /*
+ * Reads the classic CAN frames of line with bit bits per sample period
+ * and counts those that check out: a frame starts with a falling edge after
+ * at least 11 recessive bits; bits are sampled in their middle, from the
+ * last edge on (edges fall on bit boundaries, as a controller resynchronises
+ * on them); stuff bits are removed up to the end of the CRC, and a sixth
+ * equal bit is an error; a standard or extended data or remote frame must
+ * carry the CRC-15 of its bits from SOF to the end of the data, followed by
+ * a recessive CRC delimiter, ACK delimiter and 7 end-of-frame bits.
+ */
+static void check_can_frames(const ChannelEdges &line, double bit,
+	size_t &checked, size_t &valid)
+{
+	checked = valid = 0;
+	const vector<uint64_t> &edges = line.edges;
+	for (size_t start = 0; start < edges.size(); start++) {
+		// SOF: a falling edge after at least 11 recessive bits.
+		const uint64_t sof = edges[start];
+		const uint64_t idle_from = (start == 0) ? line.start : edges[start - 1];
+		if (line.level_at(sof) || !line.level_at(idle_from) ||
+			(sof - idle_from < 11 * bit))
+			continue;
+
+		// Sample from the last edge on; next is the first edge not yet used.
+		size_t next = start + 1;
+		double reference = sof;
+		long since = 0;
+		bool ended = false;
+		const auto sample = [&]() {
+			double point = reference + (since + 0.5) * bit;
+			if ((next < edges.size()) && (edges[next] < point)) {
+				reference = edges[next];
+				since = 0;
+				point = reference + 0.5 * bit;
+				while ((next < edges.size()) && (edges[next] <= reference))
+					next++;
+			}
+			since++;
+			if (point >= line.end) {
+				ended = true;
+				return true;
+			}
+			return line.level_at((uint64_t)point);
+		};
+
+		// Destuffed bits from SOF to the end of the CRC.
+		vector<bool> bits;
+		bool last = true, stuff_error = false;
+		int run = 0;
+		const auto read = [&](size_t count) {
+			while (!ended && !stuff_error && (count > 0)) {
+				const bool value = sample();
+				if (run == 5) {
+					// A stuff bit: it must differ, and starts the next run.
+					if (value == last)
+						stuff_error = true;
+					last = value;
+					run = 1;
+					continue;
+				}
+				run = (value == last) ? run + 1 : 1;
+				last = value;
+				bits.push_back(value);
+				count--;
+			}
+			return !ended && !stuff_error;
+		};
+		const auto field = [&](size_t first, size_t count) {
+			uint32_t value = 0;
+			for (size_t i = first; i < first + count; i++)
+				value = (value << 1) | (bits[i] ? 1 : 0);
+			return value;
+		};
+
+		checked++;
+		// SOF, identifier, RTR or SRR, IDE.
+		if (!read(14) || bits[0])
+			continue;
+		size_t dlc_at;
+		bool remote;
+		if (!bits[13]) {
+			// Standard: r0, DLC.
+			if (!read(5))
+				continue;
+			remote = bits[12];
+			dlc_at = 15;
+		} else {
+			// Extended: identifier extension, RTR, r1, r0, DLC.
+			if (!read(25))
+				continue;
+			remote = bits[32];
+			dlc_at = 35;
+		}
+		const size_t bytes = remote ? 0 :
+			std::min<uint32_t>(field(dlc_at, 4), 8);
+		const size_t data_end = dlc_at + 4 + 8 * bytes;
+		if (!read(8 * bytes + 15))
+			continue;
+
+		uint32_t crc = 0;
+		for (size_t i = 0; i < data_end; i++) {
+			const bool top = ((crc >> 14) & 1) != 0;
+			crc = (crc << 1) & 0x7fff;
+			if (bits[i] != top)
+				crc ^= 0x4599;
+		}
+		if (crc != field(data_end, 15))
+			continue;
+		// Stuffing covers the CRC: after five equal bits at its end comes a
+		// stuff bit.
+		if ((run == 5) && (sample() == last))
+			continue;
+
+		// CRC delimiter, ACK slot (either level), ACK delimiter, EOF.
+		bool tail = sample();
+		sample();
+		for (int i = 0; i < 8; i++)
+			tail = sample() && tail;
+		if (!ended && tail)
+			valid++;
+	}
+}
+
+/*
  * CAN (the receive line of a transceiver): rests high (recessive). Bits
  * have one of the standard rates. Bit stuffing keeps runs of the same
  * level to 5 bits inside a frame; frames end with at least 10 recessive
@@ -532,15 +655,24 @@ static bool score_can(const ChannelEdges &line, double samplerate,
 	if (low_share < 0.95)
 		return false;
 
+	// The frames must check out: other lines can have the timing (an I2C
+	// data line at 93.75 kHz looks like 100 kbit/s), and the can decoder
+	// checks no CRC, so decoding cannot tell them apart.
+	size_t checked, valid;
+	check_can_frames(line, bit, checked, valid);
+	if ((valid == 0) || (valid < 0.5 * checked))
+		return false;
+
 	candidate.protocol = "can";
 	candidate.score = 0.4 * fit + 0.3 * low_share + 0.3 * high_share;
 	candidate.channels = {{"can_rx", line.name}};
 	candidate.options["nominal_bitrate"] = (qlonglong)std::llround(rate);
 	candidate.evidence = QString("bit time %1 us, %2 kbit/s; %3 of the pulses "
 		"are whole bits; no low run is longer than 5 bits in %4 of them (bit "
-		"stuffing); about %5 frames")
+		"stuffing); about %5 frames, %6 of %7 frames have a valid CRC")
 		.arg(std::round(bit / samplerate * 1e8) / 100).arg(rate / 1000)
-		.arg(percent(fit)).arg(percent(low_share)).arg(frames);
+		.arg(percent(fit)).arg(percent(low_share)).arg(frames)
+		.arg(valid).arg(checked);
 	return true;
 }
 

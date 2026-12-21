@@ -143,6 +143,59 @@ BOOST_AUTO_TEST_CASE(CAN)
 	BOOST_CHECK_GE(can->score, 0.9);
 	BOOST_CHECK(can->channels.at("can_rx") == "CAN");
 	BOOST_CHECK_EQUAL(can->options.value("nominal_bitrate").toLongLong(), 500000);
+	BOOST_CHECK_MESSAGE(can->evidence.contains("3 of 3 frames have a valid CRC"),
+		can->evidence.toStdString());
+}
+
+BOOST_AUTO_TEST_CASE(CANExtendedFrames)
+{
+	const vector<Line> lines = can_signal(SampleRate, 125e3,
+		{{0x1234567, {0xde, 0xad}}, {0x0abcdef, {}}, {0x123, {0x01}}});
+	const Candidate *const can = find(detect_all(edges_of(lines), SampleRate), "can");
+	BOOST_REQUIRE(can);
+	BOOST_CHECK_MESSAGE(can->evidence.contains("3 of 3 frames have a valid CRC"),
+		can->evidence.toStdString());
+}
+
+BOOST_AUTO_TEST_CASE(CANStuffBitAfterTheCRC)
+{
+	// Stuffing covers the CRC: a CRC ending in five equal bits is followed
+	// by a stuff bit before the delimiter (about one frame in sixteen).
+	vector<std::pair<int, vector<uint8_t>>> frames;
+	for (int n = 0; n < 64; n++)
+		frames.push_back({0x100 + n, {(uint8_t)n, (uint8_t)(3 * n)}});
+	const vector<Line> lines = can_signal(SampleRate, 125e3, frames);
+	const Candidate *const can = find(detect_all(edges_of(lines), SampleRate), "can");
+	BOOST_REQUIRE(can);
+	BOOST_CHECK_MESSAGE(can->evidence.contains("64 of 64 frames have a valid CRC"),
+		can->evidence.toStdString());
+}
+
+BOOST_AUTO_TEST_CASE(CANWithWrongCRCIsNotCAN)
+{
+	// Timing and stuffing as on a CAN bus, but no frame checks out.
+	const vector<Line> lines = can_signal(SampleRate, 500e3,
+		{{0x123, {0x11, 0x22, 0x33}}, {0x7ff, {}}, {0x0f0, {0x00, 0x00, 0xff}}},
+		true);
+	BOOST_CHECK(!find(detect_all(edges_of(lines), SampleRate), "can"));
+}
+
+BOOST_AUTO_TEST_CASE(I2CDataIsNotCAN)
+{
+	// The data line of an ESP32 writing to an absent device (address 0x50,
+	// not acknowledged) at 93.75 kHz, captured at 12 MHz: the edges of one
+	// transfer as recorded, every 10 ms. It looked like CAN at 100 kbit/s,
+	// and the can decoder, which checks no CRC, decoded it without a warning.
+	const uint64_t transfer[] = {0, 98, 218, 354, 474, 1123, 1243, 1350};
+	ChannelEdges sda;
+	sda.name = "SDA";
+	sda.initial = true;
+	sda.start = 0;
+	for (uint64_t t = 1000; t + 2000 < 12000000; t += 120000)
+		for (const uint64_t offset : transfer)
+			sda.edges.push_back(t + offset);
+	sda.end = 12000000;
+	BOOST_CHECK(detect_can({sda}, 12e6).empty());
 }
 
 BOOST_AUTO_TEST_CASE(UARTTextIsNotCAN)
