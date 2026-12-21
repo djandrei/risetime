@@ -3495,6 +3495,78 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 }
 
 #ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(SPIDataIsNotUART)
+{
+	// An ESP32's SPI at 1 MHz, captured at 12 MHz: 9f n 00 00 every 10 ms,
+	// CLK on D0, MOSI on D1, CS on D2. A byte clocked at 1 MHz looks like an
+	// inverted UART frame at 1 Mbaud on MOSI, which decoding bore out on one
+	// live capture; the SPI clock explains that line.
+	using protocolsignals::Line;
+	Line clk("CLK", false), mosi("MOSI", false), cs("CS", true);
+	uint64_t end = 0;
+	for (int n = 0; n < 50; n++) {
+		const uint64_t offset = 1000 + n * 120000;
+		const vector<Line> burst = protocolsignals::spi_signal(12e6, 1e6, 0, 0,
+			true, {0x9f, (uint8_t)n, 0x00, 0x00}, {0, 0, 0, 0});
+		const Line *const sources[] = {&burst[0], &burst[1], &burst[3]};
+		Line *const targets[] = {&clk, &mosi, &cs};
+		for (int i = 0; i < 3; i++) {
+			bool level = sources[i]->edges.initial;
+			for (const uint64_t edge : sources[i]->edges.edges) {
+				level = !level;
+				targets[i]->set(offset + edge, level);
+			}
+		}
+		end = offset + 120000;
+	}
+	clk.finish(end);
+	mosi.finish(end);
+	cs.finish(end);
+	data = render({clk, mosi, cs}, end);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(12e6);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0", "D1", "D2"})}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	run("wait_capture", {{"capture_id", id}});
+
+	for (const bool verify : {false, true}) {
+		const QJsonObject result = run("detect_protocols", {{"capture_id", id},
+			{"verify", verify}});
+		bool spi = false, uart_on_spi = false;
+		for (const QJsonValue value : result.value("candidates").toArray()) {
+			const QJsonObject candidate = value.toObject();
+			BOOST_TEST_MESSAGE(QJsonDocument(candidate).toJson(QJsonDocument::Compact)
+				.toStdString());
+			if (candidate.value("protocol").toString() == "spi")
+				spi = candidate.value("channels").toObject().value("mosi") == "D1";
+			// No UART on the clock, data or select line either.
+			if (candidate.value("protocol").toString() == "uart")
+				uart_on_spi = true;
+		}
+		BOOST_CHECK_MESSAGE(spi, "verify " << verify);
+		BOOST_CHECK_MESSAGE(!uart_on_spi, "verify " << verify);
+		BOOST_CHECK(result.value("notes").toArray().contains(
+			"UART candidates on lines of the spi bus found were left out."));
+	}
+	// The clock line alone is no SPI bus, so its UART guess stays; its
+	// evidence gives the baud rate whole, not as 2e+06.
+	{
+		const QJsonArray alone = run("detect_protocols", {{"capture_id", id},
+			{"channels", QJsonArray({"D0"})}, {"verify", false}})
+			.value("candidates").toArray();
+		BOOST_REQUIRE(!alone.isEmpty());
+		const QString evidence = alone[0].toObject().value("evidence").toString();
+		BOOST_CHECK_MESSAGE(evidence.startsWith("2000000 baud"), evidence.toStdString());
+	}
+	run("close_capture", {{"capture_id", id}});
+}
+
 BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 {
 	// At 12 MHz: D0 a UART; D1 the 1-Wire line of an ESP32 (reset, presence,

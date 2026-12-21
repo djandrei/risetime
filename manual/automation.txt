@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.2. Version 2.15.1 took an I²C data line for CAN (its detection
+interface version is 2.15.3. Version 2.15.2 could report UART candidates on the lines of an
+SPI bus it had found (its clock as a 2 Mbaud UART, verified) and wrote baud rates of a million
+or more in `evidence` with an exponent. Version 2.15.1 took an I²C data line for CAN (its detection
 checked no CRC), and its summary channel lines gave numbers with 6 digits or an exponent
 ("1e+06 baud"), rounded a duty of 99.7 % to 100 % and called lines UART-like that verified
 detection had rejected. Version 2.15.0 named only the first unknown name in
@@ -508,6 +510,9 @@ it, and a check that decodes nothing leaves little. `verified` gives the decoder
 (the bytes, words, bits or frames decoded: UART data, I²C addresses and data, SPI words, 1-Wire
 bits, CAN frames), `samples_checked`, the checked window as `start_ms` and `end_ms`, and
 `whole_range`; candidates that decoding does not bear out are left out and `notes` says so.
+One line carries one protocol: a UART candidate, guessed from pulse widths alone, on a line that
+another candidate found uses (the clock, data or select line of SPI, for example, where the
+clock explains the widths) is left out too, with a note naming that bus.
 With `verify` false nothing is decoded and `verified` is null. `evidence` says, in words, what
 was found. `add_decoder` holds the arguments to pass to `add_decoder` with the `capture_id`. A
 channel with more than 200 000 edges in the range limits the range for all; `notes` says so.

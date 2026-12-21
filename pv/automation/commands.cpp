@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.15.2";
+const char *const InterfaceVersion = "2.15.3";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -4138,7 +4138,8 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 			candidate.options["invert_rx"] = "yes";
 		candidate.evidence = tr("%1 baud (bit time off by %2 %), idle %3; "
 			"nearly all pulses are whole numbers of bits; whether the channel "
-			"is RX or TX cannot be told").arg(guess.value("baud").toDouble())
+			"is RX or TX cannot be told").arg((qlonglong)std::llround(
+				guess.value("baud").toDouble()))
 			.arg(error_percent).arg(guess.value("idle").toString());
 		candidates.push_back(candidate);
 	}
@@ -4205,6 +4206,37 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 			{"channels", channels}, {"options", options}});
 		entry["verified"] = verified;
 		found.append(entry);
+	}
+
+	// One line carries one protocol: a UART guessed by pulse widths alone on
+	// a line of another protocol found, such as the clock or data line of
+	// SPI, whose clock explains the widths, is left out.
+	{
+		std::map<QString, QString> taken;   // channel -> protocol using it
+		for (const QJsonValue value : found) {
+			const QJsonObject entry = value.toObject();
+			if (entry.value("protocol").toString() != "uart")
+				for (const QJsonValue channel : entry.value("channels").toObject())
+					taken[channel.toString()] = entry.value("protocol").toString();
+		}
+		QJsonArray kept;
+		QStringList explained_by;
+		for (const QJsonValue value : found) {
+			const QJsonObject entry = value.toObject();
+			QString other;
+			if (entry.value("protocol").toString() == "uart")
+				for (const QJsonValue channel : entry.value("channels").toObject())
+					if (taken.count(channel.toString()))
+						other = taken[channel.toString()];
+			if (other.isEmpty())
+				kept.append(entry);
+			else if (!explained_by.contains(other))
+				explained_by << other;
+		}
+		found = kept;
+		for (const QString &protocol : explained_by)
+			notes << tr("UART candidates on lines of the %1 bus found were left "
+				"out.").arg(protocol);
 	}
 
 	// Best first, after the checks.
