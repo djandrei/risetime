@@ -53,7 +53,8 @@ Risetime 0.1.0 (unreleased)
      text as fits and lists channels with one or two edges (2.10.0).
    - summarize_capture says which channels and time range the last
      detect_protocols call covered and whether it verified its candidates,
-     or that detection has not run (2.11.0).
+     or that detection has not run, and keeps the busiest channels when
+     shortening (2.11.0).
    - The token dialog also copies the JSON configuration (mcpServers) that
      MCP clients such as VS Code read; the manual says where each client
      takes it.

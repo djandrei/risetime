@@ -4502,6 +4502,9 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 
 	QJsonArray channel_data;
 	QStringList channel_lines, idle;
+	// How much each line of channel_lines says, for shortening: the edges
+	// of a logic channel; analog lines before all, the idle list after.
+	vector<double> channel_weight;
 	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
 		if (!base->enabled() || !is_capture_channel(*base))
 			continue;
@@ -4514,6 +4517,8 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 					.arg(measured.value("max").toDouble())
 					.arg(measured.value("mean").toDouble())
 					.arg(measured.value("rms").toDouble());
+			if (channel_weight.size() < (size_t)channel_lines.size())
+				channel_weight.push_back(std::numeric_limits<double>::max());
 			continue;
 		}
 
@@ -4545,9 +4550,12 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		if (measured.value("glitches").toDouble() > 0)
 			line += QString(", %1 glitches").arg(measured.value("glitches").toDouble());
 		channel_lines << line;
+		channel_weight.push_back(edges);
 	}
-	if (!idle.isEmpty())
+	if (!idle.isEmpty()) {
 		channel_lines << "No edges: " + idle.join(", ");
+		channel_weight.push_back(-1);
+	}
 
 	// Protocols found by detect_protocols, and what its last call covered,
 	// so that a reader can tell "not looked for" from "not found".
@@ -4717,9 +4725,25 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		text = assemble(channel_part, decoder_part, text_part, protocol_part,
 			marker);
 	}
+	// The busiest channels stay, in their order.
+	const auto busiest_lines = [&](int count) {
+		vector<int> order(channel_lines.size());
+		for (size_t i = 0; i < order.size(); i++)
+			order[i] = (int)i;
+		std::stable_sort(order.begin(), order.end(), [&](int a, int b) {
+			return channel_weight[a] > channel_weight[b]; });
+		order.resize(count);
+		std::sort(order.begin(), order.end());
+		QStringList kept;
+		for (const int i : order)
+			kept << channel_lines[i];
+		kept << QString("... and %1 more (analyze_channels)")
+			.arg(channel_lines.size() - count);
+		return kept;
+	};
 	for (int count = channel_lines.size() / 2; too_long() && (count >= 1);
 		count /= 2) {
-		channel_part = first_lines(channel_lines, count, "analyze_channels");
+		channel_part = busiest_lines(count);
 		if (cut.isEmpty() || !cut.last().startsWith("channels"))
 			cut << "channels (analyze_channels)";
 		text = assemble(channel_part, decoder_part, text_part, protocol_part,
@@ -4745,9 +4769,15 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		text = assemble(channel_part, decoder_part, text_part, protocol_part,
 			"[shortened: " + cut.join(", ") + "]");
 	if (text.size() > max_chars) {
-		const QString marker = "\n[cut at max_chars]";
-		text = text.left((int)max_chars - marker.size()) + marker;
+		// Cut the body, not the notes that say what is missing.
 		cut << "the rest";
+		const QString notes = "\n[cut at max_chars]\n[shortened: " +
+			cut.join(", ") + "]";
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			QString()).left((int)max_chars - notes.size());
+		if (!text.isEmpty() && text.back().isHighSurrogate())
+			text.chop(1);
+		text += notes;
 	}
 
 	QJsonObject data;

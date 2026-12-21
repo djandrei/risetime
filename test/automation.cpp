@@ -3556,6 +3556,52 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 		" ms):\nuart (rx D2), confidence"));
 	BOOST_CHECK(!detected.contains("not verified"));
 }
+
+BOOST_AUTO_TEST_CASE(ShortSummaryKeepsBusyChannels)
+{
+	// Seven channels that change once, and a console on the last one.
+	using protocolsignals::Line;
+	vector<Line> lines;
+	static const char *const names[] = {"A", "B", "C", "D", "E", "F", "G"};
+	for (int i = 0; i < 7; i++) {
+		lines.emplace_back(names[i], false);
+		lines.back().set(1000 * (i + 1), true);
+	}
+	lines.push_back(protocolsignals::uart_signal(10e6, 115200,
+		"U-Boot 2026.01\r\nDRAM: 128 MiB\r\nStarting kernel ...\r\n", "UART"));
+	data = render(lines, lines.back().edges.end + 1000);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(10000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	run("wait_capture", {{"capture_id", id}});
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D7"}})},
+		{"options", QJsonObject({{"baudrate", 115200}})}});
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	run("detect_protocols", {{"capture_id", id}});
+
+	// Short of room, the busiest channels stay, and the notes on what was
+	// shortened are whole.
+	const QJsonObject result = run("summarize_capture", {{"capture_id", id},
+		{"max_chars", 500}});
+	const QString text = result.value("text").toString();
+	BOOST_TEST_MESSAGE(text.toStdString());
+	BOOST_CHECK_LE(text.size(), 500);
+	BOOST_REQUIRE(result.value("shortened").toArray().contains(
+		"channels (analyze_channels)"));
+	BOOST_CHECK(text.contains("\nD7: "));
+	BOOST_CHECK(text.contains("\n[shortened: "));
+	for (const QString &line : text.split('\n'))
+		if (line.startsWith("[shortened") || line.startsWith("[cut"))
+			BOOST_CHECK_MESSAGE(line.endsWith("]"), line.toStdString());
+}
 #endif
 
 /// The body of a skill file, as the prompt serves it.
