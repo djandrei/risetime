@@ -315,6 +315,34 @@ line stays low while the device is off, and a character holds it low for at most
 
 The tools that write files refuse to replace an existing file unless `overwrite` is `true`.
 
+==== Units
+
+Each tool uses the unit that suits its numbers, and a field's name says which: a field ending
+in `_ns`, `_us`, `_ms`, `_hz` or `_percent` is in nanoseconds, microseconds, milliseconds,
+hertz or percent. Times without such an ending count seconds from the start of the capture.
+Two older fields of `analyze_channels` have no ending: `frequency` is in hertz and
+`duty_cycle` is a fraction from 0 to 1 (`measure` gives `duty_cycle_percent`).
+
+[options="header",cols="1,3"]
+|===
+|Unit|Fields
+|ns|`min_pulse_ns` of `measure`.
+|µs|Pulse widths and timing of `measure` (`high_us`, `low_us`, `period_us`,
+`delay_from_reference_us`), the `us` of `analyze_channels`' pulses next to their `samples`,
+and the `min_us` and `max_us` of pulse triggers.
+|ms|Lengths and ranges of captures: `duration_ms`, `timeout_ms`, `start_ms` and `end_ms` of
+every tool that takes a range (and of `verified` in `detect_protocols`), `before_ms`,
+`after_ms`, `trigger_time_ms`, and the `time_ms` of `find_pattern` matches.
+|s|`time` of `get_decoder_rows` rows and of `get_decoder_text` matches (with `find`),
+`first_byte_time` and `last_byte_time` of `get_decoder_text`, and the `time` column of
+`export_decoder_table` without `iso_timestamps`.
+|Hz|`frequency_hz` of `measure`, `frequency` of `analyze_channels`, `samplerate` everywhere.
+|%|`duty_cycle_percent` of `measure`, `error_percent` of `uart_guess`, `progress_percent`.
+|===
+
+Wall-clock times (`created`, `loaded_at`, `closed_at`, `iso_timestamps`) are ISO 8601; analog
+levels are in volts.
+
 === Captures
 
 Capture ids are never used twice on the same computer: they continue across runs of Risetime.

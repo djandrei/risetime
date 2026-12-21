@@ -342,7 +342,8 @@ const vector<Command>& Commands::commands()
 			{"overwrite", "boolean", false, "Replace the file if it exists; "
 				"false if not given.", {}}}},
 		{"get_decoder_rows", "A decoder's annotations, returned in pages: "
-			"sample, time, decoder, row, class, value. Works while the capture "
+			"sample, time (in s from the capture start), decoder, row, "
+			"class, value. Works while the capture "
 			"runs; complete tells whether everything is decoded.", {capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
 			{"offset", "integer", false, "First row to return; 0 if not given.", {}},
@@ -362,7 +363,7 @@ const vector<Command>& Commands::commands()
 			"offset and limit count bytes; pages joined give the whole text. "
 			"Works while the capture runs. With find, returns instead the "
 			"lines that contain it (matches: line number, byte offset of "
-			"the line, time in s, text), for example to learn when the "
+			"the line, time in s from the capture start, text), for example to learn when the "
 			"kernel started.", {capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
 			{"output", "string", false, "Output name; the first output of the "
@@ -441,7 +442,8 @@ const vector<Command>& Commands::commands()
 				"as glitches; pulses of one sample if not given.", {}}}},
 		{"find_pattern", "Where a pattern of logic levels and edges starts in "
 			"a capture, for example where a chip select goes low or a reset "
-			"line rises: the first matches (sample and time) and the total.",
+			"line rises: the first matches (sample, and time_ms from the "
+			"capture start) and the total.",
 			{capture_id,
 			{"conditions", "object", true, "Channel name -> low, high, rising, "
 				"falling or edge; all must hold at once. A level pattern "
