@@ -29,6 +29,8 @@
 #include <QFormLayout>
 #include <QHBoxLayout>
 #include <QHeaderView>
+#include <QJsonDocument>
+#include <QJsonObject>
 #include <QLabel>
 #include <QLineEdit>
 #include <QMessageBox>
@@ -270,6 +272,11 @@ TokenSecretDialog::TokenSecretDialog(const QString &name, const QString &secret,
 	QPushButton *const copy_claude = new QPushButton(
 		tr("Copy Claude Code command"), this);
 	copy_claude->setObjectName("copy_claude");
+	QPushButton *const copy_json = new QPushButton(
+		tr("Copy MCP configuration"), this);
+	copy_json->setObjectName("copy_mcp_json");
+	copy_json->setToolTip(tr("JSON for MCP clients that read an mcpServers "
+		"configuration file, such as VS Code"));
 	QPushButton *const copy_curl = new QPushButton(tr("Copy curl example"), this);
 	copy_curl->setObjectName("copy_curl");
 
@@ -279,6 +286,9 @@ TokenSecretDialog::TokenSecretDialog(const QString &name, const QString &secret,
 	connect(copy_claude, &QPushButton::clicked, this, [secret, port]() {
 		QApplication::clipboard()->setText(claude_command(secret, port));
 	});
+	connect(copy_json, &QPushButton::clicked, this, [secret, port]() {
+		QApplication::clipboard()->setText(mcp_configuration(secret, port));
+	});
 	connect(copy_curl, &QPushButton::clicked, this, [secret, port]() {
 		QApplication::clipboard()->setText(curl_command(secret, port));
 	});
@@ -286,6 +296,7 @@ TokenSecretDialog::TokenSecretDialog(const QString &name, const QString &secret,
 	QHBoxLayout *const copies = new QHBoxLayout();
 	copies->addWidget(copy);
 	copies->addWidget(copy_claude);
+	copies->addWidget(copy_json);
 	copies->addWidget(copy_curl);
 
 	QDialogButtonBox *const buttons = new QDialogButtonBox(
@@ -305,6 +316,18 @@ QString TokenSecretDialog::claude_command(const QString &secret, int port)
 	return QString("claude mcp add --transport http risetime "
 		"http://127.0.0.1:%1/mcp --header \"Authorization: Bearer %2\"")
 		.arg(port).arg(secret);
+}
+
+QString TokenSecretDialog::mcp_configuration(const QString &secret, int port)
+{
+	QJsonObject server;
+	server["type"] = "http";
+	server["url"] = QString("http://127.0.0.1:%1/mcp").arg(port);
+	server["headers"] = QJsonObject({{"Authorization", "Bearer " + secret}});
+	QJsonObject configuration;
+	configuration["mcpServers"] = QJsonObject({{"risetime", server}});
+	return QString::fromUtf8(QJsonDocument(configuration).toJson(
+		QJsonDocument::Indented));
 }
 
 QString TokenSecretDialog::curl_command(const QString &secret, int port)

@@ -45,6 +45,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QClipboard>
 #include <QScreen>
 #include <QStackedWidget>
 #include <QTableWidget>
@@ -1821,8 +1822,22 @@ BOOST_AUTO_TEST_CASE(TokenEditDialogFields)
 	BOOST_CHECK(command.contains("Authorization: Bearer " + secret));
 	BOOST_CHECK(TokenSecretDialog::curl_command(secret, 4711)
 		.contains("Authorization: Bearer " + secret));
+	const QJsonObject configured = QJsonDocument::fromJson(
+		TokenSecretDialog::mcp_configuration(secret, 4711).toUtf8()).object();
+	const QJsonObject server = configured.value("mcpServers").toObject()
+		.value("risetime").toObject();
+	BOOST_CHECK(server.value("type").toString() == "http");
+	BOOST_CHECK(server.value("url").toString() == "http://127.0.0.1:4711/mcp");
+	BOOST_CHECK(server.value("headers").toObject().value("Authorization")
+		.toString() == "Bearer " + secret);
+	BOOST_CHECK_EQUAL(server.size(), 3);
 	TokenSecretDialog shown("test token", secret, 4711);
 	BOOST_CHECK(shown.findChild<QLineEdit*>("secret")->text() == secret);
+	QPushButton *const copy_json = shown.findChild<QPushButton*>("copy_mcp_json");
+	BOOST_REQUIRE(copy_json);
+	copy_json->click();
+	BOOST_CHECK(QApplication::clipboard()->text() ==
+		TokenSecretDialog::mcp_configuration(secret, 4711));
 	save_picture(&shown, "token-secret-dialog.png");
 }
 

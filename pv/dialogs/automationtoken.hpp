@@ -92,6 +92,8 @@ public:
 		QWidget *parent = nullptr);
 
 	static QString claude_command(const QString &secret, int port);
+	/// The common mcpServers configuration of MCP clients, as JSON.
+	static QString mcp_configuration(const QString &secret, int port);
 	static QString curl_command(const QString &secret, int port);
 
 	QString secret() const;

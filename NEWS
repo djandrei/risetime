@@ -46,6 +46,9 @@ Risetime 0.1.0 (unreleased)
    - Progress notifications on MCP tool calls that ask for them, and
      GET /events, a stream of capture and decoder events; app_info reports
      them in features.events. Both need Qt 6.8 (2.9.0).
+   - The token dialog also copies the JSON configuration (mcpServers) that
+     MCP clients such as VS Code read; the manual says where each client
+     takes it.
    - start_capture refuses a device another capture is still recording on,
      and a pulse trigger whose max_us is below its min_us; a refused call
      uses no capture id. CSV exports name their columns after the channels.

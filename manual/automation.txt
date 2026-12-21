@@ -526,13 +526,49 @@ class and message as text.
 
 === Example: an AI tool
 
-Create a token and copy the Claude Code command from the dialog, or give the tool the address of
-the MCP server as a Streamable HTTP server with the header:
+[[automation_clients]]
+==== Connecting a client
+
+An AI tool reaches Risetime as an MCP server over Streamable HTTP at `http://127.0.0.1:47810/mcp`
+(or the port of the settings), sending the token in an `Authorization` header. Create a token;
+its dialog copies what each kind of client needs:
+
+* *Claude Code*: *Copy Claude Code command* gives
 
 	claude mcp add --transport http risetime http://127.0.0.1:47810/mcp \
 	  --header "Authorization: Bearer rt_..."
++
+Run it in a terminal.
+* *Clients that read an `mcpServers` file*: *Copy MCP configuration* gives
++
+----
+{
+    "mcpServers": {
+        "risetime": {
+            "headers": {
+                "Authorization": "Bearer rt_..."
+            },
+            "type": "http",
+            "url": "http://127.0.0.1:47810/mcp"
+        }
+    }
+}
+----
++
+GitHub Copilot in VS Code reads it from `~/.copilot/mcp-config.json`, or from `.mcp.json` in a
+workspace (do not commit a file with a token in it; Copilot also takes `${NAME}` in header
+values, to read the token from an environment variable). Other clients that take this form
+need the same entry in their own file.
+* *Claude Desktop* cannot use Risetime: it reaches remote servers from Anthropic's cloud over
+  public HTTPS, so a server on 127.0.0.1 is out of its reach, and its configuration file takes
+  only local programs.
 
-The tool then lists the commands its token allows as tools.
+These formats were checked against the clients' documentation in December 2026; clients change
+them, so check yours if a configuration is not picked up.
+
+==== A session
+
+The tool lists the commands its token allows as tools.
 
 [[automation_resources]]
 ==== Resources and prompts
