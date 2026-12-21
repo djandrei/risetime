@@ -524,6 +524,38 @@ class and message as text.
 	  -d '{"jsonrpc": "2.0", "id": 4, "method": "save_capture",
 	       "params": {"capture_id": 1, "path": "capture.sr"}}'
 
+[[automation_python]]
+=== Python
+
+The package `python3-risetime` (in the source: `python/`) is a client for the server that needs
+only Python's standard library. It takes the token from its arguments or from the environment
+variables `RISETIME_TOKEN` or `RISETIME_TOKEN_FILE`, and the port from `RISETIME_PORT` (47810 if
+not set):
+
+	import risetime
+
+	client = risetime.Client()
+	device = client.list_devices()["devices"][0]["id"]
+	with client.capture(device_id=device, mode="timed", duration_ms=2000) as capture:
+	    client.wait(capture)
+	    print(client.summarize_capture(capture_id=capture)["text"])
+	    client.save_capture(capture_id=capture, path="capture.sr")
+
+* Every command is a method of the client (`client.start_capture(...)`) or
+  `client.call("start_capture", ...)`; it returns the result as a dictionary.
+* Errors raise subclasses of `risetime.RisetimeError` named after the error classes:
+  `InvalidRequest`, `DeviceMissing`, `DeviceError`, `OutOfMemory`, `LoadFailed`,
+  `ExportFailed`, `Forbidden`; a refused token raises `Unauthorized`. Each carries `message`,
+  `error_class` and `code`.
+* `client.capture(...)` takes the arguments of `start_capture` and closes the capture when the
+  block ends, also on an error, unless it was closed already.
+* `client.wait(capture_id, until="ended")` calls `wait_capture` until the capture has ended (or,
+  with `until="triggered"`, its trigger has fired); `timeout` in seconds raises `TimeoutError`.
+* `client.events()` yields the events of <<automation_events,Events and progress>> as
+  `(type, data)` pairs; it raises `EventsUnavailable` on a program without events.
+* Connecting checks that the server's interface has major version 2 and raises
+  `InterfaceMismatch` otherwise. `client.info` holds the `app_info` of the server.
+
 === Example: an AI tool
 
 [[automation_clients]]

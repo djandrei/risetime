@@ -5,6 +5,8 @@
 risetime
 risetime-test
 librisetime.so
+# The Python package, not the program.
+!/python/src/risetime/
 
 # CMake cruft
 /*.cmake

@@ -1,0 +1,32 @@
+risetime: a Python client for Risetime's automation server
+==========================================================
+
+Risetime, the logic analyzer program, runs a JSON-RPC server on 127.0.0.1
+(port 47810 unless set otherwise) while it runs. This package calls it from
+Python with the standard library only.
+
+    import risetime
+
+    client = risetime.Client()          # RISETIME_TOKEN or RISETIME_TOKEN_FILE
+    device = client.list_devices()["devices"][0]["id"]
+    with client.capture(device_id=device, mode="timed", duration_ms=2000) as capture:
+        client.wait(capture)
+        print(client.summarize_capture(capture_id=capture)["text"])
+
+Every command of the server is a method (client.start_capture(...)) or
+client.call("start_capture", ...). Errors raise subclasses of
+risetime.RisetimeError named after the server's error classes: InvalidRequest,
+DeviceMissing, DeviceError, OutOfMemory, LoadFailed, ExportFailed, Forbidden,
+and Unauthorized for a token the server refuses.
+
+client.events() yields the server's events (capture_started, capture_state,
+decoder_output, capture_closed) as (type, data) pairs, when the program was
+built with Qt 6.8 or later.
+
+A token comes from Risetime (Settings, Automation, New token) or from
+"risetime --create-token NAME". The commands are described in the automation
+chapter of the Risetime manual.
+
+The tests start a built Risetime:
+
+    RISETIME_BINARY=/path/to/risetime python3 -m unittest discover -s tests

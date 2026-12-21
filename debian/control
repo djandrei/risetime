@@ -3,6 +3,10 @@ Section: electronics
 Priority: optional
 Maintainer: Andrei Dimitrief-Jianu <andrei.dimitrief.jianu@gmail.com>
 Build-Depends: debhelper-compat (= 13),
+               dh-sequence-python3,
+               python3-all,
+               pybuild-plugin-pyproject,
+               python3-setuptools,
                cmake,
                pkgconf,
                qt6-base-dev,
@@ -40,3 +44,16 @@ Description: logic analyzer and oscilloscope program with an automation server
  loopback address, with access tokens) lets scripts and AI agents capture,
  find a UART and read decoded data such as a boot log, while the person at
  the computer sees it in the Terminal View.
+
+Package: python3-risetime
+Section: python
+Architecture: all
+Depends: ${python3:Depends}, ${misc:Depends}
+Suggests: risetime
+Description: Python client for the Risetime automation server
+ Risetime is a logic analyzer and oscilloscope program whose automation
+ server answers JSON-RPC requests on the loopback address. This package is a
+ client for it that needs only the Python standard library: each command is a
+ method, errors are exceptions named after the server's error classes, a
+ context manager closes the captures it starts, and a generator reads the
+ server's capture events.

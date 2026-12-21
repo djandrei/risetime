@@ -49,6 +49,9 @@ Risetime 0.1.0 (unreleased)
    - The token dialog also copies the JSON configuration (mcpServers) that
      MCP clients such as VS Code read; the manual says where each client
      takes it.
+   - python3-risetime: a Python client for the automation server using only
+     the standard library, with exceptions per error class, a capture
+     context manager, wait() and events().
    - start_capture refuses a device another capture is still recording on,
      and a pulse trigger whose max_us is below its min_us; a refused call
      uses no capture id. CSV exports name their columns after the channels.

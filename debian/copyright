@@ -10,6 +10,10 @@ Copyright: 2012-2024 The PulseView contributors (Joel Holdsworth, Soeren Apel,
            2026 Andrei Dimitrief-Jianu
 License: GPL-3+
 
+Files: python/*
+Copyright: 2026 Andrei Dimitrief-Jianu
+License: GPL-3+
+
 Files: third_party/dsl/*
 Copyright: DreamSourceLab and the libsigrok contributors (see the individual files)
 License: GPL-3+
