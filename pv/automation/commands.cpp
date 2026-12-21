@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.11.1";
+const char *const InterfaceVersion = "2.12.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -419,9 +419,10 @@ const vector<Command>& Commands::commands()
 				"edges; warnings per decoded byte, word, bit or frame lower "
 				"the confidence, none raise it. True if not given.", {}}}},
 		{"measure", "Timing of logic channels and levels of analog channels "
-			"in a capture: per logic channel the frequency, period, duty cycle, "
-			"high and low pulse widths (count, min, max, mean, standard "
-			"deviation), edge counts and glitches; with reference_channel, "
+			"in a capture: per logic channel whether it is periodic, and then "
+			"its frequency, period and duty cycle (null otherwise), the share "
+			"of time high, high and low pulse widths (count, min, max, mean, "
+			"standard deviation), edge counts and glitches; with reference_channel, "
 			"the delay from each edge of the reference to the next edge of the "
 			"channel (setup, hold, skew). Per analog channel min, max, "
 			"peak-to-peak, mean, RMS and frequency. Times are in microseconds.",
@@ -4290,6 +4291,7 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 		uint64_t rising = 0, falling = 0, high = 0, glitches = 0;
 		uint64_t first_rise = 0, last_rise = 0;
 		vector<uint64_t> highs, lows;
+		vector<uint64_t> widths; ///< The complete pulses in order.
 		bool level = list.initial_level;
 		uint64_t from = list.start;
 		for (size_t i = 0; i < list.edges.size(); i++) {
@@ -4298,6 +4300,7 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 				high += edge - from;
 			if (i > 0) {
 				(level ? highs : lows).push_back(edge - from);
+				widths.push_back(edge - from);
 				if (edge - from < glitch_samples)
 					glitches++;
 			}
@@ -4321,7 +4324,12 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 		entry["high_us"] = width_statistics(highs, samplerate);
 		entry["low_us"] = width_statistics(lows, samplerate);
 		entry["glitches"] = (double)glitches;
-		if (rising >= 2) {
+		// Frequency, period and duty cycle mean something only for a signal
+		// that repeats with one period; the mean edge rate of a UART would
+		// read like a clock. The rule is that of analyze_channels.
+		const bool repeats = periodic(widths);
+		entry["periodic"] = repeats;
+		if (repeats && (rising >= 2)) {
 			const double period = (double)(last_rise - first_rise) / (rising - 1);
 			entry["frequency_hz"] = samplerate / period;
 			entry["period_us"] = period * us;
@@ -4329,7 +4337,7 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 			entry["frequency_hz"] = QJsonValue();
 			entry["period_us"] = QJsonValue();
 		}
-		if (!highs.empty() && !lows.empty()) {
+		if (repeats && !highs.empty() && !lows.empty()) {
 			const double mean_high = entry["high_us"].toObject().value("mean").toDouble();
 			const double mean_low = entry["low_us"].toObject().value("mean").toDouble();
 			entry["duty_cycle_percent"] = 100 * mean_high / (mean_high + mean_low);
@@ -4488,16 +4496,10 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 	if (!error.error_class.isEmpty())
 		return QJsonValue();
 
-	// Periodic: every high and every low pulse alike, within 5 %.
+	// Periodic as measure decides it, with a frequency to show.
 	const auto periodic_timing = [](const QJsonObject &measured) {
-		for (const char *key : {"high_us", "low_us"}) {
-			const QJsonObject widths = measured.value(key).toObject();
-			if ((widths.value("count").toDouble() < 2) ||
-				(widths.value("stddev").toDouble() >
-					0.05 * widths.value("mean").toDouble()))
-				return false;
-		}
-		return true;
+		return measured.value("periodic").toBool() &&
+			measured.value("frequency_hz").isDouble();
 	};
 
 	QJsonArray channel_data;

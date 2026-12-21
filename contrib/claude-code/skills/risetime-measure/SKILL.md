@@ -8,7 +8,9 @@ description: Measure a signal in a Risetime capture - frequency, period, duty cy
 1. Take the `capture_id` and `channel` the user named; `list_captures` and
    `summarize_capture` show what is there if they did not.
 2. `measure` with `channels` set to the channel (and others to compare). Read:
-   - `frequency_hz`, `period_us` and `duty_cycle_percent` for clocks and PWM;
+   - `periodic` first: only a signal that repeats with one period (a clock, PWM) has
+     `frequency_hz`, `period_us` and `duty_cycle_percent`; they are null for data lines such
+     as a UART, whose `high_fraction` (share of time high) and pulse widths still apply;
    - `high_us` and `low_us` (`min`, `max`, `mean`, `stddev`) for pulse widths and jitter;
    - `glitches`, with `min_pulse_ns` set to the shortest pulse that is valid;
    - with `reference_channel`, `delay_from_reference_us`: skew, setup and hold times;

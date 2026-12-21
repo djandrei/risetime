@@ -3375,7 +3375,22 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK_EQUAL(delay.value("count").toDouble(), 400);
 	BOOST_CHECK(delay.value("reference_channel").toString() == "D0");
 	BOOST_CHECK_EQUAL(channels[2].toObject().value("glitches").toDouble(), 5);
+	// Five pulses 2 ms apart repeat with one period.
+	BOOST_CHECK(channels[2].toObject().value("periodic").toBool());
 	BOOST_CHECK(channels[2].toObject().value("frequency_hz").isDouble());
+	BOOST_CHECK(clock.value("periodic").toBool());
+
+	// A UART is not periodic: no frequency, period or duty cycle, only the
+	// share of time high and the pulse widths.
+	const QJsonObject uart = run("measure", {{"capture_id", id},
+		{"channels", QJsonArray({"D3"})}}).value("channels").toArray()[0].toObject();
+	BOOST_CHECK(uart.value("periodic").isBool());
+	BOOST_CHECK(!uart.value("periodic").toBool());
+	BOOST_CHECK(uart.value("frequency_hz").isNull());
+	BOOST_CHECK(uart.value("period_us").isNull());
+	BOOST_CHECK(uart.value("duty_cycle_percent").isNull());
+	BOOST_CHECK_GT(uart.value("high_fraction").toDouble(), 0.5);
+	BOOST_CHECK_GT(uart.value("high_us").toObject().value("count").toDouble(), 10);
 
 	// A range: 10 periods.
 	result = run("measure", {{"capture_id", id}, {"channels", QJsonArray({"D0"})},

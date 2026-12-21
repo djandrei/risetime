@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.11.1. Version 2.11.0 listed every channel in the summary's protocols
+interface version is 2.12.0. Version 2.11.1 had no `periodic` in `measure`, and gave
+`frequency_hz`, `period_us` and `duty_cycle_percent` for any logic channel with enough edges,
+also for data lines, where they were the mean edge rate. Version 2.11.0 listed every channel in the summary's protocols
 line, kept analog channels before busy logic channels and the decoders' counts per class
 before channels when shortening, and could end its text in the middle of a line. Version 2.10.0 gave, in `summarize_capture`, the protocols of the
 last `detect_protocols` call without saying what that call covered or whether it verified them,
@@ -458,8 +460,14 @@ lists every installed decoder with its channels and options, for decoders this d
 microseconds and come from the edges in the range (at most 1 000 000 per channel; `truncated`
 says when there were more):
 
-* `frequency_hz` and `period_us` from the first to the last rising edge; `duty_cycle_percent`
-  from the mean high and low pulse; `high_fraction`, the share of the range spent high;
+* `periodic`: whether the signal repeats with one period, by the rule `analyze_channels` uses
+  (at least 4 high-and-low pairs, nearly all within 5 % of the median pair, so a clock needs
+  8 edges or more in the range);
+* for periodic signals only, `frequency_hz` and `period_us` from the first to the last rising
+  edge, and `duty_cycle_percent` from the mean high and low pulse; all three are null for data
+  lines such as a UART, where they would be the mean edge rate;
+* `high_fraction`, the share of the range spent high, for every signal: on a periodic signal it
+  is close to the duty cycle, on a data line it says how long the line rests at each level;
 * `high_us` and `low_us`: count, shortest, longest, mean and standard deviation of the whole
   pulses;
 * `glitches`: pulses shorter than `min_pulse_ns` (pulses of a single sample if not given);
