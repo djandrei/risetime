@@ -17,7 +17,9 @@
 
 #include "requesthandler.hpp"
 
+#include <QDateTime>
 #include <QDebug>
+#include <QElapsedTimer>
 #include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
@@ -47,6 +49,8 @@ static const int ToolListLifetime = 3600000;
 const quint16 DefaultPort = 47810;
 
 const qint64 RequestHandler::MaxBodySize = 1024 * 1024;
+const int RequestHandler::MaxEventStreams = 8;
+const int RequestHandler::KeepAliveInterval = 15000;
 
 static const int ParseError = -32700;
 static const int InvalidRequest = -32600;
@@ -142,12 +146,36 @@ static QJsonObject rpc_result(const QJsonValue &id, const QJsonValue &result)
 	return response;
 }
 
+/// One server-sent event.
+static QByteArray sse(const QByteArray &type, const QByteArray &data)
+{
+	return "event: " + type + "\ndata: " + data + "\n\n";
+}
+
+static QByteArray sse(const QByteArray &type, const QJsonObject &data)
+{
+	return sse(type, QJsonDocument(data).toJson(QJsonDocument::Compact));
+}
+
 RequestHandler::RequestHandler(Commands &commands, TokenStore &tokens,
 	quint16 port) :
 	commands_(commands),
 	tokens_(tokens),
 	port_(port)
 {
+	QObject::connect(&commands_, &Commands::automation_event, &context_,
+		[this](const QString &type, const QJsonObject &data) {
+			publish(type, data);
+		});
+
+	keep_alive_.setInterval(KeepAliveInterval);
+	QObject::connect(&keep_alive_, &QTimer::timeout, &context_, [this]() {
+		prune_events();
+		for (const EventStream &stream : event_streams_)
+			stream.sink->write(": keep-alive\n\n");
+		if (event_streams_.empty())
+			keep_alive_.stop();
+	});
 }
 
 void RequestHandler::set_port(quint16 port)
@@ -170,9 +198,18 @@ bool RequestHandler::rejected(const HttpRequest &request,
 		return true;
 	}
 
-	if ((request.path != "/rpc") && (request.path != "/mcp")) {
+	if ((request.path != "/rpc") && (request.path != "/mcp") &&
+		(request.path != "/events")) {
 		response = plain(404, "Not found.");
 		return true;
+	}
+
+	if (request.path == "/events") {
+		if (request.method != "GET") {
+			response = plain(405, "Only GET is supported.");
+			return true;
+		}
+		return false;
 	}
 
 	if (request.method != "POST") {
@@ -207,6 +244,7 @@ bool RequestHandler::authenticate(const HttpRequest &request, Caller &caller,
 	TokenInfo info;
 	const TokenStore::Check result = tokens_.check(secret, info);
 	if (result == TokenStore::Check::Valid) {
+		caller.token_id = info.id;
 		caller.name = info.name;
 		caller.scopes = info.scopes;
 		caller.folder = info.folder;
@@ -234,6 +272,9 @@ HttpResponse RequestHandler::handle(const HttpRequest &request)
 	if (!authenticate(request, caller, response))
 		return response;
 
+	if (request.path == "/events")
+		return plain(404, "Events need a server that can stream replies.");
+
 	QJsonObject reply;
 	bool respond = true;
 	int status = 200;
@@ -260,6 +301,100 @@ HttpResponse RequestHandler::handle(const HttpRequest &request)
 
 	return {status, "application/json",
 		QJsonDocument(reply).toJson(QJsonDocument::Compact)};
+}
+
+void RequestHandler::handle(const HttpRequest &request,
+	const std::shared_ptr<StreamSink> &sink)
+{
+	if (request.path == "/events") {
+		open_events(request, sink);
+		return;
+	}
+
+	Streaming streaming;
+	streaming.sink = sink;
+	streaming.accepts_events = request.headers.value("accept").toLower()
+		.contains("text/event-stream");
+
+	// Requests handled while a command waits set and restore their own.
+	Streaming *const previous = streaming_;
+	streaming_ = &streaming;
+	const HttpResponse response = handle(request);
+	streaming_ = previous;
+
+	if (!streaming.begun) {
+		sink->respond(response);
+		return;
+	}
+
+	sink->write(sse("message", response.body));
+	sink->end();
+}
+
+void RequestHandler::open_events(const HttpRequest &request,
+	const std::shared_ptr<StreamSink> &sink)
+{
+	HttpResponse response;
+	if (rejected(request, response)) {
+		sink->respond(response);
+		return;
+	}
+
+	Caller caller;
+	if (!authenticate(request, caller, response)) {
+		sink->respond(response);
+		return;
+	}
+
+	if (!caller.has_scope(ScopeRead)) {
+		sink->respond(plain(403, "The token does not have the scope read "
+			"that events need."));
+		return;
+	}
+
+	prune_events();
+	int open = 0;
+	for (const EventStream &stream : event_streams_)
+		if (stream.token_id == caller.token_id)
+			open++;
+	if (open >= MaxEventStreams) {
+		sink->respond({429, "text/plain", QString("The token already has %1 "
+			"open event streams; close one first.").arg(MaxEventStreams)
+			.toUtf8(), {}});
+		return;
+	}
+
+	qInfo().noquote() << "Automation:" << caller.name << "opens an event stream";
+	sink->begin("text/event-stream");
+	QJsonObject ready;
+	ready["interface_version"] = InterfaceVersion;
+	ready["time"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+	sink->write(sse("ready", ready));
+	event_streams_.push_back({sink, caller.token_id});
+	if (!keep_alive_.isActive())
+		keep_alive_.start();
+}
+
+void RequestHandler::publish(const QString &type, const QJsonObject &data)
+{
+	prune_events();
+	if (event_streams_.empty())
+		return;
+
+	QJsonObject event = data;
+	event["time"] = QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs);
+	const QByteArray text = sse(type.toUtf8(), event);
+	// Every token with the read scope may see every capture.
+	for (const EventStream &stream : event_streams_)
+		stream.sink->write(text);
+}
+
+void RequestHandler::prune_events()
+{
+	event_streams_.erase(std::remove_if(event_streams_.begin(),
+		event_streams_.end(), [](const EventStream &stream) {
+			return stream.sink->closed();
+		}), event_streams_.end());
 }
 
 QJsonObject RequestHandler::handle_rpc(const QJsonObject &message,
@@ -342,9 +477,52 @@ QJsonObject RequestHandler::call_tool(const QJsonValue &id,
 
 	qInfo().noquote() << "Automation:" << caller.name << "runs" << name;
 
+	// A client that asks for progress and accepts an event stream gets
+	// notifications/progress while the tool waits, then the result.
+	Commands::ProgressReporter reporter;
+	const QJsonValue progress_token =
+		params.value("_meta").toObject().value("progressToken");
+	Streaming *const streaming = streaming_;
+	if (streaming && streaming->accepts_events && !id.isUndefined() &&
+		(progress_token.isString() || progress_token.isDouble())) {
+		const std::shared_ptr<StreamSink> sink = streaming->sink;
+		const std::shared_ptr<double> last = std::make_shared<double>(0);
+		const std::shared_ptr<QElapsedTimer> clock =
+			std::make_shared<QElapsedTimer>();
+		clock->start();
+		reporter = [streaming, sink, progress_token, last, clock](
+			const Commands::Progress &progress) {
+			// Progress must grow; without a count, the seconds waited.
+			const double value = (progress.progress >= 0) ? progress.progress :
+				clock->elapsed() / 1000.0;
+			if (value <= *last)
+				return;
+			*last = value;
+			if (!streaming->begun) {
+				sink->begin("text/event-stream");
+				streaming->begun = true;
+			}
+			QJsonObject notification_params;
+			notification_params["progressToken"] = progress_token;
+			notification_params["progress"] = value;
+			if (progress.total > 0)
+				notification_params["total"] = progress.total;
+			if (!progress.message.isEmpty())
+				notification_params["message"] = progress.message;
+			QJsonObject notification;
+			notification["jsonrpc"] = "2.0";
+			notification["method"] = "notifications/progress";
+			notification["params"] = notification_params;
+			sink->write(sse("message", notification));
+		};
+	}
+
+	const Commands::ProgressReporter previous =
+		commands_.set_progress_reporter(reporter);
 	CommandError error;
 	const QJsonValue value = commands_.execute(name,
 		params.value("arguments").toObject(), error, caller);
+	commands_.set_progress_reporter(previous);
 
 	QJsonObject text;
 	text["type"] = "text";

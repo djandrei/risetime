@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.8.0. Version 2.7.0 had no MCP resources and prompts. Version 2.6.0 had
+interface version is 2.9.0. Version 2.8.0 had no progress notifications, no `/events` and no
+`features` in `app_info`. Version 2.7.0 had no MCP resources and prompts. Version 2.6.0 had
 no `measure`, `find_pattern` and `summarize_capture`. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
 Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
@@ -119,6 +120,8 @@ lists it as _this run only_. Add Qt's `offscreen` platform plugin to run without
 * It cannot install or enable extensions and cannot add decoder search paths.
 * Each request is logged with the name of its token and the command; a refused token is logged
   with its first characters only.
+* `/rpc` and `/mcp` accept only `POST`; `/events` accepts only `GET`, with the same token and
+  header checks.
 
 A token is a password: anyone who has it can do what it allows, as you.
 
@@ -407,6 +410,42 @@ channels without edges in one line; and the first and last part of each decoder'
 stays within `max_chars` (4000 if not given): the decoded text is left out first, then the
 lists of channels, decoders and protocols are shortened to their first lines. `shortened` names
 what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full.
+
+[[automation_events]]
+=== Events and progress
+
+A program can be told what happens instead of asking again and again. Both need a build with Qt
+6.8 or later; `app_info` says whether the running program has them in `features.events`.
+
+*Progress.* An MCP `tools/call` request that carries `params._meta.progressToken` and whose
+`Accept` header names `text/event-stream` may be answered with an event stream: while the tool
+waits (`wait_capture`, `load_capture`, `export_decoder_table`, and the tools that wait for a
+decoder), it sends `notifications/progress` about four times a second, then the result as the
+last event. `progress` counts samples (with `total` when known) or, while nothing can be counted,
+such as a trigger that has not fired, the seconds waited; `message` says what it waits for. A
+tool that ends before the first notification answers with plain JSON, as do requests without a
+progress token.
+
+*Events.* `GET /events` with the token in the `Authorization` header answers with an event
+stream (`text/event-stream`) that stays open. It needs the `read` scope. Each event has a type
+and a JSON object with `capture_id` and `time`:
+
+[options="header",cols="1,3"]
+|===
+|Event|When and what
+|`ready`|First, when the stream opens: `interface_version`.
+|`capture_started`|A capture was started or loaded: `mode`, `owner`.
+|`capture_state`|Its state changed or its trigger fired: `state`, `end_reason` once it ended,
+`samples`, `trigger_state` in mode triggered.
+|`decoder_output`|A decoder produced annotations, at most four times a second per decoder:
+`decoder_id`, `decoded_samples`.
+|`capture_closed`|It was closed: `closed_by`.
+|===
+
+Every capture is reported, whoever started it. Idle streams get a comment line every 15 seconds.
+A token can have 8 streams open at once; a further one is refused with 429.
+
+	curl -N -H "Authorization: Bearer rt_..." http://127.0.0.1:47810/events
 
 === The window
 

@@ -26,6 +26,7 @@
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
+#include <QTimer>
 #include <QFile>
 #include <QFileInfo>
 #include <QJsonArray>
@@ -85,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.8.0";
+const char *const InterfaceVersion = "2.9.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -803,21 +804,101 @@ bool Commands::resolve_path(const QString &path, PathUse use, bool overwrite,
 	return true;
 }
 
-bool Commands::wait_until(const std::function<bool ()> &condition,
-	int timeout_ms)
+const int Commands::ProgressInterval = 250;
+
+Commands::ProgressReporter Commands::set_progress_reporter(
+	const ProgressReporter &reporter)
 {
-	QElapsedTimer timer;
+	const ProgressReporter previous = progress_reporter_;
+	progress_reporter_ = reporter;
+	return previous;
+}
+
+bool Commands::wait_until(const std::function<bool ()> &condition,
+	int timeout_ms, const std::function<Progress ()> &progress) const
+{
+	QElapsedTimer timer, reported;
 	timer.start();
+	reported.start();
 
 	while (!condition()) {
 		if (timer.elapsed() > timeout_ms)
 			return false;
+
+		// The reporter is read each time: requests handled meanwhile set
+		// and restore their own.
+		if (progress_reporter_ && (reported.elapsed() >= ProgressInterval)) {
+			reported.restart();
+			progress_reporter_(progress ? progress() : Progress());
+		}
 
 		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
 		QThread::msleep(2);
 	}
 
 	return true;
+}
+
+QJsonObject Commands::state_event(int id) const
+{
+	QJsonObject event;
+	event["capture_id"] = id;
+	const auto entry = captures_.find(id);
+	if (entry == captures_.end())
+		return event;
+	const Capture &capture = entry->second;
+	event["state"] = state(capture);
+	if (state(capture) == "ended")
+		event["end_reason"] = end_reason(capture);
+	if (capture.session)
+		event["samples"] = (double)sample_count(*capture.session);
+	QString trigger_state;
+	double trigger_ms = -1;
+	uint64_t expected = 0, done = 0;
+	if (trigger_progress(capture, trigger_state, trigger_ms, expected, done))
+		event["trigger_state"] = trigger_state;
+	return event;
+}
+
+void Commands::watch_decoder(const shared_ptr<data::DecodeSignal> &signal)
+{
+#ifdef ENABLE_DECODE
+	struct Throttle
+	{
+		QElapsedTimer last;
+		bool pending = false;
+	};
+	const shared_ptr<Throttle> throttle = std::make_shared<Throttle>();
+	const data::DecodeSignal *const watched = signal.get();
+
+	const auto send = [this, throttle, watched]() {
+		throttle->pending = false;
+		throttle->last.restart();
+		for (const auto &capture : captures_)
+			for (const auto &decoder : capture.second.decoders)
+				if (decoder.second.get() == watched) {
+					QJsonObject event;
+					event["capture_id"] = capture.first;
+					event["decoder_id"] = decoder.first;
+					event["decoded_samples"] = (double)
+						decoder.second->get_decoded_sample_count(0, false);
+					Q_EMIT automation_event("decoder_output", event);
+					return;
+				}
+	};
+
+	connect(signal.get(), &data::DecodeSignal::new_annotations, this,
+		[this, throttle, send]() {
+			if (throttle->pending)
+				return;
+			throttle->pending = true;
+			const qint64 since = throttle->last.isValid() ?
+				throttle->last.elapsed() : 250;
+			QTimer::singleShot(std::max<qint64>(0, 250 - since), this, send);
+		});
+#else
+	(void)signal;
+#endif
 }
 
 uint64_t Commands::sample_count(const Session &session)
@@ -902,8 +983,10 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 	const std::weak_ptr<Session> weak_session = session;
 	connect(session.get(), &Session::capture_state_changed, this,
 		[this, id, end, weak_session](int state) {
-			if (state != Session::Stopped)
+			if (state != Session::Stopped) {
+				Q_EMIT automation_event("capture_state", state_event(id));
 				return;
+			}
 			const shared_ptr<Session> stopped = weak_session.lock();
 			end->ended = true;
 			end->ended_at = QDateTime::currentDateTimeUtc();
@@ -916,6 +999,11 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 						soft.after;
 			}
 			save_on_end(id);
+			Q_EMIT automation_event("capture_state", state_event(id));
+		});
+	connect(session.get(), &Session::trigger_event, this,
+		[this, id](int, util::Timestamp) {
+			Q_EMIT automation_event("capture_state", state_event(id));
 		});
 
 	QSettings().setValue(NextCaptureIdKey, next_capture_id_);
@@ -923,6 +1011,12 @@ int Commands::register_capture(const shared_ptr<Session> &session,
 
 	if (caller_.restricted)
 		session->set_automation_owner(caller_.name);
+
+	QJsonObject event;
+	event["capture_id"] = id;
+	event["mode"] = mode;
+	event["owner"] = capture.owner;
+	Q_EMIT automation_event("capture_started", event);
 
 	return id;
 }
@@ -1181,6 +1275,11 @@ void Commands::close_record(int id, Capture &capture, const QString &closed_by)
 	capture.session->set_automation_owner(QString());
 	capture.session.reset();
 	capture.decoders.clear();
+
+	QJsonObject event;
+	event["capture_id"] = id;
+	event["closed_by"] = closed_by;
+	Q_EMIT automation_event("capture_closed", event);
 }
 
 static bool store(Session &session, DeviceManager &device_manager,
@@ -1325,6 +1424,7 @@ QJsonValue Commands::app_info(const QJsonObject &parameters,
 	result["interface_version"] = InterfaceVersion;
 	result["instance_id"] = instance_id_;
 	result["first_capture_id"] = first_capture_id_;
+	result["features"] = QJsonObject({{"events", RISETIME_AUTOMATION_EVENTS != 0}});
 	return result;
 }
 
@@ -1924,6 +2024,22 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 	}
 
 	const Capture snapshot = *capture;
+	const auto progress = [&]() {
+		Progress now;
+		QString state;
+		double unused_ms = -1;
+		uint64_t now_expected = snapshot.requested_samples,
+			now_done = sample_count(*snapshot.session);
+		if (trigger_progress(snapshot, state, unused_ms, now_expected, now_done) &&
+			(state == "armed")) {
+			now.message = "armed, waiting for the trigger";
+			return now; // counted in time
+		}
+		now.progress = (double)now_done;
+		now.total = (double)now_expected;
+		now.message = QString("%1 samples").arg(now_done);
+		return now;
+	};
 	const bool finished = wait_until([&]() {
 		if (capture_finished(snapshot))
 			return true;
@@ -1935,7 +2051,7 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 		trigger_progress(snapshot, state, unused_ms, unused_expected,
 			unused_done);
 		return state != "armed";
-	}, timeout) && capture_finished(snapshot);
+	}, timeout, progress) && capture_finished(snapshot);
 
 	const QString message = capture_error(snapshot);
 	if (!message.isEmpty()) {
@@ -2119,7 +2235,8 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 	captures_[id].session->set_name(QFileInfo(path).fileName());
 
 	run_capture(captures_[id]);
-	wait_until([&]() { return capture_finished(capture); }, DecodeWaitTimeout);
+	wait_until([&]() { return capture_finished(capture); }, DecodeWaitTimeout,
+		[]() { Progress loading; loading.message = "loading"; return loading; });
 	session->stop_capture();
 	QCoreApplication::processEvents();
 
@@ -2444,6 +2561,7 @@ QJsonArray Commands::register_restored_decoders(Capture &capture)
 
 		const int id = capture.next_decoder_id++;
 		capture.decoders[id] = signal;
+		watch_decoder(signal);
 		QJsonObject &recorded = capture.decoder_settings[id];
 		recorded["decoder"] = stack.first().toObject().value("decoder");
 		recorded["stack"] = stack;
@@ -2607,6 +2725,7 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 		signal->stack_decoder(decoder, false);
 		id = capture->next_decoder_id++;
 		capture->decoders[id] = signal;
+		watch_decoder(signal);
 	}
 
 	const shared_ptr<data::decode::Decoder> instance = signal->decoder_stack().back();
@@ -2709,7 +2828,13 @@ QJsonValue Commands::export_decoder_table(const QJsonObject &parameters,
 	const bool decoded = wait_until([&]() {
 		return !signal->get_error_message().isEmpty() ||
 			(signal->get_decoded_sample_count(0, false) >= (int64_t)total);
-	}, DecodeWaitTimeout);
+	}, DecodeWaitTimeout, [&]() {
+		Progress decoding;
+		decoding.progress = (double)signal->get_decoded_sample_count(0, false);
+		decoding.total = (double)total;
+		decoding.message = "decoding";
+		return decoding;
+	});
 
 	if (!signal->get_error_message().isEmpty() || !decoded) {
 		fail(error, ErrorExportFailed, decoded ?
@@ -2849,7 +2974,13 @@ bool Commands::wait_for_decoder(const Capture &capture,
 	const bool ended = capture_finished(capture);
 	if (ended && !wait_until([&]() {
 		return !signal->get_error_message().isEmpty() || decoded_all();
-	}, DecodeWaitTimeout))
+	}, DecodeWaitTimeout, [&]() {
+		Progress decoding;
+		decoding.progress = (double)signal->get_decoded_sample_count(0, false);
+		decoding.total = (double)sample_count(*capture.session);
+		decoding.message = "decoding";
+		return decoding;
+	}))
 		return fail(error, ErrorExportFailed,
 			tr("The decoder did not finish in time."));
 

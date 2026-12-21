@@ -43,6 +43,14 @@ class DecodeSignal;
 
 namespace automation {
 
+/// Whether the server can stream replies, for MCP progress and /events:
+/// QHttpServerResponder's chunked writing arrived in Qt 6.8.
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+#define RISETIME_AUTOMATION_EVENTS 1
+#else
+#define RISETIME_AUTOMATION_EVENTS 0
+#endif
+
 extern const char *const InterfaceVersion;
 
 extern const char *const ErrorInvalidRequest;
@@ -60,6 +68,7 @@ extern const char *const ErrorForbidden;
  */
 struct Caller
 {
+	QString token_id; ///< Empty for an unrestricted caller.
 	QString name;
 	QStringList scopes;
 	QString folder;
@@ -160,6 +169,27 @@ public:
 	QJsonValue execute(const QString &name, const QJsonObject &parameters,
 		CommandError &error, const Caller &caller);
 
+	/// Progress of a command that waits. progress < 0: nothing countable;
+	/// the reporter then counts time. total 0: unknown.
+	struct Progress
+	{
+		double progress = -1;
+		double total = 0;
+		QString message;
+	};
+	typedef std::function<void (const Progress&)> ProgressReporter;
+	/// Called about every ProgressInterval ms while a command waits; returns
+	/// the reporter it replaces.
+	ProgressReporter set_progress_reporter(const ProgressReporter &reporter);
+	static const int ProgressInterval;
+
+Q_SIGNALS:
+	/**
+	 * Something happened to a capture: capture_started, capture_state,
+	 * capture_closed or decoder_output. data holds capture_id.
+	 */
+	void automation_event(const QString &type, const QJsonObject &data);
+
 private:
 	/// What is known about how a capture ended; shared with the handler of
 	/// the session's state changes.
@@ -243,7 +273,14 @@ private:
 	/// ended without being saved. how: what closes it.
 	void log_if_lost(int id, const Capture &capture, const QString &how) const;
 	void session_closing(std::shared_ptr<Session> session);
-	static bool wait_until(const std::function<bool ()> &condition, int timeout_ms);
+	/// Handles events until condition holds or timeout_ms passes, reporting
+	/// progress (as progress() gives it, if given) to the progress reporter.
+	bool wait_until(const std::function<bool ()> &condition, int timeout_ms,
+		const std::function<Progress ()> &progress = std::function<Progress ()>()) const;
+	/// Sends decoder_output events for a decoder, at most 4 a second.
+	void watch_decoder(const std::shared_ptr<data::DecodeSignal> &signal);
+	/// The capture_state event of a capture.
+	QJsonObject state_event(int id) const;
 	static uint64_t sample_count(const Session &session);
 	/// Samples the session holds: fewer than sample_count() while a ring
 	/// buffer drops the oldest ones.
@@ -315,6 +352,7 @@ private:
 	std::map<QString, Handler> handlers_;
 	std::map<int, Capture> captures_;
 	Caller caller_;
+	ProgressReporter progress_reporter_;
 	QString instance_id_;
 	int first_capture_id_;
 	int next_capture_id_;

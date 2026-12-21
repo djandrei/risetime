@@ -20,8 +20,11 @@
 #include <QHostAddress>
 #include <QHttpServer>
 #include <QHttpServerRequest>
+#include <QHttpServerResponder>
 #include <QHttpServerResponse>
+#include <QPointer>
 #include <QTcpServer>
+#include <QTcpSocket>
 
 #include "tokenstore.hpp"
 
@@ -46,6 +49,80 @@ static QString method_name(QHttpServerRequest::Method method)
 	}
 }
 
+static HttpRequest convert(const QHttpServerRequest &request)
+{
+	HttpRequest converted;
+	converted.method = method_name(request.method());
+	converted.path = request.url().path();
+	converted.body = request.body();
+#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
+	// Since Qt 6.8 headers() returns QHttpHeaders instead of a list of pairs.
+	for (const auto &header : request.headers().toListOfPairs())
+#else
+	for (const auto &header : request.headers())
+#endif
+		converted.headers[header.first.toLower()] = header.second;
+	return converted;
+}
+
+#if RISETIME_AUTOMATION_EVENTS
+/**
+ * A reply through QHttpServerResponder, which may outlive the route
+ * handler. The responder cannot tell whether the client is still there, so
+ * the request's connection is found among the HTTP server's sockets by its
+ * port.
+ */
+class ResponderSink : public StreamSink
+{
+public:
+	ResponderSink(QHttpServerResponder &&responder, QTcpSocket *socket) :
+		responder_(std::move(responder)),
+		socket_(socket)
+	{
+	}
+
+	void respond(const HttpResponse &response) override
+	{
+		QHttpHeaders headers;
+		headers.append(QHttpHeaders::WellKnownHeader::ContentType,
+			response.content_type);
+		for (const auto &header : response.headers)
+			headers.append(header.first, header.second);
+		responder_.write(response.body, headers,
+			(QHttpServerResponder::StatusCode)response.status);
+	}
+
+	void begin(const QByteArray &content_type) override
+	{
+		QHttpHeaders headers;
+		headers.append(QHttpHeaders::WellKnownHeader::ContentType, content_type);
+		headers.append(QHttpHeaders::WellKnownHeader::CacheControl, "no-cache");
+		responder_.writeBeginChunked(headers);
+	}
+
+	void write(const QByteArray &data) override
+	{
+		if (!closed())
+			responder_.writeChunk(data);
+	}
+
+	void end() override
+	{
+		if (!closed())
+			responder_.writeEndChunked(QByteArray());
+	}
+
+	bool closed() const override
+	{
+		return !socket_ || (socket_->state() != QAbstractSocket::ConnectedState);
+	}
+
+private:
+	QHttpServerResponder responder_;
+	QPointer<QTcpSocket> socket_;
+};
+#endif
+
 Server::Server(DeviceManager &device_manager, SessionHost &host,
 	TokenStore &tokens, QObject *parent) :
 	QObject(parent),
@@ -54,20 +131,26 @@ Server::Server(DeviceManager &device_manager, SessionHost &host,
 	http_server_(new QHttpServer(this)),
 	port_(0)
 {
-	const auto route = [this](const QHttpServerRequest &request) {
-		HttpRequest converted;
-		converted.method = method_name(request.method());
-		converted.path = request.url().path();
-		converted.body = request.body();
-#if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
-		// Since Qt 6.8 headers() returns QHttpHeaders instead of a list of pairs.
-		for (const auto &header : request.headers().toListOfPairs())
-#else
-		for (const auto &header : request.headers())
-#endif
-			converted.headers[header.first.toLower()] = header.second;
+#if RISETIME_AUTOMATION_EVENTS
+	const auto route = [this](const QHttpServerRequest &request,
+		QHttpServerResponder &responder) {
+		// Qt moves accepted sockets below the HTTP server's own objects.
+		QTcpSocket *socket = nullptr;
+		for (QTcpSocket *candidate : http_server_->findChildren<QTcpSocket*>())
+			if (candidate->peerPort() == request.remotePort())
+				socket = candidate;
+		if (!socket)
+			qWarning() << "Automation: the connection of a request was not found";
+		handler_.handle(convert(request),
+			std::make_shared<ResponderSink>(std::move(responder), socket));
+	};
 
-		const HttpResponse response = handler_.handle(converted);
+	http_server_->route("/rpc", route);
+	http_server_->route("/mcp", route);
+	http_server_->route("/events", route);
+#else
+	const auto route = [this](const QHttpServerRequest &request) {
+		const HttpResponse response = handler_.handle(convert(request));
 		QHttpServerResponse reply(response.content_type, response.body,
 			(QHttpServerResponse::StatusCode)response.status);
 #if QT_VERSION >= QT_VERSION_CHECK(6, 8, 0)
@@ -84,6 +167,7 @@ Server::Server(DeviceManager &device_manager, SessionHost &host,
 
 	http_server_->route("/rpc", route);
 	http_server_->route("/mcp", route);
+#endif
 }
 
 Server::~Server()

@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 import base64
+import http.client
 import json
 import os
 import secrets
@@ -135,9 +136,114 @@ class McpStatelessClient:
         return result['structuredContent']
 
 
+class EventStream:
+    """A GET /events stream, read event by event."""
+
+    def __init__(self, port, token='default'):
+        token = TOKEN if token == 'default' else token
+        self.connection = http.client.HTTPConnection('127.0.0.1', port, timeout=30)
+        self.connection.request('GET', '/events',
+                                headers={'Authorization': 'Bearer ' + token})
+        self.response = self.connection.getresponse()
+        self.status = self.response.status
+
+    def next(self):
+        """The next event as (type, data); comments are skipped."""
+        kind, data = None, None
+        while True:
+            line = self.response.readline()
+            assert line, 'the event stream ended'
+            line = line.decode().rstrip('\n')
+            if line.startswith(':'):
+                continue
+            if line.startswith('event: '):
+                kind = line[7:]
+            elif line.startswith('data: '):
+                data = json.loads(line[6:])
+            elif line == '' and kind:
+                return kind, data
+
+    def close(self):
+        self.connection.close()
+
+
+def events(port):
+    """/events streams capture events; MCP tools/call streams progress."""
+    request = urllib.request.Request('http://127.0.0.1:%d/rpc' % port,
+                                     headers={'Authorization': 'Bearer ' + TOKEN})
+    try:
+        urllib.request.urlopen(request, timeout=10)
+        assert False, 'GET /rpc was answered'
+    except urllib.error.HTTPError as error:
+        assert error.code == 405, error.code
+    rpc = RpcClient(port)
+    status, _ = post(port, '/events', {})
+    if not rpc.call('app_info')['features']['events']:
+        # Built with a Qt that cannot stream replies (before 6.8).
+        assert status == 404, status
+        return
+    assert status == 405, status
+    assert EventStream(port, token=new_token()).status == 401
+
+    demo = [d for d in rpc.call('list_devices')['devices'] if d['is_demo']][0]
+
+    stream = EventStream(port)
+    assert stream.status == 200, stream.status
+    assert stream.response.getheader('Content-Type') == 'text/event-stream'
+    assert stream.next()[0] == 'ready'
+
+    capture = rpc.call('start_capture', device_id=demo['id'], mode='timed',
+                       samplerate=1000000, sample_count=1500000)['capture_id']
+
+    # Progress: the reply is an event stream of notifications, then the result.
+    connection = http.client.HTTPConnection('127.0.0.1', port, timeout=60)
+    connection.request('POST', '/mcp', body=json.dumps({
+        'jsonrpc': '2.0', 'id': 77, 'method': 'tools/call',
+        'params': {'name': 'wait_capture', 'arguments': {'capture_id': capture},
+                   '_meta': {'progressToken': 'integration'}}}), headers={
+        'Authorization': 'Bearer ' + TOKEN, 'Content-Type': 'application/json',
+        'Accept': 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18'})
+    response = connection.getresponse()
+    assert response.status == 200, response.status
+    assert response.getheader('Content-Type') == 'text/event-stream', \
+        response.getheader('Content-Type')
+    messages = [json.loads(line[6:]) for line in
+                response.read().decode().split('\n') if line.startswith('data: ')]
+    connection.close()
+    progress = [m['params']['progress'] for m in messages[:-1]]
+    assert progress and all(m['method'] == 'notifications/progress'
+                            for m in messages[:-1]), messages
+    assert progress == sorted(set(progress)), progress
+    assert messages[-1]['id'] == 77, messages[-1]
+    assert messages[-1]['result']['structuredContent']['finished'], messages[-1]
+    rpc.call('close_capture', capture_id=capture)
+
+    seen = []
+    while not seen or seen[-1][0] != 'capture_closed':
+        seen.append(stream.next())
+    kinds = [kind for kind, _ in seen]
+    assert kinds[0] == 'capture_started', kinds
+    assert ('capture_state', 'ended') in [(k, d.get('state')) for k, d in seen], seen
+    assert all(d['capture_id'] == capture for _, d in seen), seen
+
+    # At most 8 streams per token; closed ones free their place.
+    streams = [stream] + [EventStream(port) for _ in range(7)]
+    assert all(s.status == 200 for s in streams), [s.status for s in streams]
+    refused = EventStream(port)
+    assert refused.status == 429, refused.status
+    refused.close()
+    for each in streams:
+        each.close()
+    time.sleep(0.5)
+    again = EventStream(port)
+    assert again.status == 200, 'closed streams were not noticed: %d' % again.status
+    again.close()
+
+
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '2.8.0', info
+    assert info['interface_version'] == '2.9.0', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]
@@ -521,6 +627,8 @@ def main():
                                    'identify_bus')
         assert 'detect_protocols' in \
             prompt['messages'][0]['content']['text'], prompt
+
+        events(port)
 
         assert process.poll() is None, 'the application exited'
     finally:

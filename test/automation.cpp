@@ -3593,6 +3593,276 @@ BOOST_AUTO_TEST_CASE(McpResourcesAndPrompts)
 		QString(), "measure_signal")), -32020);
 }
 
+/// A stream sink that keeps what it is given.
+struct BufferSink : public StreamSink
+{
+	void respond(const HttpResponse &response) override
+	{
+		responded = true;
+		status = response.status;
+		body = response.body;
+	}
+	void begin(const QByteArray &type) override
+	{
+		begun = true;
+		content_type = type;
+	}
+	void write(const QByteArray &data) override
+	{
+		BOOST_REQUIRE(begun && !ended);
+		parts << data;
+	}
+	void end() override
+	{
+		ended = true;
+	}
+	bool closed() const override
+	{
+		return gone;
+	}
+
+	/// The events written, as (type, data).
+	QList< QPair<QString, QJsonObject> > events() const
+	{
+		QList< QPair<QString, QJsonObject> > result;
+		for (const QByteArray &part : parts) {
+			if (part.startsWith(":"))
+				continue;
+			const QList<QByteArray> lines = part.split('\n');
+			BOOST_REQUIRE(lines.size() >= 2);
+			BOOST_REQUIRE(lines[0].startsWith("event: "));
+			BOOST_REQUIRE(lines[1].startsWith("data: "));
+			result.append({QString::fromUtf8(lines[0].mid(7)),
+				QJsonDocument::fromJson(lines[1].mid(6)).object()});
+		}
+		return result;
+	}
+
+	bool responded = false, begun = false, ended = false, gone = false;
+	int status = 0;
+	QByteArray body, content_type;
+	QList<QByteArray> parts;
+};
+
+BOOST_AUTO_TEST_CASE(McpProgress)
+{
+	RequestHandler handler(*commands, *tokens, 4711);
+
+	// About 1.2 s of samples in six parts.
+	data.assign(60000, 0);
+	for (size_t i = 0; i < data.size(); i++)
+		data[i] = (i / 50) & 1;
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		for (int k = 0; k < 6; k++) {
+			sink.feed_logic(data.data() + k * 10000, 10000, 1);
+			std::this_thread::sleep_for(std::chrono::milliseconds(200));
+		}
+		sink.feed_end();
+	};
+
+	const auto request = [&](const QJsonObject &params, bool accepts_events) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = "/mcp";
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " + secret.toLatin1();
+		r.headers["mcp-protocol-version"] = "2025-06-18";
+		r.headers["accept"] = accepts_events ?
+			"application/json, text/event-stream" : "application/json";
+		r.body = QJsonDocument(QJsonObject({{"jsonrpc", "2.0"}, {"id", 41},
+			{"method", "tools/call"}, {"params", params}})).toJson();
+		return r;
+	};
+	const auto start = [&]() {
+		const int id = run("start_capture", {{"device_id", device_id},
+			{"mode", "timed"}, {"sample_count", 60000}}).value("capture_id").toInt();
+		BOOST_REQUIRE(error.error_class.isEmpty());
+		return id;
+	};
+
+	// With a progress token: progress notifications, then the result.
+	int id = start();
+	shared_ptr<BufferSink> sink = make_shared<BufferSink>();
+	handler.handle(request({{"name", "wait_capture"},
+		{"arguments", QJsonObject({{"capture_id", id}})},
+		{"_meta", QJsonObject({{"progressToken", "tok-1"}})}}, true), sink);
+	BOOST_CHECK(!sink->responded);
+	BOOST_REQUIRE(sink->begun);
+	BOOST_CHECK(sink->content_type == "text/event-stream");
+	BOOST_CHECK(sink->ended);
+	const auto events = sink->events();
+	BOOST_REQUIRE_GE(events.size(), 3);
+	double last = 0;
+	for (int i = 0; i + 1 < events.size(); i++) {
+		const QJsonObject &message = events[i].second;
+		BOOST_CHECK(events[i].first == "message");
+		BOOST_CHECK(message.value("method").toString() == "notifications/progress");
+		BOOST_CHECK(!message.contains("id"));
+		const QJsonObject params = message.value("params").toObject();
+		BOOST_CHECK(params.value("progressToken").toString() == "tok-1");
+		BOOST_CHECK_GT(params.value("progress").toDouble(), last);
+		last = params.value("progress").toDouble();
+		BOOST_CHECK_EQUAL(params.value("total").toDouble(), 60000);
+		BOOST_CHECK(params.value("message").toString().endsWith("samples"));
+	}
+	const QJsonObject result = events.last().second;
+	BOOST_CHECK_EQUAL(result.value("id").toInt(), 41);
+	BOOST_CHECK(result.value("result").toObject().value("structuredContent")
+		.toObject().value("finished").toBool());
+	run("close_capture", {{"capture_id", id}});
+
+	// No progress token, or no event stream accepted: one JSON reply.
+	for (const bool with_token : {false, true}) {
+		id = start();
+		sink = make_shared<BufferSink>();
+		QJsonObject params({{"name", "wait_capture"},
+			{"arguments", QJsonObject({{"capture_id", id}})}});
+		if (with_token)
+			params["_meta"] = QJsonObject({{"progressToken", 7}});
+		handler.handle(request(params, !with_token), sink);
+		BOOST_CHECK(sink->responded);
+		BOOST_CHECK(!sink->begun);
+		BOOST_CHECK_EQUAL(sink->status, 200);
+		BOOST_CHECK(QJsonDocument::fromJson(sink->body).object().value("result")
+			.toObject().value("structuredContent").toObject().value("finished")
+			.toBool());
+		run("close_capture", {{"capture_id", id}});
+	}
+
+	BOOST_CHECK_EQUAL(run("app_info", QJsonObject()).value("features").toObject()
+		.value("events").toBool(), RISETIME_AUTOMATION_EVENTS != 0);
+}
+
+BOOST_AUTO_TEST_CASE(EventStreams)
+{
+	RequestHandler handler(*commands, *tokens, 4711);
+	const QString capture_only = tokens->create("capture only", {ScopeCapture},
+		temp.path(), QDateTime());
+
+	const auto request = [&](const QString &method, const QString &path,
+		const QString &token = QString()) {
+		HttpRequest r;
+		r.method = method;
+		r.path = path;
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["authorization"] = "Bearer " +
+			(token.isEmpty() ? secret : token).toLatin1();
+		return r;
+	};
+	const auto open = [&](const QString &token = QString()) {
+		const shared_ptr<BufferSink> sink = make_shared<BufferSink>();
+		handler.handle(request("GET", "/events", token), sink);
+		return sink;
+	};
+
+	// Method and path checks.
+	BOOST_CHECK_EQUAL(handler.handle(request("GET", "/rpc")).status, 405);
+	BOOST_CHECK_EQUAL(handler.handle(request("GET", "/mcp")).status, 405);
+	BOOST_CHECK_EQUAL(handler.handle(request("POST", "/events")).status, 405);
+	BOOST_CHECK_EQUAL(handler.handle(request("GET", "/events")).status, 404);
+	shared_ptr<BufferSink> refused = make_shared<BufferSink>();
+	HttpRequest no_token = request("GET", "/events");
+	no_token.headers.remove("authorization");
+	handler.handle(no_token, refused);
+	BOOST_CHECK_EQUAL(refused->status, 401);
+	BOOST_CHECK_EQUAL(open(capture_only)->status, 403);
+
+	const shared_ptr<BufferSink> stream = open();
+	BOOST_REQUIRE(stream->begun);
+	BOOST_CHECK(!stream->responded);
+	BOOST_CHECK(stream->content_type == "text/event-stream");
+	BOOST_REQUIRE_EQUAL(stream->events().size(), 1);
+	BOOST_CHECK(stream->events()[0].first == "ready");
+	BOOST_CHECK(stream->events()[0].second.value("interface_version").toString() ==
+		InterfaceVersion);
+
+	// A capture with a decoder: started, states, decoder output, closed.
+	using protocolsignals::Line;
+	Line uart = protocolsignals::uart_signal(1e6, 115200, "events\r\n", "UART");
+	data = render({uart}, uart.edges.end + 100);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0"})}}).value("capture_id").toInt();
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	run("wait_capture", {{"capture_id", id}});
+#ifdef ENABLE_DECODE
+	const int decoder = run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 115200}})}}).value("decoder_id").toInt();
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", decoder}});
+	// decoder_output is sent at most every 250 ms.
+	QElapsedTimer waited;
+	waited.start();
+	while (waited.elapsed() < 400)
+		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
+#endif
+	run("close_capture", {{"capture_id", id}});
+
+	const auto events = stream->events();
+	QStringList types;
+	for (const auto &event : events) {
+		types << event.first;
+		BOOST_CHECK(!event.second.value("time").toString().isEmpty());
+		if (event.first != "ready")
+			BOOST_CHECK_EQUAL(event.second.value("capture_id").toInt(), id);
+	}
+	BOOST_TEST_MESSAGE(types.join(" ").toStdString());
+	BOOST_REQUIRE_GE(types.size(), 4);
+	BOOST_CHECK(types[1] == "capture_started");
+	BOOST_CHECK(events[1].second.value("mode").toString() == "timed");
+	BOOST_CHECK(types.last() == "capture_closed");
+	BOOST_CHECK(events.last().second.value("closed_by").toString() == "client");
+	bool ended = false;
+	for (const auto &event : events)
+		if ((event.first == "capture_state") &&
+			(event.second.value("state").toString() == "ended")) {
+			ended = true;
+			BOOST_CHECK(event.second.value("end_reason").toString() == "completed");
+		}
+	BOOST_CHECK(ended);
+#ifdef ENABLE_DECODE
+	BOOST_CHECK(types.contains("decoder_output"));
+	for (const auto &event : events)
+		if (event.first == "decoder_output")
+			BOOST_CHECK_EQUAL(event.second.value("decoder_id").toInt(), decoder);
+#endif
+
+	// At most 8 open streams per token; a stream whose client went frees
+	// its place; other tokens have their own.
+	vector< shared_ptr<BufferSink> > more;
+	for (int i = 1; i < RequestHandler::MaxEventStreams; i++) {
+		more.push_back(open());
+		BOOST_CHECK(more.back()->begun);
+	}
+	BOOST_CHECK_EQUAL(open()->status, 429);
+	const QString other = tokens->create("other", {ScopeRead}, temp.path(),
+		QDateTime());
+	BOOST_CHECK(open(other)->begun);
+	more.back()->gone = true;
+	BOOST_CHECK(open()->begun);
+	BOOST_CHECK_EQUAL(open()->status, 429);
+
+	// Streams whose client went get nothing more.
+	const int written = more.back()->parts.size();
+	run("app_info", QJsonObject());
+	const int id2 = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()}})
+		.value("capture_id").toInt();
+	run("wait_capture", {{"capture_id", id2}});
+	run("close_capture", {{"capture_id", id2}});
+	BOOST_CHECK_EQUAL(more.back()->parts.size(), written);
+	BOOST_CHECK_GT(stream->parts.size(), events.size());
+}
+
 BOOST_AUTO_TEST_CASE(MeasureAnalog)
 {
 	shared_ptr<FakeDevice> mso;

@@ -18,12 +18,17 @@
 #ifndef RISETIME_PV_AUTOMATION_REQUESTHANDLER_HPP
 #define RISETIME_PV_AUTOMATION_REQUESTHANDLER_HPP
 
+#include <memory>
+#include <vector>
+
 #include <QByteArray>
 #include <QJsonObject>
 #include <QList>
 #include <QMap>
+#include <QObject>
 #include <QPair>
 #include <QString>
+#include <QTimer>
 
 #include "commands.hpp"
 
@@ -52,16 +57,45 @@ struct HttpResponse
 	QList< QPair<QByteArray, QByteArray> > headers;
 };
 
+/**
+ * Where a reply goes when it may stream: either one whole response, or a
+ * response begun and then written in parts (server-sent events).
+ */
+class StreamSink
+{
+public:
+	virtual ~StreamSink() = default;
+
+	virtual void respond(const HttpResponse &response) = 0;
+	virtual void begin(const QByteArray &content_type) = 0;
+	virtual void write(const QByteArray &data) = 0;
+	virtual void end() = 0;
+	/// True once the client has gone.
+	virtual bool closed() const = 0;
+};
+
 class RequestHandler
 {
 public:
 	static const qint64 MaxBodySize;
+	/// Open /events streams one token may have.
+	static const int MaxEventStreams;
+	/// A comment sent on idle event streams, in ms.
+	static const int KeepAliveInterval;
 
 	RequestHandler(Commands &commands, TokenStore &tokens, quint16 port);
 
 	void set_port(quint16 port);
 
+	/// Answers a request at once. /events needs the streaming form.
 	HttpResponse handle(const HttpRequest &request);
+	/**
+	 * Answers a request through sink: GET /events as an event stream, an
+	 * MCP tools/call that asks for progress as an event stream of progress
+	 * notifications ending with the result, anything else as one response.
+	 */
+	void handle(const HttpRequest &request,
+		const std::shared_ptr<StreamSink> &sink);
 
 private:
 	bool rejected(const HttpRequest &request, HttpResponse &response) const;
@@ -88,10 +122,36 @@ private:
 	QJsonObject get_prompt(const QJsonValue &id, const QJsonObject &params,
 		bool modern) const;
 
+	void open_events(const HttpRequest &request,
+		const std::shared_ptr<StreamSink> &sink);
+	void publish(const QString &type, const QJsonObject &data);
+	/// Forgets event streams whose client has gone.
+	void prune_events();
+
 private:
+	/// The streaming form of the request being handled.
+	struct Streaming
+	{
+		std::shared_ptr<StreamSink> sink;
+		bool accepts_events = false;
+		bool begun = false;
+	};
+
+	struct EventStream
+	{
+		std::shared_ptr<StreamSink> sink;
+		QString token_id;
+	};
+
 	Commands &commands_;
 	TokenStore &tokens_;
 	quint16 port_;
+	Streaming *streaming_ = nullptr;
+	std::vector<EventStream> event_streams_;
+	/// Owns the connection to Commands' events and the keep-alive timer, so
+	/// that both end with the handler.
+	QObject context_;
+	QTimer keep_alive_;
 };
 
 } // namespace automation
