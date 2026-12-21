@@ -404,6 +404,33 @@ BOOST_AUTO_TEST_CASE(PatternSearch)
 		{{0, PatternCondition::DontCare}}, 0, true, match));
 }
 
+BOOST_AUTO_TEST_CASE(EdgeLists)
+{
+	for (int channel : {0, 1, 2, 3, 7, 9}) {
+		const EdgeList list = edge_list(*segment, channel, 0, Total, 1000000);
+		BOOST_REQUIRE(list.valid);
+		BOOST_CHECK(!list.truncated);
+		BOOST_CHECK_EQUAL(list.initial_level, level(channel, 0));
+		vector<uint64_t> expected;
+		for (uint64_t i = 1; i < Total; i++)
+			if (is_edge(channel, i))
+				expected.push_back(i);
+		BOOST_CHECK_MESSAGE(list.edges == expected, "channel " << channel <<
+			" sizes " << list.edges.size() << " " << expected.size() << " last " <<
+			(list.edges.empty() ? 0 : list.edges.back()) << " " <<
+			(expected.empty() ? 0 : expected.back()));
+	}
+
+	// A range, and a limit that cuts it back.
+	const EdgeList part = edge_list(*segment, 1, 1000, 100000, 1000000);
+	for (const uint64_t edge : part.edges)
+		BOOST_CHECK(edge > 1000 && edge < 100000);
+	const EdgeList few = edge_list(*segment, 1, 0, Total, 3);
+	BOOST_CHECK(few.truncated);
+	BOOST_REQUIRE_EQUAL(few.edges.size(), 3u);
+	BOOST_CHECK_EQUAL(few.end, few.edges.back() + 1);
+}
+
 BOOST_AUTO_TEST_CASE(BoundedSegment)
 {
 	const uint64_t capacity = 50000;

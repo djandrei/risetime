@@ -3237,16 +3237,19 @@ BOOST_AUTO_TEST_CASE(ProtocolDetection)
 				can.value("confidence").toDouble());
 	}
 
-	// A clock and a quiet line: nothing, and a note that says so.
+	// Clocks of 50 % and 25 % duty (whose 1 and 3 bit times fit a UART)
+	// and a quiet line: nothing, and a note that says so.
 	{
-		Line clock("CLOCK", false), idle("IDLE", true);
+		Line clock("CLOCK", false), idle("IDLE", true), narrow("NARROW", false);
 		for (int i = 0; i < 2000; i++) {
 			clock.set(i * 100 + 50, true);
 			clock.set(i * 100 + 100, false);
+			narrow.set(i * 100 + 25, true);
+			narrow.set(i * 100 + 50, false);
 		}
-		const int id = capture_of({clock, idle}, 200100, SampleRate);
+		const int id = capture_of({clock, idle, narrow}, 200100, SampleRate);
 		const QJsonObject result = run("detect_protocols", {{"capture_id", id},
-			{"channels", QJsonArray({"D0", "D1"})}});
+			{"channels", QJsonArray({"D0", "D1", "D2"})}});
 		BOOST_CHECK(result.value("candidates").toArray().isEmpty());
 		BOOST_CHECK(result.value("notes").toArray().first().toString()
 			.contains("No protocol"));

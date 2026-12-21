@@ -247,6 +247,17 @@ static bool score_spi(const vector<ChannelEdges> &channels, size_t clock_index,
 		return false;
 	const bool cpol = 2 * rest_high > counted;
 
+	// An SPI clock has about equal high and low halves inside its bursts.
+	vector<uint64_t> high_halves, low_halves;
+	for (const auto &group : groups)
+		for (size_t i = group.first; i < group.second; i++)
+			(clock.level_at(clock.edges[i]) ? high_halves : low_halves)
+				.push_back(clock.edges[i + 1] - clock.edges[i]);
+	const double high_half = median(high_halves), low_half = median(low_halves);
+	if ((high_half <= 0) || (low_half <= 0) || (high_half > 1.67 * low_half) ||
+		(low_half > 1.67 * high_half))
+		return false;
+
 	// Data lines: which clock edge their edges inside bursts follow.
 	struct Data { size_t index; double share; bool after_rising; };
 	vector<Data> data;
@@ -331,6 +342,10 @@ static bool score_spi(const vector<ChannelEdges> &channels, size_t clock_index,
 			break;
 		}
 	}
+
+	// One endless burst without a chip select is a clock, not a bus.
+	if ((counted < 2) && select.isEmpty())
+		return false;
 
 	candidate.protocol = "spi";
 	candidate.score = 0.4 * bytes_fit + 0.4 * alignment +

@@ -3793,8 +3793,11 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 		if (level)
 			high += line.end - from;
 		const bool idle_high = 2 * high >= line.end - line.start;
-		const QJsonObject guess = uart_guess(line.widths(), samplerate,
-			idle_high);
+		// A UART never repeats with one period; a clock can look like one.
+		const vector<uint64_t> widths = line.widths();
+		if (periodic(widths))
+			continue;
+		const QJsonObject guess = uart_guess(widths, samplerate, idle_high);
 		if (guess.isEmpty())
 			continue;
 		Candidate candidate;

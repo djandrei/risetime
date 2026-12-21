@@ -382,8 +382,11 @@ EdgeList edge_list(LogicSegment &segment, int channel, uint64_t start,
 		segment.get_subsampled_edges(edges, position, window_end, 1.0f,
 			channel, false);
 
+		// Only edges inside the window: it can also report its first and
+		// end sample.
 		for (size_t i = 1; i + 1 < edges.size(); i++)
-			if (!add(edges[i].first))
+			if ((edges[i].first > position) && (edges[i].first < window_end) &&
+				!add(edges[i].first))
 				return result;
 
 		position = window_end;

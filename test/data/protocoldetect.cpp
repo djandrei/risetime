@@ -155,6 +155,26 @@ BOOST_AUTO_TEST_CASE(UARTTextIsNotCAN)
 	}
 }
 
+BOOST_AUTO_TEST_CASE(FreeRunningClockIsNotSPI)
+{
+	// A clock that never stops, with a quiet line next to it that changes
+	// a few times: one burst and no chip select. Also with 25 % duty.
+	for (const uint64_t high : {500u, 250u}) {
+		Line clock("CLOCK", false), line("LINE", false);
+		for (int i = 0; i < 400; i++) {
+			clock.set(i * 1000 + 100, true);
+			clock.set(i * 1000 + 100 + high, false);
+		}
+		for (int i = 0; i < 5; i++) {
+			line.set(10000 + i * 70000 + 700, true);
+			line.set(10000 + i * 70000 + 1700, false);
+		}
+		clock.finish(400 * 1000 + 500);
+		line.finish(400 * 1000 + 500);
+		BOOST_CHECK(!find(detect_all(edges_of({clock, line}), SampleRate), "spi"));
+	}
+}
+
 BOOST_AUTO_TEST_CASE(NothingInOtherSignals)
 {
 	// A clock, PWM, noise, an idle line, and a clock with noise next to it.
