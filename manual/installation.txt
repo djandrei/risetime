@@ -22,7 +22,7 @@ Options that can be given to the first command:
 |===
 |Option|Effect
 |`-DENABLE_DSL=ON`|Build the backend for DreamSourceLab devices. Linux only.
-|`-DENABLE_AUTOMATION=ON`|Build the automation server. Needs Qt 6.4 or later with the Qt HttpServer module.
+|`-DENABLE_AUTOMATION=OFF`|Build without the automation server. It is built by default and needs Qt 6.4 or later with the Qt HttpServer module; Qt 6 is preferred to Qt 5, and with only Qt 5 the build needs this option.
 |`-DENABLE_DECODE=OFF`|Build without protocol decoders and extensions.
 |`-DENABLE_TESTS=ON`|Build the test program.
 |===

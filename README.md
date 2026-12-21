@@ -37,7 +37,7 @@ boot log.
   X-Y and terminal views, decoder table.
 - Extensions: measurements and decoders written in Python (`extensions/`).
 - Automation: JSON-RPC and MCP (Model Context Protocol) server on the loopback address, for
-  scripts and AI tools (`-DENABLE_AUTOMATION=ON`).
+  scripts and AI tools, on by default.
 - Import and export in the sigrok formats.
 
 ![Risetime decoding an I²C capture with the 24xx EEPROM decoder stacked on the I²C decoder](manual/images/pv_decoders_3.png)
@@ -63,7 +63,7 @@ cmake --install build
 | Option | Effect |
 |---|---|
 | `-DENABLE_DSL=ON` | Build the backend for DreamSourceLab devices. Linux only. |
-| `-DENABLE_AUTOMATION=ON` | Build the automation server. Needs Qt 6.4 or later with the Qt HttpServer module. |
+| `-DENABLE_AUTOMATION=OFF` | Build without the automation server, which is built by default and needs Qt 6.4 or later with the Qt HttpServer module. Needed when only Qt 5 is installed. |
 | `-DENABLE_DECODE=OFF` | Build without protocol decoders and extensions. |
 | `-DENABLE_TESTS=ON` | Build the test program, `build/test/risetime-test`. |
 

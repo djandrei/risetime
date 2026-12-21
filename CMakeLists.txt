@@ -49,7 +49,7 @@ option(ENABLE_DSL "Build the DreamSourceLab device backend" FALSE)
 set(DSL_FIRMWARE_DIR "" CACHE PATH "Directory with DreamSourceLab firmware files to install")
 option(ENABLE_FLOW "Build with libsigrokflow" FALSE)
 option(ENABLE_TESTS "Enable unit tests" FALSE)
-option(ENABLE_AUTOMATION "Build the automation server (needs Qt6 HttpServer)" FALSE)
+option(ENABLE_AUTOMATION "Build the automation server (needs Qt6 HttpServer)" TRUE)
 option(STATIC_PKGDEPS_LIBS "Statically link to (pkg-config) libraries" FALSE)
 option(ENABLE_TS_UPDATE "Update .ts source files (Qt l10n)" FALSE)
 
@@ -159,15 +159,16 @@ pkg_check_modules(PKGDEPS REQUIRED ${PKGDEPS})
 
 set(CMAKE_AUTOMOC TRUE)
 
-# Check for Qt5, and check for Qt6 if Qt5 is not found.
+# Check for Qt6, and check for Qt5 if Qt6 is not found. Qt6 comes first
+# because the automation server, on by default, needs it.
 set(QT_COMPONENTS Core Gui LinguistTools Widgets Svg)
-find_package(Qt5 5.3 QUIET COMPONENTS Core)
-if(Qt5_FOUND)
-	find_package(Qt5 5.3 COMPONENTS ${QT_COMPONENTS} REQUIRED)
-	message(STATUS "Qt version: ${Qt5_VERSION}")
-else()
+find_package(Qt6 6.2 QUIET COMPONENTS Core)
+if(Qt6_FOUND)
 	find_package(Qt6 6.2 COMPONENTS ${QT_COMPONENTS} REQUIRED)
 	message(STATUS "Qt version: ${Qt6_VERSION}")
+else()
+	find_package(Qt5 5.3 COMPONENTS ${QT_COMPONENTS} REQUIRED)
+	message(STATUS "Qt version: ${Qt5_VERSION}")
 endif()
 
 if(WIN32)
@@ -190,8 +191,10 @@ else()
 endif()
 
 if(ENABLE_AUTOMATION AND Qt5_FOUND)
-	message(WARNING "The automation server needs Qt6; ENABLE_AUTOMATION is switched off.")
-	set(ENABLE_AUTOMATION FALSE)
+	message(FATAL_ERROR "The automation server needs Qt 6.4 or later with the "
+		"HttpServer module, but only Qt5 was found. Install Qt6 (Core, Gui, "
+		"Widgets, Svg, LinguistTools, Network, HttpServer) or configure with "
+		"-DENABLE_AUTOMATION=OFF.")
 endif()
 
 if(ENABLE_AUTOMATION)
