@@ -35,6 +35,14 @@ Risetime 0.1.0 (unreleased)
    - start_capture refuses a device another capture is still recording on,
      and a pulse trigger whose max_us is below its min_us; a refused call
      uses no capture id. CSV exports name their columns after the channels.
+ * The automation server is built and started by default: a plain
+   "risetime" listens on 127.0.0.1:47810 (and refuses every request without
+   a token). --no-automation or the setting switch it off; a user who
+   switched the setting off keeps it off. A taken port is shown in the
+   status bar. While no token exists, the window offers to create one.
+   CMake prefers Qt 6 and fails with only Qt 5 unless -DENABLE_AUTOMATION=OFF.
+ * risetime --create-token NAME creates a token on the command line and
+   prints its secret (--token-folder, --token-scopes).
  * risetime --headless runs only the automation server, without a window,
    for example as the systemd user service risetime-automation.
  * Debian packaging for Ubuntu (debian/); the DreamSourceLab library is

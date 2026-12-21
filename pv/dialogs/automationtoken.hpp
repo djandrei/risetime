@@ -100,6 +100,45 @@ private:
 	QString secret_;
 };
 
+/**
+ * Asks for a new token's settings, creates it and shows its secret. Returns
+ * the secret, or an empty string when the user cancels.
+ */
+QString create_token_interactively(automation::TokenStore &store, int port,
+	QWidget *parent);
+
+/**
+ * The bar the main window shows when the automation server runs and no
+ * token exists yet: it offers to create one. It hides itself once a usable
+ * token exists, and "Don't ask again" is saved in the settings.
+ */
+class AutomationOffer : public QWidget
+{
+	Q_OBJECT
+
+public:
+	static const char *const DismissedKey;
+
+	AutomationOffer(automation::TokenStore &store, int port,
+		QWidget *parent = nullptr);
+
+	/// True when the store has no usable token and the offer was not
+	/// dismissed for good.
+	static bool wanted(const automation::TokenStore &store);
+
+public Q_SLOTS:
+	void on_create();
+	void on_not_now();
+	void on_never();
+
+private Q_SLOTS:
+	void on_store_changed();
+
+private:
+	automation::TokenStore &store_;
+	const int port_;
+};
+
 /// The token table of the Automation settings page.
 class TokenManager : public QWidget
 {

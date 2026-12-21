@@ -641,7 +641,7 @@ QWidget *Settings::get_automation_form(QWidget *parent)
 
 	QCheckBox *const enabled = new QCheckBox(tr("Start the automation server "
 		"with Risetime"), form);
-	enabled->setChecked(settings.value("Automation/enabled", false).toBool());
+	enabled->setChecked(settings.value("Automation/enabled", true).toBool());
 	connect(enabled, &QCheckBox::toggled, this, [](bool checked) {
 		QSettings().setValue("Automation/enabled", checked);
 	});

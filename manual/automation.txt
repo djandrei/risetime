@@ -10,8 +10,8 @@ It offers the same commands in two forms on one port:
   its protocol version and there is no handshake, and it also accepts clients that start with
   the `initialize` handshake of versions 2025-11-25, 2025-06-18 and 2025-03-26.
 
-Every request needs an automation token. The server is only part of builds made with
-`-DENABLE_AUTOMATION=ON`, which need Qt 6.4 or later with the Qt HttpServer module. The
+Every request needs an automation token. The server is part of every build unless it was made
+with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
 local time, and a `start_capture` refused for its arguments used up a capture id, and an armed pulse trigger could report more `samples` than
@@ -28,14 +28,20 @@ of `add_decoder`; 2.0.0 had no trigger state, and 1.0.0 had no tokens.
 
 === Switching it on
 
-The server is off by default. Start Risetime with
+The server starts with Risetime. To start Risetime without it, use
 
-	risetime --automation
+	risetime --no-automation
 
-or tick _Start the automation server with Risetime_ on the _Automation_ page of the settings.
-The port is 47810 unless `--automation-port` or the settings page gives another one. While the
-server runs, the status bar shows its address and the number of usable tokens; with none, it
-says that agents cannot connect. Its link opens the _Automation_ page.
+or untick _Start the automation server with Risetime_ on the _Automation_ page of the settings;
+`--automation` starts it even then. The port is 47810 unless `--automation-port` or the settings
+page gives another one. While the server runs, the status bar shows its address and the number of
+usable tokens; with none, it says that agents cannot connect. Its link opens the _Automation_
+page. If the port is taken, for example by a second Risetime window, the status bar says so and
+Risetime runs without the server.
+
+As long as no token exists, a bar above the sessions offers to create one: _Create a token..._
+opens the dialog of the _Automation_ page, _Not now_ hides the bar until the next start, and
+_Don't ask again_ hides it for good. Without a token the server refuses every request.
 
 === Tokens
 
@@ -78,6 +84,16 @@ A client sees only the tools its token allows; any other command fails with the 
 are taken from it, symbolic links that lead out of it are refused, and files are not written
 through links.
 
+A token can also be created on the command line, which suits computers without a screen:
+
+	risetime --create-token "bench agent" > token.txt
+	chmod 600 token.txt
+
+This adds the token to the table, prints its secret alone on standard output, a note on standard
+error, and ends without starting a window or the server. `--token-folder` gives an absolute folder
+(by default `~/Risetime`, created if needed) and `--token-scopes` a comma-separated list from
+`read`, `capture` and `files` (by default all three). A wrong option ends with exit code 2.
+
 For unattended use, a token can be given in a file for one run, with every scope:
 
 	risetime --automation --automation-token-file token.txt --automation-folder captures
@@ -89,7 +105,9 @@ lists it as _this run only_. Add Qt's `offscreen` platform plugin to run without
 
 === Security
 
-* The server listens on the loopback address 127.0.0.1 only; there is no setting to change that.
+* The server runs whenever Risetime runs, unless it is switched off (see above). It listens on
+  the loopback address 127.0.0.1 only; there is no setting to change that. Other users of the same
+  computer can reach that address too, but they need a token like anyone else.
 * Every request needs a token; tokens can be limited in what they allow, in their folder and in
   time, and can be turned off at once.
 * Requests that carry an `Origin` header, or a `Host` header other than `127.0.0.1` or
@@ -327,8 +345,8 @@ overnight, the server can run without the window:
 This needs no display. It does not restore the previous sessions, its default session uses the
 demo device (so no analyzer stays open between captures), and stopping it asks nothing and leaves
 the saved sessions and window layout of the desktop program as they were. It uses the same tokens
-as the desktop program, made on the _Automation_ page of the settings, or a token file given with
-`--automation-token-file`; without a token it writes a warning to its log. If the port is taken,
+as the desktop program, made on the _Automation_ page of the settings or with `--create-token`, or
+a token file given with `--automation-token-file`; without a token it writes a warning to its log. If the port is taken,
 it ends with an error.
 
 The packages install it as a systemd user service, which is off until a user switches it on:
@@ -342,8 +360,8 @@ it to the group `plugdev`, which the first user of an Ubuntu system is in.
 
 Do not run the desktop program on the same analyzer while the service runs: a device can be open
 in one program only, and the second one gets "Unable to claim USB interface". Stop the service
-first (`systemctl --user stop risetime-automation`), or start the desktop program without the
-automation server.
+first (`systemctl --user stop risetime-automation`), or start the desktop program with
+`--no-automation`, which also leaves the port to the service.
 
 [[automation_devices]]
 === Devices

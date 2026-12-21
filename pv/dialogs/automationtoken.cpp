@@ -33,6 +33,7 @@
 #include <QLineEdit>
 #include <QMessageBox>
 #include <QPushButton>
+#include <QSettings>
 #include <QTableWidget>
 #include <QVBoxLayout>
 
@@ -467,15 +468,88 @@ void TokenManager::on_item_changed(QTableWidgetItem *item)
 			item->checkState() == Qt::Checked);
 }
 
+QString create_token_interactively(TokenStore &store, int port,
+	QWidget *parent)
+{
+	TokenEditDialog dialog(parent);
+	if (dialog.exec() != QDialog::Accepted)
+		return QString();
+
+	const QString secret = store.create(dialog.name(), dialog.scopes(),
+		dialog.folder(), dialog.expires());
+	TokenSecretDialog(dialog.name(), secret, port, parent).exec();
+	return secret;
+}
+
+const char *const AutomationOffer::DismissedKey = "Automation/offer_dismissed";
+
+AutomationOffer::AutomationOffer(TokenStore &store, int port, QWidget *parent) :
+	QWidget(parent),
+	store_(store),
+	port_(port)
+{
+	setObjectName("automation_offer");
+	setAutoFillBackground(true);
+	setBackgroundRole(QPalette::ToolTipBase);
+
+	QLabel *const text = new QLabel(tr("The automation server runs on "
+		"127.0.0.1:%1, but no token exists yet. Let AI agents and scripts "
+		"use Risetime?").arg(port), this);
+	text->setWordWrap(true);
+	text->setForegroundRole(QPalette::ToolTipText);
+
+	QPushButton *const create = new QPushButton(tr("Create a token..."), this);
+	create->setObjectName("offer_create");
+	QPushButton *const not_now = new QPushButton(tr("Not now"), this);
+	not_now->setObjectName("offer_not_now");
+	QPushButton *const never = new QPushButton(tr("Don't ask again"), this);
+	never->setObjectName("offer_never");
+
+	QHBoxLayout *const layout = new QHBoxLayout(this);
+	layout->addWidget(text, 1);
+	layout->addWidget(create);
+	layout->addWidget(not_now);
+	layout->addWidget(never);
+
+	connect(create, &QPushButton::clicked, this, &AutomationOffer::on_create);
+	connect(not_now, &QPushButton::clicked, this, &AutomationOffer::on_not_now);
+	connect(never, &QPushButton::clicked, this, &AutomationOffer::on_never);
+	connect(&store_, &TokenStore::changed, this,
+		&AutomationOffer::on_store_changed);
+}
+
+bool AutomationOffer::wanted(const TokenStore &store)
+{
+	return (store.usable_count() == 0) &&
+		!QSettings().value(DismissedKey, false).toBool();
+}
+
+void AutomationOffer::on_create()
+{
+	create_token_interactively(store_, port_, window());
+	on_store_changed();
+}
+
+void AutomationOffer::on_not_now()
+{
+	hide();
+}
+
+void AutomationOffer::on_never()
+{
+	QSettings().setValue(DismissedKey, true);
+	hide();
+}
+
+void AutomationOffer::on_store_changed()
+{
+	if (store_.usable_count() > 0)
+		hide();
+}
+
 void TokenManager::on_new()
 {
-	TokenEditDialog dialog(this);
-	if (dialog.exec() != QDialog::Accepted)
-		return;
-
-	const QString secret = store_.create(dialog.name(), dialog.scopes(),
-		dialog.folder(), dialog.expires());
-	TokenSecretDialog(dialog.name(), secret, port_, this).exec();
+	create_token_interactively(store_, port_, this);
 }
 
 void TokenManager::on_edit()

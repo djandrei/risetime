@@ -38,6 +38,7 @@
 #include <QScreen>
 #include <QSettings>
 #include <QShortcut>
+#include <QVBoxLayout>
 #include <QWidget>
 
 #include "mainwindow.hpp"
@@ -80,6 +81,7 @@ MainWindow::MainWindow(DeviceManager &device_manager, QWidget *parent) :
 	QMainWindow(parent),
 	device_manager_(device_manager),
 	session_selector_(this),
+	central_(nullptr),
 	icon_red_(":/icons/status-red.svg"),
 	icon_green_(":/icons/status-green.svg"),
 	icon_grey_(":/icons/status-grey.svg"),
@@ -549,7 +551,14 @@ void MainWindow::setup_ui()
 {
 	setObjectName(QString::fromUtf8("MainWindow"));
 
-	setCentralWidget(&session_selector_);
+	// The sessions, with room above them for bars such as the automation
+	// offer.
+	central_ = new QWidget(this);
+	QVBoxLayout *const central_layout = new QVBoxLayout(central_);
+	central_layout->setContentsMargins(0, 0, 0, 0);
+	central_layout->setSpacing(0);
+	central_layout->addWidget(&session_selector_);
+	setCentralWidget(central_);
 
 	// Set the window icon
 	QIcon icon;
@@ -733,6 +742,14 @@ bool MainWindow::confirm_close(shared_ptr<Session> session)
 void MainWindow::set_headless(bool headless)
 {
 	headless_ = headless;
+}
+
+void MainWindow::show_top_bar(QWidget *bar)
+{
+	QVBoxLayout *const layout = qobject_cast<QVBoxLayout*>(central_->layout());
+	assert(layout);
+	layout->insertWidget(0, bar);
+	bar->show();
 }
 
 void MainWindow::closeEvent(QCloseEvent *event)

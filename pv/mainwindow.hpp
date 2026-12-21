@@ -154,6 +154,10 @@ public:
 	 */
 	void set_headless(bool headless);
 
+	/// Shows a bar above the sessions, such as the automation offer. The
+	/// window takes ownership.
+	void show_top_bar(QWidget *bar);
+
 private Q_SLOTS:
 	void on_add_view(ViewType type, Session *session);
 
@@ -200,6 +204,7 @@ private:
 	QWidget *static_tab_widget_;
 	QToolButton *new_session_button_, *run_stop_button_, *settings_button_;
 	QTabWidget session_selector_;
+	QWidget *central_;
 
 	QIcon icon_red_;
 	QIcon icon_green_;

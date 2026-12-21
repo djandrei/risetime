@@ -325,21 +325,123 @@ def headless(binary, directory, token_file):
     assert 'No automation token' in output, output
 
 
+def wait_for_port(port, process=None):
+    for _ in range(100):
+        if port_open(port):
+            return True
+        if process is not None and process.poll() is not None:
+            return False
+        time.sleep(0.1)
+    return port_open(port)
+
+
+def defaults(binary, directory):
+    """The server starts by default, --no-automation and the setting switch
+    it off, a busy port does not end the program, and --create-token makes a
+    token the server accepts. Uses its own settings, so that neither the
+    owner's settings nor their running Risetime are touched."""
+    port = free_port()
+    config = os.path.join(directory, 'defaults-config')
+    os.makedirs(os.path.join(config, 'Risetime'))
+    settings = os.path.join(config, 'Risetime', 'Risetime.conf')
+
+    def write_settings(extra=''):
+        with open(settings, 'w') as handle:
+            handle.write('[Automation]\nport=%d\n%s' % (port, extra))
+
+    environment = dict(os.environ, XDG_CONFIG_HOME=config,
+                       QT_QPA_PLATFORM='offscreen')
+
+    def run(arguments, **options):
+        options.setdefault('stdout', subprocess.DEVNULL)
+        options.setdefault('stderr', subprocess.DEVNULL)
+        return subprocess.Popen([binary, '-c', '-D', '-d', 'demo'] + arguments,
+                                env=environment, **options)
+
+    def stop(process):
+        process.kill()
+        return process.communicate()
+
+    # No option: the server starts on the port of the settings.
+    write_settings()
+    process = run([])
+    try:
+        assert wait_for_port(port, process), 'no server without --automation'
+    finally:
+        stop(process)
+
+    # --no-automation, and the setting switched off: no server.
+    for arguments, extra in ((['--no-automation'], ''), ([], 'enabled=false\n')):
+        write_settings(extra)
+        process = run(arguments)
+        try:
+            time.sleep(3)
+            assert process.poll() is None, 'the program ended: %s' % arguments
+            assert not port_open(port), 'server despite %s %s' % (arguments, extra)
+        finally:
+            stop(process)
+    write_settings()
+
+    # --no-automation with --automation is refused.
+    process = run(['--no-automation', '--automation'])
+    assert process.wait(timeout=30) == 2, 'contradicting options accepted'
+
+    # A busy port: the window keeps running and says why there is no server.
+    with socket.socket() as holder:
+        holder.bind(('127.0.0.1', port))
+        holder.listen()
+        process = run([], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        time.sleep(3)
+        running = process.poll() is None
+        # A stop, not a kill, so that the log written so far comes out.
+        process.terminate()
+        output = process.communicate(timeout=15)[0].decode(errors='replace')
+    assert running, 'the program ended on a busy port'
+    assert 'could not listen' in output, output
+
+    # --create-token prints a secret alone on standard output.
+    folder = os.path.join(directory, 'created')
+    created = subprocess.run([binary, '--create-token', 'ci agent',
+                              '--token-folder', folder, '--token-scopes', 'read'],
+                             env=environment, capture_output=True, timeout=60)
+    assert created.returncode == 0, created
+    secret = created.stdout.decode().strip()
+    assert secret.startswith('rt_') and len(secret) == 46, created.stdout
+    assert 'ci agent' in created.stderr.decode(), created.stderr
+    assert os.path.isdir(folder), folder
+
+    for arguments in (['--create-token', 'bad', '--token-scopes', 'read,admin'],
+                      ['--create-token', 'bad', '--token-folder', 'relative'],
+                      ['--create-token', ' ']):
+        refused = subprocess.run([binary] + arguments, env=environment,
+                                 capture_output=True, timeout=60)
+        assert refused.returncode == 2, (arguments, refused)
+        assert refused.stdout == b'', refused.stdout
+
+    # The server accepts it, with its scopes.
+    process = run([])
+    try:
+        assert wait_for_port(port, process), 'server did not start'
+        status, reply = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 1,
+                                            'method': 'app_info'}, token=secret)
+        assert status == 200 and reply['result']['interface_version'], reply
+        status, reply = post(port, '/rpc', {'jsonrpc': '2.0', 'id': 2,
+                                            'method': 'list_files'}, token=secret)
+        assert reply['error']['data']['class'] == 'forbidden', reply
+    finally:
+        stop(process)
+
+
 def main():
     global TOKEN
     binary = sys.argv[1]
     port = free_port()
 
-    process = start(binary, [])
-    time.sleep(3)
-    listening_without_option = port_open(port) or port_open(47810)
-    process.kill()
-    process.wait()
-    assert not listening_without_option, 'server listens without --automation'
-
     work = tempfile.TemporaryDirectory()
     directory = work.name
     TOKEN = new_token()
+
+    defaults(binary, directory)
 
     # A token file that others can read is refused.
     loose = write_token_file(directory, TOKEN, 0o644)

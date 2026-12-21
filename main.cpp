@@ -22,6 +22,7 @@
 #endif
 
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <fstream>
 #include <getopt.h>
@@ -35,6 +36,7 @@
 
 #include <QCheckBox>
 #include <QDebug>
+#include <QDateTime>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -61,6 +63,7 @@
 #include <QStatusBar>
 #include "pv/automation/server.hpp"
 #include "pv/automation/tokenstore.hpp"
+#include "pv/dialogs/automationtoken.hpp"
 #include "pv/session.hpp"
 #endif
 #include "pv/devicemanager.hpp"
@@ -183,6 +186,9 @@ void usage()
 		"  -c, --clean                     Don't restore previous sessions on startup\n"
 #ifdef ENABLE_AUTOMATION
 		"  -A, --automation                Start the automation server on the loopback address\n"
+		"                                  (it starts by default unless switched off in the\n"
+		"                                  settings)\n"
+		"      --no-automation             Do not start the automation server\n"
 		"  -P, --automation-port           Port of the automation server\n"
 		"      --automation-token-file     Accept the token in this file for this run\n"
 		"                                  (the file must not be readable by others)\n"
@@ -190,6 +196,11 @@ void usage()
 		"                                  (default: the current folder)\n"
 		"      --headless                  Run only the automation server, without a\n"
 		"                                  window (for a systemd user service)\n"
+		"      --create-token NAME         Create an automation token, print its secret\n"
+		"                                  on standard output and exit\n"
+		"      --token-folder DIR          Folder of that token (default: ~/Risetime)\n"
+		"      --token-scopes LIST         Its scopes, comma-separated, from read,\n"
+		"                                  capture and files (default: all)\n"
 #endif
 		"\n", PV_BIN_NAME);
 }
@@ -198,6 +209,69 @@ void usage()
 static const int AutomationTokenFileOption = 0x100;
 static const int AutomationFolderOption = 0x101;
 static const int HeadlessOption = 0x102;
+static const int NoAutomationOption = 0x103;
+static const int CreateTokenOption = 0x104;
+static const int TokenFolderOption = 0x105;
+static const int TokenScopesOption = 0x106;
+
+/**
+ * --create-token: adds a token to the saved tokens, as the Automation page
+ * of the settings does, and prints its secret alone on standard output.
+ * Returns the exit code: 0, or 2 for a wrong argument.
+ */
+static int create_token(const QString &name, const QString &folder,
+	const QString &scopes_text)
+{
+	const QString trimmed_name = name.trimmed();
+	if (trimmed_name.isEmpty()) {
+		fprintf(stderr, "ERROR: --create-token needs a name.\n");
+		return 2;
+	}
+
+	QString token_folder = QDir::homePath() + "/Risetime";
+	if (!folder.isEmpty()) {
+		if (!QDir::isAbsolutePath(folder)) {
+			fprintf(stderr, "ERROR: --token-folder must be an absolute path: %s\n",
+				folder.toLocal8Bit().constData());
+			return 2;
+		}
+		token_folder = QDir::cleanPath(folder);
+	}
+
+	const QStringList all = pv::automation::TokenStore::all_scopes();
+	QStringList scopes = all;
+	if (!scopes_text.isNull()) {
+		scopes.clear();
+		for (const QString &part : scopes_text.split(',')) {
+			const QString scope = part.trimmed();
+			if (!all.contains(scope)) {
+				fprintf(stderr, "ERROR: unknown token scope \"%s\"; the scopes "
+					"are %s.\n", scope.toLocal8Bit().constData(),
+					all.join(", ").toLocal8Bit().constData());
+				return 2;
+			}
+			if (!scopes.contains(scope))
+				scopes.append(scope);
+		}
+	}
+
+	if (!QDir().mkpath(token_folder)) {
+		fprintf(stderr, "ERROR: the folder %s could not be created.\n",
+			token_folder.toLocal8Bit().constData());
+		return 2;
+	}
+
+	const QString secret = pv::automation::TokenStore::global().create(
+		trimmed_name, scopes, token_folder, QDateTime());
+	printf("%s\n", secret.toLatin1().constData());
+	fflush(stdout);
+	fprintf(stderr, "Created the automation token \"%s\" with the scopes %s "
+		"and the folder %s. The secret is shown only now.\n",
+		trimmed_name.toLocal8Bit().constData(),
+		scopes.join(", ").toLocal8Bit().constData(),
+		token_folder.toLocal8Bit().constData());
+	return 0;
+}
 
 /**
  * Reads a token secret from a file and accepts it for this run with every
@@ -290,6 +364,9 @@ int main(int argc, char *argv[])
 	int ret = 0;
 #ifdef ENABLE_AUTOMATION
 	bool automation_requested = false;
+	bool automation_refused = false;
+	bool token_requested = false;
+	QString token_name, token_folder, token_scopes;
 	int automation_port = 0;
 	QString automation_token_file;
 	QString automation_folder;
@@ -314,11 +391,15 @@ int main(int argc, char *argv[])
 #ifdef ENABLE_AUTOMATION
 	// --headless: no window. The display platform must be chosen before Qt
 	// starts, so the option is looked for before the others are parsed.
-	bool headless = false;
-	for (int i = 1; i < argc; i++)
+	// --create-token needs no window either.
+	bool headless = false, offscreen = false;
+	for (int i = 1; i < argc; i++) {
 		if (strcmp(argv[i], "--headless") == 0)
 			headless = true;
-	if (headless)
+		if (strcmp(argv[i], "--create-token") == 0)
+			offscreen = true;
+	}
+	if (headless || offscreen)
 		qputenv("QT_QPA_PLATFORM", "offscreen");
 #endif
 
@@ -348,6 +429,10 @@ int main(int argc, char *argv[])
 			{"automation-token-file", required_argument, nullptr, AutomationTokenFileOption},
 			{"automation-folder", required_argument, nullptr, AutomationFolderOption},
 			{"headless", no_argument, nullptr, HeadlessOption},
+			{"no-automation", no_argument, nullptr, NoAutomationOption},
+			{"create-token", required_argument, nullptr, CreateTokenOption},
+			{"token-folder", required_argument, nullptr, TokenFolderOption},
+			{"token-scopes", required_argument, nullptr, TokenScopesOption},
 #endif
 			{nullptr, 0, nullptr, 0}
 		};
@@ -440,6 +525,23 @@ int main(int argc, char *argv[])
 			automation_requested = true;
 			restore_sessions = false;
 			break;
+
+		case NoAutomationOption:
+			automation_refused = true;
+			break;
+
+		case CreateTokenOption:
+			token_requested = true;
+			token_name = QString::fromLocal8Bit(optarg);
+			break;
+
+		case TokenFolderOption:
+			token_folder = QString::fromLocal8Bit(optarg);
+			break;
+
+		case TokenScopesOption:
+			token_scopes = QString::fromLocal8Bit(optarg);
+			break;
 #endif
 		}
 	}
@@ -448,6 +550,17 @@ int main(int argc, char *argv[])
 
 	for (int i = 0; i < argc; i++)
 		open_files.emplace_back(argv[i]);
+
+#ifdef ENABLE_AUTOMATION
+	if (token_requested)
+		return create_token(token_name, token_folder, token_scopes);
+
+	if (automation_refused && (automation_requested || headless)) {
+		qWarning() << "ERROR: --no-automation cannot be combined with "
+			"--automation or --headless.";
+		return 2;
+	}
+#endif
 
 	qRegisterMetaType<uint64_t>("uint64_t");
 	qRegisterMetaType<pv::util::Timestamp>("util::Timestamp");
@@ -589,8 +702,10 @@ int main(int argc, char *argv[])
 					automation_port = automation_settings.value("Automation/port",
 						pv::automation::DefaultPort).toInt();
 
-				if (automation_requested ||
-					automation_settings.value("Automation/enabled", false).toBool()) {
+				// The server starts by default; a user who switched it off
+				// in the settings keeps it off.
+				if (automation_requested || (!automation_refused &&
+					automation_settings.value("Automation/enabled", true).toBool())) {
 					if (!automation_token_file.isEmpty() &&
 						!load_automation_token(automation_token_file,
 							automation_folder))
@@ -623,6 +738,14 @@ int main(int argc, char *argv[])
 						w.statusBar()->addPermanentWidget(label);
 						qInfo() << "Automation server listening on 127.0.0.1 port"
 							<< automation_server->port();
+						// First run: offer to create a token, where someone can
+						// answer.
+						if (!headless &&
+							(QApplication::platformName() != "offscreen") &&
+							pv::dialogs::AutomationOffer::wanted(
+								pv::automation::TokenStore::global()))
+							w.show_top_bar(new pv::dialogs::AutomationOffer(
+								pv::automation::TokenStore::global(), port));
 						if (headless && (pv::automation::TokenStore::global()
 								.usable_count() == 0))
 							qWarning() << "No automation token: agents cannot "
@@ -632,6 +755,14 @@ int main(int argc, char *argv[])
 						qWarning() << "The automation server could not listen on port"
 							<< automation_port;
 						automation_server.reset();
+						if (!headless) {
+							QLabel *const label = new QLabel(QApplication::tr(
+								"Automation: port %1 is in use (another Risetime?) · "
+								"<a href=\"settings\">settings</a>").arg(automation_port));
+							QObject::connect(label, &QLabel::linkActivated, &w,
+								[&w]() { w.show_settings(true); });
+							w.statusBar()->addPermanentWidget(label);
+						}
 						// Without its server a headless instance is of no use;
 						// end with an error so that a service shows it.
 						if (headless)

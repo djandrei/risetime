@@ -2572,6 +2572,80 @@ BOOST_AUTO_TEST_CASE(WindowSizeFollowsTheScreen)
 	BOOST_CHECK(!QSettings().contains("MainWindow/geometry"));
 }
 
+BOOST_AUTO_TEST_CASE(AutomationOfferBar)
+{
+	using pv::dialogs::AutomationOffer;
+	using pv::dialogs::TokenEditDialog;
+	using pv::dialogs::TokenSecretDialog;
+
+	QSettings().remove(AutomationOffer::DismissedKey);
+	BOOST_CHECK(!AutomationOffer::wanted(*tokens)); // the fixture's token
+	BOOST_REQUIRE(tokens->set_enabled(token_id, false));
+	BOOST_CHECK(AutomationOffer::wanted(*tokens));
+
+	// Not now: hidden for this run only.
+	{
+		AutomationOffer offer(*tokens, 4711);
+		offer.show();
+		offer.findChild<QPushButton*>("offer_not_now")->click();
+		BOOST_CHECK(offer.isHidden());
+		BOOST_CHECK(AutomationOffer::wanted(*tokens));
+	}
+
+	// Create a token: the token dialogs, then the bar goes away.
+	{
+		AutomationOffer offer(*tokens, 4711);
+		offer.show();
+		QString created;
+		ModalDriver driver({
+			[&](QWidget *dialog) {
+				TokenEditDialog *const edit = qobject_cast<TokenEditDialog*>(dialog);
+				BOOST_REQUIRE(edit);
+				edit->findChild<QLineEdit*>("name")->setText("offered agent");
+				edit->findChild<QLineEdit*>("folder")->setText(temp.path() + "/offered");
+				edit->accept();
+			},
+			[&](QWidget *dialog) {
+				TokenSecretDialog *const shown =
+					qobject_cast<TokenSecretDialog*>(dialog);
+				BOOST_REQUIRE(shown);
+				created = shown->secret();
+				shown->accept();
+			}});
+		offer.findChild<QPushButton*>("offer_create")->click();
+		BOOST_CHECK_EQUAL(driver.done(), 2u);
+		BOOST_CHECK(offer.isHidden());
+		BOOST_CHECK(!AutomationOffer::wanted(*tokens));
+
+		TokenInfo info;
+		BOOST_REQUIRE(tokens->check(created, info) == TokenStore::Check::Valid);
+		BOOST_CHECK(info.scopes == TokenStore::all_scopes());
+		BOOST_CHECK(tokens->remove(info.id));
+	}
+	BOOST_CHECK(AutomationOffer::wanted(*tokens));
+
+	// Don't ask again: saved.
+	{
+		AutomationOffer offer(*tokens, 4711);
+		offer.show();
+		offer.findChild<QPushButton*>("offer_never")->click();
+		BOOST_CHECK(offer.isHidden());
+		BOOST_CHECK(!AutomationOffer::wanted(*tokens));
+	}
+
+	// The window shows the bar above the sessions.
+	{
+		pv::MainWindow window(*manager);
+		AutomationOffer *const offer = new AutomationOffer(*tokens, 4711);
+		window.show_top_bar(offer);
+		BOOST_CHECK(window.findChild<AutomationOffer*>() == offer);
+		BOOST_CHECK(offer->isVisibleTo(&window));
+	}
+
+	QSettings().remove(AutomationOffer::DismissedKey);
+	BOOST_CHECK(tokens->set_enabled(token_id, true));
+}
+
 BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)
 {
 	pv::MainWindow window(*manager);
