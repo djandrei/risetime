@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.6.0. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
+interface version is 2.7.0. Version 2.6.0 had no `measure`, `find_pattern` and
+`summarize_capture`. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
 Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
 local time, and a `start_capture` refused for its arguments used up a capture id, and an armed pulse trigger could report more `samples` than
@@ -74,7 +75,7 @@ What a token allows (its scopes):
 |Scope|Commands
 |read|`app_info`, `list_devices`, `list_captures`, `capture_status`, `wait_capture`,
 `get_decoder_rows`, `get_decoder_text`, `analyze_channels`, `list_decoders`,
-`detect_protocols`, `show_terminal`
+`detect_protocols`, `measure`, `find_pattern`, `summarize_capture`, `show_terminal`
 |capture|`start_capture`, `stop_capture`, `close_capture`, `add_decoder`, `remove_decoder`,
 `list_devices` with `rescan`
 |files|`list_files`, `load_capture`, `save_capture`, `export_raw_data`, `export_decoder_table`,
@@ -188,6 +189,15 @@ and `uart_guess`.
 `candidates`, best first, each with `protocol`, `confidence`, `channels`, `evidence`,
 `add_decoder` and `verified`; and `channels_checked`, `samplerate`, `start_ms`, `end_ms` and
 `notes` (see <<automation_detect,Finding the signal>>).
+|`measure`|`capture_id`; [`channels`, `start_ms`, `end_ms`, `reference_channel`,
+`min_pulse_ns`]. Returns per channel its `type`; for logic channels `frequency_hz`,
+`period_us`, `duty_cycle_percent`, `high_fraction`, `high_us` and `low_us` (`count`, `min`,
+`max`, `mean`, `stddev`), `edges` (`rising`, `falling`), `glitches` and `truncated`, and with
+`reference_channel` `delay_from_reference_us`; for analog channels `min`, `max`,
+`peak_to_peak`, `mean`, `rms` and `frequency_hz` (see <<automation_measure,Measuring>>).
+|`find_pattern`|`capture_id`, `conditions`; [`start_ms`, `end_ms`, `limit`]. Returns
+`matches` (`sample`, `time_ms`) and `total`.
+|`summarize_capture`|`capture_id`; [`max_chars`]. Returns `text`, `data` and `shortened`.
 |`show_terminal`|`capture_id`; [`decoder_id`]. Opens or raises the capture's Terminal View.
 Returns `shown`.
 |`export_raw_data`|`capture_id`, `path`, `format`; [`start_ms`, `end_ms`, `downsample_ratio`,
@@ -365,6 +375,38 @@ was found. `add_decoder` holds the arguments to pass to `add_decoder` with the `
 channel with more than 200 000 edges in the range limits the range for all; `notes` says so.
 When nothing fits, `candidates` is empty and `notes` says what was looked for. `list_decoders`
 lists every installed decoder with its channels and options, for decoders this does not find.
+
+[[automation_measure]]
+=== Measuring and summing up
+
+`measure` gives numbers an agent would otherwise read off the waveform. All times are in
+microseconds and come from the edges in the range (at most 1 000 000 per channel; `truncated`
+says when there were more):
+
+* `frequency_hz` and `period_us` from the first to the last rising edge; `duty_cycle_percent`
+  from the mean high and low pulse; `high_fraction`, the share of the range spent high;
+* `high_us` and `low_us`: count, shortest, longest, mean and standard deviation of the whole
+  pulses;
+* `glitches`: pulses shorter than `min_pulse_ns` (pulses of a single sample if not given);
+* with `reference_channel`, `delay_from_reference_us`: from each edge of the reference to the
+  next edge of the channel, for setup and hold times or skew between lines.
+
+Analog channels get the minimum, maximum, peak-to-peak, mean and RMS value and, for periodic
+signals, the frequency (from at most 10 000 000 samples).
+
+`find_pattern` finds where conditions on several logic channels hold at once: `{"D3": "falling",
+"D0": "high"}` finds where D3 falls while D0 is high. Conditions are `low`, `high`, `rising`,
+`falling` and `edge`. A pattern of levels counts once where it starts to hold, not at every
+sample while it holds. It returns the first `limit` matches and the `total` in the range.
+
+`summarize_capture` writes what a capture holds in a few lines, to read before asking for
+more: the device, rate, length and how it ended; the protocols `detect_protocols` found; each
+decoder with its annotations per class and warnings; one line per active channel (periodic
+signals with frequency and duty, UART-like lines with their baud rate, glitches) and the
+channels without edges in one line; and the first and last part of each decoder's text. It
+stays within `max_chars` (4000 if not given): the decoded text is left out first, then the
+lists of channels, decoders and protocols are shortened to their first lines. `shortened` names
+what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full.
 
 === The window
 

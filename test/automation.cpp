@@ -384,8 +384,9 @@ BOOST_AUTO_TEST_CASE(CommandTable)
 		"list_files", "load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
 		"export_decoder_table", "get_decoder_rows", "get_decoder_text",
-		"analyze_channels", "list_decoders", "detect_protocols",
-		"show_terminal", "export_decoder_output"};
+		"analyze_channels", "list_decoders", "detect_protocols", "measure",
+		"find_pattern", "summarize_capture", "show_terminal",
+		"export_decoder_output"};
 
 	QStringList names;
 	for (const Command &command : Commands::commands()) {
@@ -3256,6 +3257,210 @@ BOOST_AUTO_TEST_CASE(ProtocolDetection)
 	}
 }
 #endif
+
+/**
+ * At 10 MHz: a 10 kHz clock with 25 % duty on D0, the same 3 us later on
+ * D1, five one-sample glitches on D2, and a UART at 115200 baud on D3.
+ */
+static vector<protocolsignals::Line> measured_lines(uint64_t &end)
+{
+	using protocolsignals::Line;
+	Line clock("CLOCK", false), late("LATE", false), glitchy("GLITCHY", false);
+	for (int i = 0; i < 200; i++) {
+		clock.set(i * 1000 + 500, true);
+		clock.set(i * 1000 + 750, false);
+		late.set(i * 1000 + 530, true);
+		late.set(i * 1000 + 780, false);
+	}
+	for (int i = 0; i < 5; i++) {
+		glitchy.set(10000 + i * 20000, true);
+		glitchy.set(10001 + i * 20000, false);
+	}
+	Line uart = protocolsignals::uart_signal(10e6, 115200,
+		"Hello from the bench\r\nAll is well\r\n", "UART");
+	end = std::max<uint64_t>(200 * 1000 + 1000, uart.edges.end);
+	return {clock, late, glitchy, uart};
+}
+
+BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
+{
+	uint64_t end = 0;
+	const vector<protocolsignals::Line> lines = measured_lines(end);
+	data = render(lines, end);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(10000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0", "D1", "D2", "D3"})}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	run("wait_capture", {{"capture_id", id}});
+
+	// measure
+	QJsonObject result = run("measure", {{"capture_id", id},
+		{"channels", QJsonArray({"D0", "D1", "D2"})}, {"reference_channel", "D0"}});
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	const QJsonArray channels = result.value("channels").toArray();
+	BOOST_REQUIRE_EQUAL(channels.size(), 3);
+	const QJsonObject clock = channels[0].toObject();
+	BOOST_CHECK(clock.value("type").toString() == "logic");
+	BOOST_CHECK_CLOSE(clock.value("frequency_hz").toDouble(), 10000, 0.01);
+	BOOST_CHECK_CLOSE(clock.value("period_us").toDouble(), 100, 0.01);
+	BOOST_CHECK_CLOSE(clock.value("duty_cycle_percent").toDouble(), 25, 0.5);
+	BOOST_CHECK_CLOSE(clock.value("high_us").toObject().value("mean").toDouble(), 25, 0.01);
+	BOOST_CHECK_SMALL(clock.value("high_us").toObject().value("stddev").toDouble(), 1e-6);
+	BOOST_CHECK_EQUAL(clock.value("high_us").toObject().value("count").toDouble(), 200);
+	BOOST_CHECK_CLOSE(clock.value("low_us").toObject().value("mean").toDouble(), 75, 0.01);
+	BOOST_CHECK_EQUAL(clock.value("edges").toObject().value("rising").toDouble(), 200);
+	BOOST_CHECK_EQUAL(clock.value("edges").toObject().value("falling").toDouble(), 200);
+	BOOST_CHECK_EQUAL(clock.value("glitches").toDouble(), 0);
+	BOOST_CHECK(!clock.contains("delay_from_reference_us")); // itself
+	const QJsonObject delay = channels[1].toObject()
+		.value("delay_from_reference_us").toObject();
+	BOOST_CHECK_CLOSE(delay.value("mean").toDouble(), 3, 0.01);
+	BOOST_CHECK_EQUAL(delay.value("count").toDouble(), 400);
+	BOOST_CHECK(delay.value("reference_channel").toString() == "D0");
+	BOOST_CHECK_EQUAL(channels[2].toObject().value("glitches").toDouble(), 5);
+	BOOST_CHECK(channels[2].toObject().value("frequency_hz").isDouble());
+
+	// A range: 10 periods.
+	result = run("measure", {{"capture_id", id}, {"channels", QJsonArray({"D0"})},
+		{"start_ms", 0}, {"end_ms", 1}});
+	BOOST_CHECK_EQUAL(result.value("channels").toArray()[0].toObject()
+		.value("edges").toObject().value("rising").toDouble(), 10);
+
+	run("measure", {{"capture_id", id}, {"channels", QJsonArray({"X1"})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("measure", {{"capture_id", id}, {"reference_channel", "X1"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("measure", {{"capture_id", id}, {"min_pulse_ns", 0}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	// find_pattern
+	result = run("find_pattern", {{"capture_id", id},
+		{"conditions", QJsonObject({{"D0", "rising"}})}, {"limit", 3}});
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	BOOST_CHECK_EQUAL(result.value("total").toDouble(), 200);
+	const QJsonArray matches = result.value("matches").toArray();
+	BOOST_REQUIRE_EQUAL(matches.size(), 3);
+	BOOST_CHECK_EQUAL(matches[0].toObject().value("sample").toDouble(), 500);
+	BOOST_CHECK_CLOSE(matches[1].toObject().value("time_ms").toDouble(), 0.15, 0.01);
+
+	// A level pattern counts where it starts to hold: D0 and D1 both high.
+	result = run("find_pattern", {{"capture_id", id},
+		{"conditions", QJsonObject({{"D0", "high"}, {"D1", "high"}})}});
+	BOOST_CHECK_EQUAL(result.value("total").toDouble(), 200);
+	BOOST_CHECK_EQUAL(result.value("matches").toArray()[0].toObject()
+		.value("sample").toDouble(), 530);
+	BOOST_CHECK_EQUAL(result.value("matches").toArray().size(), 100);
+
+	run("find_pattern", {{"capture_id", id}, {"conditions", QJsonObject()}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	run("find_pattern", {{"capture_id", id},
+		{"conditions", QJsonObject({{"D0", "up"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK(error.message.contains("up"));
+	run("find_pattern", {{"capture_id", id},
+		{"conditions", QJsonObject({{"Q7", "high"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+
+	// summarize_capture
+#ifdef ENABLE_DECODE
+	run("detect_protocols", {{"capture_id", id}});
+	const int decoder = run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D3"}})},
+		{"options", QJsonObject({{"baudrate", 115200}})}}).value("decoder_id").toInt();
+	BOOST_REQUIRE(error.error_class.isEmpty());
+#endif
+	result = run("summarize_capture", {{"capture_id", id}});
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	QString text = result.value("text").toString();
+	BOOST_TEST_MESSAGE(text.toStdString());
+	BOOST_CHECK_LE(text.size(), 4000);
+	BOOST_CHECK(text.startsWith(QString("Capture %1: Fake LA8").arg(id)));
+	BOOST_CHECK(text.contains("D0: 400 edges, idle low, periodic at 10000 Hz, duty 25 %"));
+	BOOST_CHECK(text.contains("looks like a UART at 115200 baud"));
+	BOOST_CHECK(result.value("shortened").toArray().isEmpty());
+	BOOST_CHECK_EQUAL(result.value("data").toObject().value("channels").toArray()
+		.size(), 4);
+#ifdef ENABLE_DECODE
+	BOOST_CHECK(text.contains("Protocols found:"));
+	BOOST_CHECK(text.contains("uart (rx D3)"));
+	BOOST_CHECK(text.contains(QString("Decoder %1 (uart)").arg(decoder)));
+	BOOST_CHECK(text.contains("Hello from the bench"));
+	const QJsonObject decoder_data = result.value("data").toObject()
+		.value("decoders").toArray()[0].toObject();
+	BOOST_CHECK_GT(decoder_data.value("annotations").toDouble(), 0);
+	BOOST_CHECK_EQUAL(decoder_data.value("warnings").toDouble(), 0);
+#endif
+
+	// Short budgets cut the lower sections first and say so.
+	result = run("summarize_capture", {{"capture_id", id}, {"max_chars", 500}});
+	text = result.value("text").toString();
+	BOOST_CHECK_LE(text.size(), 500);
+	BOOST_CHECK(text.startsWith(QString("Capture %1").arg(id)));
+	BOOST_CHECK(!result.value("shortened").toArray().isEmpty());
+	BOOST_CHECK(text.contains("[shortened") || text.contains("[cut at max_chars]"));
+
+	run("summarize_capture", {{"capture_id", id}, {"max_chars", 100}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+}
+
+BOOST_AUTO_TEST_CASE(MeasureAnalog)
+{
+	shared_ptr<FakeDevice> mso;
+	QString mso_id;
+	int index = 0;
+	for (const shared_ptr<Device> &d : manager->devices()) {
+		if (d->full_name() == "Fake MSO") {
+			mso = dynamic_pointer_cast<FakeDevice>(d);
+			mso_id = QString::number(index);
+		}
+		index++;
+	}
+	BOOST_REQUIRE(mso);
+
+	vector<shared_ptr<pv::backend::Channel>> analog_channels;
+	for (const shared_ptr<pv::backend::Channel> &channel : mso->channels())
+		if (channel->type() == pv::backend::ChannelType::Analog)
+			analog_channels.push_back(channel);
+	BOOST_REQUIRE_EQUAL(analog_channels.size(), 2u);
+
+	// A0: a 1 kHz square wave from 0 to 3 V; A1: 1.5 V.
+	vector<float> analog(2 * 20000);
+	for (size_t i = 0; i < 20000; i++) {
+		analog[i * 2] = ((i / 500) % 2 == 0) ? 3.0f : 0.0f;
+		analog[i * 2 + 1] = 1.5f;
+	}
+	mso->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		sink.feed_analog(analog_channels, analog.data(), 20000);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", mso_id},
+		{"mode", "timed"}, {"sample_count", 20000},
+		{"channels", QJsonArray({"A0", "A1"})}}).value("capture_id").toInt();
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	run("wait_capture", {{"capture_id", id}});
+
+	const QJsonArray channels = run("measure", {{"capture_id", id},
+		{"channels", QJsonArray({"A0", "A1"})}}).value("channels").toArray();
+	BOOST_REQUIRE_EQUAL(channels.size(), 2);
+	const QJsonObject square = channels[0].toObject();
+	BOOST_CHECK(square.value("type").toString() == "analog");
+	BOOST_CHECK(square.value("valid").toBool());
+	BOOST_CHECK_CLOSE(square.value("max").toDouble(), 3, 0.01);
+	BOOST_CHECK_SMALL(square.value("min").toDouble(), 1e-6);
+	BOOST_CHECK_CLOSE(square.value("peak_to_peak").toDouble(), 3, 0.01);
+	BOOST_CHECK_CLOSE(square.value("mean").toDouble(), 1.5, 0.5);
+	BOOST_CHECK_CLOSE(square.value("frequency_hz").toDouble(), 1000, 1);
+	BOOST_CHECK_CLOSE(channels[1].toObject().value("rms").toDouble(), 1.5, 0.01);
+}
 
 BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 {

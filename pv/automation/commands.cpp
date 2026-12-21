@@ -48,6 +48,8 @@
 #include <pv/backend/error.hpp>
 #include <pv/backend/trigger.hpp>
 #include <pv/data/analog.hpp>
+#include <pv/data/analogmeasure.hpp>
+#include <pv/data/analogsegment.hpp>
 #include <pv/data/logic.hpp>
 #include <pv/data/signalbase.hpp>
 #include <pv/data/segment.hpp>
@@ -83,7 +85,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.6.0";
+const char *const InterfaceVersion = "2.7.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -414,6 +416,43 @@ const vector<Command>& Commands::commands()
 			{"verify", "boolean", false, "Check each candidate by decoding "
 				"(at most the first 2000000 samples of the range); true if "
 				"not given.", {}}}},
+		{"measure", "Timing of logic channels and levels of analog channels "
+			"in a capture: per logic channel the frequency, period, duty cycle, "
+			"high and low pulse widths (count, min, max, mean, standard "
+			"deviation), edge counts and glitches; with reference_channel, "
+			"the delay from each edge of the reference to the next edge of the "
+			"channel (setup, hold, skew). Per analog channel min, max, "
+			"peak-to-peak, mean, RMS and frequency. Times are in microseconds.",
+			{capture_id,
+			{"channels", "array", false, "Channel names; all enabled channels "
+				"if not given.", {}},
+			{"start_ms", "number", false, "Start of the time range.", {}},
+			{"end_ms", "number", false, "End of the time range.", {}},
+			{"reference_channel", "string", false, "A logic channel to measure "
+				"delays from.", {}},
+			{"min_pulse_ns", "number", false, "Pulses shorter than this count "
+				"as glitches; pulses of one sample if not given.", {}}}},
+		{"find_pattern", "Where a pattern of logic levels and edges starts in "
+			"a capture, for example where a chip select goes low or a reset "
+			"line rises: the first matches (sample and time) and the total.",
+			{capture_id,
+			{"conditions", "object", true, "Channel name -> low, high, rising, "
+				"falling or edge; all must hold at once. A level pattern "
+				"matches where it starts to hold.", {}},
+			{"start_ms", "number", false, "Start of the time range.", {}},
+			{"end_ms", "number", false, "End of the time range.", {}},
+			{"limit", "integer", false, "Matches to return; 100 if not "
+				"given, at most 10000.", {}}}},
+		{"summarize_capture", "A short plain-text summary of a capture, sized "
+			"for a model's context: device, rate, length and how it ended, "
+			"each active channel (protocol, frequency or activity), each "
+			"decoder (annotations per class, warnings, first and last text), "
+			"and the protocols detect_protocols found. Also as JSON (data). "
+			"Lower sections are shortened first when it is too long; the text "
+			"then says what was cut and which tool gives the rest.",
+			{capture_id,
+			{"max_chars", "integer", false, "Longest text; 4000 if not given, "
+				"from 500 to 20000.", {}}}},
 		{"show_terminal", "Open or raise the Terminal view of a capture in the "
 			"Risetime window, showing a decoder's text output (for example a "
 			"UART boot log) to the person at the computer. It opens by itself "
@@ -587,6 +626,9 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	handlers_["analyze_channels"] = &Commands::analyze_channels;
 	handlers_["list_decoders"] = &Commands::list_decoders;
 	handlers_["detect_protocols"] = &Commands::detect_protocols;
+	handlers_["measure"] = &Commands::measure;
+	handlers_["find_pattern"] = &Commands::find_pattern;
+	handlers_["summarize_capture"] = &Commands::summarize_capture;
 }
 
 Commands::~Commands()
@@ -636,6 +678,9 @@ QString Commands::scope_of(const QString &name)
 		{"analyze_channels", ScopeRead},
 		{"list_decoders", ScopeRead},
 		{"detect_protocols", ScopeRead},
+		{"measure", ScopeRead},
+		{"find_pattern", ScopeRead},
+		{"summarize_capture", ScopeRead},
 		{"export_decoder_output", ScopeFiles}
 	};
 
@@ -3366,6 +3411,10 @@ static bool ms_range(const QJsonObject &parameters, double samplerate,
 	return true;
 }
 
+/// What analyze_channels reports for one logic channel.
+static QJsonObject channel_activity(const data::SignalBase &base,
+	uint64_t start, uint64_t end, double samplerate);
+
 QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 	CommandError &error)
 {
@@ -3392,19 +3441,39 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 		if (wanted.isEmpty() ? !base->enabled() : !wanted.contains(base->name()))
 			continue;
 
-		QJsonObject entry;
-		entry["channel"] = base->name();
+		channels.append(channel_activity(*base, start, end, samplerate));
+	}
 
-		const shared_ptr<data::Logic> logic = base->logic_data();
-		if (!logic || logic->logic_segments().empty()) {
-			entry["active"] = false;
-			entry["edges"] = 0;
-			channels.append(entry);
-			continue;
+	for (const QString &name : wanted)
+		if (!logic_names.contains(name)) {
+			fail(error, ErrorInvalidRequest, tr("channels: there is no logic "
+				"channel \"%1\"; the logic channels are %2.").arg(name,
+					logic_names.join(", ")));
+			return QJsonValue();
 		}
 
+	QJsonObject result;
+	result["channels"] = channels;
+	result["samplerate"] = samplerate;
+	return result;
+}
+
+static QJsonObject channel_activity(const data::SignalBase &base,
+	uint64_t start, uint64_t end, double samplerate)
+{
+	QJsonObject entry;
+	entry["channel"] = base.name();
+
+	const shared_ptr<data::Logic> logic = base.logic_data();
+	if (!logic || logic->logic_segments().empty()) {
+		entry["active"] = false;
+		entry["edges"] = 0;
+		return entry;
+	}
+
+	{
 		data::LogicSegment &segment = *logic->logic_segments().front();
-		const int bit = base->logic_bit_index();
+		const int bit = base.logic_bit_index();
 		const data::logicanalysis::PulseWidths pulses =
 			data::logicanalysis::pulse_widths(segment, bit, start, end, MaxPulses);
 		const bool idle_high = pulses.samples &&
@@ -3437,7 +3506,7 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 				options["invert_rx"] = "yes";
 			QJsonObject arguments;
 			arguments["decoder"] = "uart";
-			arguments["channels"] = QJsonObject({{"rx", base->name()}});
+			arguments["channels"] = QJsonObject({{"rx", base.name()}});
 			arguments["options"] = options;
 			guess["add_decoder"] = arguments;
 		}
@@ -3452,22 +3521,9 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 				entry["duty_cycle"] = metrics.duty_cycle;
 			}
 		}
-
-		channels.append(entry);
 	}
 
-	for (const QString &name : wanted)
-		if (!logic_names.contains(name)) {
-			fail(error, ErrorInvalidRequest, tr("channels: there is no logic "
-				"channel \"%1\"; the logic channels are %2.").arg(name,
-					logic_names.join(", ")));
-			return QJsonValue();
-		}
-
-	QJsonObject result;
-	result["channels"] = channels;
-	result["samplerate"] = samplerate;
-	return result;
+	return entry;
 }
 
 QJsonValue Commands::list_decoders(const QJsonObject &parameters,
@@ -3884,6 +3940,7 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 	if (dropped > 0)
 		notes << tr("%1 candidates were left out because decoding did not "
 			"bear them out.").arg(dropped);
+	capture->detected = sorted;
 	if (sorted.isEmpty())
 		notes << tr("No protocol fits: UART, I2C, SPI, 1-Wire and CAN were "
 			"looked for. analyze_channels shows the activity of each channel.");
@@ -3895,6 +3952,585 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 	result["start_ms"] = range_start * 1000.0 / samplerate;
 	result["end_ms"] = range_end * 1000.0 / samplerate;
 	result["notes"] = QJsonArray::fromStringList(notes);
+	return result;
+}
+
+/// Edges measure looks at per channel, at most.
+static const size_t MeasureEdges = 1000000;
+/// Analog samples measure reads per channel, at most.
+static const uint64_t MeasureAnalogSamples = 10000000;
+
+/// Count, min, max, mean and standard deviation of widths, in us.
+static QJsonObject width_statistics(const vector<uint64_t> &widths,
+	double samplerate)
+{
+	QJsonObject result;
+	result["count"] = (double)widths.size();
+	if (widths.empty())
+		return result;
+	double sum = 0, squares = 0;
+	uint64_t shortest = widths.front(), longest = widths.front();
+	for (const uint64_t width : widths) {
+		sum += width;
+		squares += (double)width * width;
+		shortest = std::min(shortest, width);
+		longest = std::max(longest, width);
+	}
+	const double n = widths.size();
+	const double mean = sum / n;
+	const double variance = std::max(0.0, squares / n - mean * mean);
+	const double us = 1e6 / samplerate;
+	result["min"] = shortest * us;
+	result["max"] = longest * us;
+	result["mean"] = mean * us;
+	result["stddev"] = std::sqrt(variance) * us;
+	return result;
+}
+
+QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
+{
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+
+	// The rate of the data, as analyze_channels and detect_protocols use.
+	const Session &session = *capture->session;
+	const double samplerate = session.get_samplerate();
+	uint64_t start = 0, end = 0;
+	if (!ms_range(parameters, samplerate, start, end, error))
+		return QJsonValue();
+
+	if (parameters.contains("min_pulse_ns") &&
+		(parameters.value("min_pulse_ns").toDouble() <= 0)) {
+		fail(error, ErrorInvalidRequest,
+			tr("min_pulse_ns: the value must be greater than 0."));
+		return QJsonValue();
+	}
+	const uint64_t glitch_samples = parameters.contains("min_pulse_ns") ?
+		(uint64_t)std::ceil(parameters.value("min_pulse_ns").toDouble() *
+			samplerate / 1e9) : 2;
+
+	QStringList wanted, names;
+	for (const QJsonValue entry : parameters.value("channels").toArray())
+		wanted << entry.toString();
+	const QString reference_name = parameters.value("reference_channel").toString();
+
+	vector<shared_ptr<data::SignalBase>> chosen;
+	shared_ptr<data::SignalBase> reference;
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		if (!is_capture_channel(*base))
+			continue;
+		names << base->name();
+		if ((base->name() == reference_name) &&
+			(base->type() == data::SignalBase::LogicChannel))
+			reference = base;
+		if (wanted.isEmpty() ? base->enabled() : wanted.contains(base->name()))
+			chosen.push_back(base);
+	}
+	for (const QString &name : wanted)
+		if (!names.contains(name)) {
+			fail(error, ErrorInvalidRequest, tr("channels: there is no channel "
+				"\"%1\"; the channels are %2.").arg(name, names.join(", ")));
+			return QJsonValue();
+		}
+	if (!reference_name.isEmpty() && !reference) {
+		fail(error, ErrorInvalidRequest, tr("reference_channel: there is no "
+			"logic channel \"%1\".").arg(reference_name));
+		return QJsonValue();
+	}
+
+	const auto edges_of = [&](const data::SignalBase &base) {
+		data::logicanalysis::EdgeList list = {false, false, 0, 0, false, {}};
+		const shared_ptr<data::Logic> logic = base.logic_data();
+		if (logic && !logic->logic_segments().empty())
+			list = data::logicanalysis::edge_list(
+				*logic->logic_segments().front(), base.logic_bit_index(),
+				start, end, MeasureEdges);
+		return list;
+	};
+
+	data::logicanalysis::EdgeList reference_edges = {false, false, 0, 0, false, {}};
+	if (reference)
+		reference_edges = edges_of(*reference);
+
+	const double us = 1e6 / samplerate;
+	QJsonArray channels;
+	for (const shared_ptr<data::SignalBase> &base : chosen) {
+		QJsonObject entry;
+		entry["channel"] = base->name();
+
+		if (base->type() == data::SignalBase::AnalogChannel) {
+			entry["type"] = "analog";
+			const shared_ptr<data::Analog> analog = base->analog_data();
+			if (!analog || analog->analog_segments().empty()) {
+				entry["valid"] = false;
+				channels.append(entry);
+				continue;
+			}
+			const shared_ptr<data::AnalogSegment> segment =
+				analog->analog_segments().front();
+			const uint64_t count = segment->get_sample_count();
+			const uint64_t from = std::min(start, count);
+			const uint64_t to = std::min({end, count, from + MeasureAnalogSamples});
+			vector<float> samples(to - from);
+			if (!samples.empty())
+				segment->get_samples(from, to, samples.data());
+			const data::analogmeasure::Measurements m =
+				data::analogmeasure::measure(samples.data(), samples.size(),
+					samplerate);
+			entry["valid"] = m.valid;
+			entry["samples"] = (double)samples.size();
+			entry["truncated"] = (to < std::min(end, count));
+			if (m.valid) {
+				entry["unit"] = "V";
+				entry["min"] = m.v_min;
+				entry["max"] = m.v_max;
+				entry["peak_to_peak"] = m.v_peak_to_peak;
+				entry["mean"] = m.v_mean;
+				entry["rms"] = m.v_rms;
+				entry["frequency_hz"] = m.has_period ? QJsonValue(m.frequency) :
+					QJsonValue();
+			}
+			channels.append(entry);
+			continue;
+		}
+
+		entry["type"] = "logic";
+		const data::logicanalysis::EdgeList list = edges_of(*base);
+		entry["valid"] = list.valid;
+		if (!list.valid) {
+			channels.append(entry);
+			continue;
+		}
+
+		uint64_t rising = 0, falling = 0, high = 0, glitches = 0;
+		uint64_t first_rise = 0, last_rise = 0;
+		vector<uint64_t> highs, lows;
+		bool level = list.initial_level;
+		uint64_t from = list.start;
+		for (size_t i = 0; i < list.edges.size(); i++) {
+			const uint64_t edge = list.edges[i];
+			if (level)
+				high += edge - from;
+			if (i > 0) {
+				(level ? highs : lows).push_back(edge - from);
+				if (edge - from < glitch_samples)
+					glitches++;
+			}
+			level = !level;
+			if (level) {
+				if (rising == 0)
+					first_rise = edge;
+				last_rise = edge;
+				rising++;
+			} else
+				falling++;
+			from = edge;
+		}
+		if (level)
+			high += list.end - from;
+
+		entry["edges"] = QJsonObject({{"rising", (double)rising},
+			{"falling", (double)falling}});
+		entry["high_fraction"] = (list.end > list.start) ?
+			(double)high / (list.end - list.start) : 0.0;
+		entry["high_us"] = width_statistics(highs, samplerate);
+		entry["low_us"] = width_statistics(lows, samplerate);
+		entry["glitches"] = (double)glitches;
+		if (rising >= 2) {
+			const double period = (double)(last_rise - first_rise) / (rising - 1);
+			entry["frequency_hz"] = samplerate / period;
+			entry["period_us"] = period * us;
+		} else {
+			entry["frequency_hz"] = QJsonValue();
+			entry["period_us"] = QJsonValue();
+		}
+		if (!highs.empty() && !lows.empty()) {
+			const double mean_high = entry["high_us"].toObject().value("mean").toDouble();
+			const double mean_low = entry["low_us"].toObject().value("mean").toDouble();
+			entry["duty_cycle_percent"] = 100 * mean_high / (mean_high + mean_low);
+		} else
+			entry["duty_cycle_percent"] = QJsonValue();
+		entry["truncated"] = list.truncated;
+
+		if (reference && (reference != base)) {
+			vector<uint64_t> delays;
+			for (const uint64_t edge : reference_edges.edges) {
+				const auto next = std::lower_bound(list.edges.begin(),
+					list.edges.end(), edge);
+				if (next != list.edges.end())
+					delays.push_back(*next - edge);
+			}
+			QJsonObject delay = width_statistics(delays, samplerate);
+			delay["reference_channel"] = reference->name();
+			entry["delay_from_reference_us"] = delay;
+		}
+		channels.append(entry);
+	}
+
+	QJsonObject result;
+	result["channels"] = channels;
+	result["samplerate"] = samplerate;
+	result["start_ms"] = start * 1000.0 / samplerate;
+	result["end_ms"] = (end == std::numeric_limits<uint64_t>::max()) ?
+		QJsonValue(sample_count(session) * 1000.0 / samplerate) :
+		QJsonValue(end * 1000.0 / samplerate);
+	return result;
+}
+
+QJsonValue Commands::find_pattern(const QJsonObject &parameters,
+	CommandError &error)
+{
+	using data::logicanalysis::PatternCondition;
+
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+
+	const Session &session = *capture->session;
+	const double samplerate = session.get_samplerate();
+	uint64_t start = 0, end = 0, offset = 0, limit = 0;
+	if (!ms_range(parameters, samplerate, start, end, error) ||
+		!read_paging(parameters, 100, 10000, offset, limit, error))
+		return QJsonValue();
+
+	const QJsonObject conditions = parameters.value("conditions").toObject();
+	if (conditions.isEmpty()) {
+		fail(error, ErrorInvalidRequest, tr("conditions: give at least one "
+			"channel with low, high, rising, falling or edge."));
+		return QJsonValue();
+	}
+
+	static const map<QString, PatternCondition> kinds = {
+		{"low", PatternCondition::Low}, {"high", PatternCondition::High},
+		{"rising", PatternCondition::Rising},
+		{"falling", PatternCondition::Falling},
+		{"edge", PatternCondition::Either}};
+
+	data::logicanalysis::Pattern pattern;
+	QStringList logic_names;
+	shared_ptr<data::LogicSegment> segment;
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		if (base->type() != data::SignalBase::LogicChannel)
+			continue;
+		logic_names << base->name();
+		if (!segment && base->logic_data() &&
+			!base->logic_data()->logic_segments().empty())
+			segment = base->logic_data()->logic_segments().front();
+	}
+	for (const QString &name : conditions.keys()) {
+		if (!logic_names.contains(name)) {
+			fail(error, ErrorInvalidRequest, tr("conditions: there is no logic "
+				"channel \"%1\"; the logic channels are %2.").arg(name,
+					logic_names.join(", ")));
+			return QJsonValue();
+		}
+		const auto kind = kinds.find(conditions.value(name).toString());
+		if (kind == kinds.end()) {
+			fail(error, ErrorInvalidRequest, tr("conditions: \"%1\" for %2 is "
+				"not one of low, high, rising, falling, edge.").arg(
+					conditions.value(name).toString(), name));
+			return QJsonValue();
+		}
+		for (const shared_ptr<data::SignalBase> &base : session.signalbases())
+			if ((base->type() == data::SignalBase::LogicChannel) &&
+				(base->name() == name))
+				pattern[base->logic_bit_index()] = kind->second;
+	}
+
+	data::logicanalysis::PatternStarts found = {0, {}};
+	if (segment)
+		found = data::logicanalysis::find_pattern_starts(*segment, pattern,
+			start, end, limit);
+
+	QJsonArray matches;
+	for (const uint64_t sample : found.starts)
+		matches.append(QJsonObject({{"sample", (double)sample},
+			{"time_ms", sample * 1000.0 / samplerate}}));
+
+	QJsonObject result;
+	result["matches"] = matches;
+	result["total"] = (double)found.total;
+	return result;
+}
+
+QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
+	CommandError &error)
+{
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+
+	const double max_chars = parameters.value("max_chars").toDouble(4000);
+	if ((max_chars < 500) || (max_chars > 20000)) {
+		fail(error, ErrorInvalidRequest,
+			tr("max_chars: the value must be between 500 and 20000."));
+		return QJsonValue();
+	}
+
+	const int id = parameters.value("capture_id").toInt();
+	const Session &session = *capture->session;
+	const double samplerate = session.get_samplerate();
+	const QJsonObject info = describe(id, *capture);
+	const uint64_t samples = (uint64_t)info.value("samples").toDouble();
+
+	// Header.
+	QStringList header;
+	header << QString("Capture %1: %2, mode %3, %4").arg(id)
+		.arg(info.value("device").toString(), info.value("mode").toString(),
+			info.value("state").toString());
+	if (!info.value("end_reason").toString().isEmpty())
+		header.last() += QString(" (%1)").arg(info.value("end_reason").toString());
+	header << QString("%1 samples at %2 Hz, %3 ms").arg(samples)
+		.arg(samplerate, 0, 'f', 0)
+		.arg(samplerate > 0 ? samples * 1000.0 / samplerate : 0);
+	if (info.contains("trigger_state")) {
+		QString trigger = "Trigger: " + info.value("trigger_state").toString();
+		if (info.value("trigger_time_ms").isDouble())
+			trigger += QString(" at %1 ms").arg(info.value("trigger_time_ms").toDouble());
+		header << trigger;
+	}
+	if (info.contains("error"))
+		header << "Error: " + info.value("error").toString();
+	if (!info.value("saved_path").isNull())
+		header << "Saved as " + info.value("saved_path").toString();
+
+	// Channels: timing from measure, activity as analyze_channels gives it.
+	map<QString, QJsonObject> measured_channels;
+	for (const QJsonValue value : measure({{"capture_id", id}}, error)
+		.toObject().value("channels").toArray())
+		measured_channels[value.toObject().value("channel").toString()] =
+			value.toObject();
+	if (!error.error_class.isEmpty())
+		return QJsonValue();
+
+	// Periodic: every high and every low pulse alike, within 5 %.
+	const auto periodic_timing = [](const QJsonObject &measured) {
+		for (const char *key : {"high_us", "low_us"}) {
+			const QJsonObject widths = measured.value(key).toObject();
+			if ((widths.value("count").toDouble() < 2) ||
+				(widths.value("stddev").toDouble() >
+					0.05 * widths.value("mean").toDouble()))
+				return false;
+		}
+		return true;
+	};
+
+	QJsonArray channel_data;
+	QStringList channel_lines, idle;
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		if (!base->enabled() || !is_capture_channel(*base))
+			continue;
+		const QJsonObject measured = measured_channels[base->name()];
+		if (base->type() == data::SignalBase::AnalogChannel) {
+			channel_data.append(measured);
+			if (measured.value("valid").toBool())
+				channel_lines << QString("%1: analog, %2 to %3 V, mean %4 V, RMS %5 V")
+					.arg(base->name()).arg(measured.value("min").toDouble())
+					.arg(measured.value("max").toDouble())
+					.arg(measured.value("mean").toDouble())
+					.arg(measured.value("rms").toDouble());
+			continue;
+		}
+
+		QJsonObject activity = channel_activity(*base, 0,
+			std::numeric_limits<uint64_t>::max(), samplerate);
+		activity["measure"] = measured;
+		channel_data.append(activity);
+		if (!activity.value("active").toBool()) {
+			idle << base->name();
+			continue;
+		}
+		QString line = QString("%1: %2 edges, idle %3").arg(base->name())
+			.arg(activity.value("edges").toDouble())
+			.arg(activity.value("idle_level").toString());
+		const QJsonObject guess = activity.value("uart_guess").toObject();
+		if (periodic_timing(measured))
+			line += QString(", periodic at %1 Hz, duty %2 %").arg(
+				measured.value("frequency_hz").toDouble()).arg(
+				std::round(measured.value("duty_cycle_percent").toDouble()));
+		else if (!guess.isEmpty())
+			line += QString(", looks like a UART at %1 baud").arg(
+				guess.value("baud").toDouble());
+		else if (activity.contains("min_pulse"))
+			line += QString(", shortest pulse %1 us").arg(activity.value("min_pulse")
+				.toObject().value("us").toDouble());
+		if (measured.value("glitches").toDouble() > 0)
+			line += QString(", %1 glitches").arg(measured.value("glitches").toDouble());
+		channel_lines << line;
+	}
+	if (!idle.isEmpty())
+		channel_lines << "No edges: " + idle.join(", ");
+
+	// Protocols found by detect_protocols.
+	QStringList protocol_lines;
+	for (const QJsonValue value : capture->detected) {
+		const QJsonObject candidate = value.toObject();
+		QStringList roles;
+		const QJsonObject channels = candidate.value("channels").toObject();
+		for (const QString &role : channels.keys())
+			roles << role + " " + channels.value(role).toString();
+		protocol_lines << QString("%1 (%2), confidence %3").arg(
+			candidate.value("protocol").toString(), roles.join(", "))
+			.arg(candidate.value("confidence").toDouble());
+	}
+
+	// Decoders.
+	QJsonArray decoder_data;
+	QStringList decoder_lines, decoder_text;
+#ifdef ENABLE_DECODE
+	for (const auto &entry : capture->decoders) {
+		data::DecodeSignal &signal = *entry.second;
+		bool complete = false;
+		CommandError wait_error;
+		wait_for_decoder(*capture, entry.second, complete, wait_error);
+
+		map<QString, uint64_t> classes;
+		uint64_t annotations = 0, warnings = 0;
+		for (const data::decode::Annotation *annotation : sorted_annotations(signal)) {
+			annotations++;
+			classes[annotation->ann_class_description()]++;
+			const QString name = annotation->ann_class_name();
+			if (name.contains("warning") || name.contains("-err") ||
+				name.contains("error"))
+				warnings++;
+		}
+		QStringList counts;
+		QJsonObject class_counts;
+		for (const auto &count : classes) {
+			counts << QString("%1 %2").arg(count.first).arg(count.second);
+			class_counts[count.first] = (double)count.second;
+		}
+
+		const QString name = capture->decoder_settings[entry.first]
+			.value("decoder").toString();
+		decoder_lines << QString("Decoder %1 (%2): %3 annotations, %4 warnings%5")
+			.arg(entry.first).arg(name).arg(annotations).arg(warnings)
+			.arg(counts.isEmpty() ? QString() : "; " + counts.join(", "));
+		if (!wait_error.error_class.isEmpty())
+			decoder_lines.last() += "; " + wait_error.message;
+		else if (!complete)
+			decoder_lines.last() += "; still decoding";
+
+		QJsonObject data;
+		data["decoder_id"] = entry.first;
+		data["decoder"] = name;
+		data["annotations"] = (double)annotations;
+		data["warnings"] = (double)warnings;
+		data["classes"] = class_counts;
+
+		// Text output: the first and the last lines.
+		if (!decoder_outputs(signal).empty()) {
+			CommandError text_error;
+			const QJsonObject head = get_decoder_text({{"capture_id", id},
+				{"decoder_id", entry.first}, {"limit", 600}}, text_error).toObject();
+			if (text_error.error_class.isEmpty()) {
+				const double total = head.value("total_bytes").toDouble();
+				QString first = head.value("text").toString();
+				data["text_bytes"] = total;
+				data["text_head"] = first;
+				QString last;
+				if (total > 1200) {
+					const QJsonObject tail = get_decoder_text({{"capture_id", id},
+						{"decoder_id", entry.first}, {"offset", total - 600},
+						{"limit", 600}}, text_error).toObject();
+					last = tail.value("text").toString();
+					data["text_tail"] = last;
+				}
+				decoder_text << QString("Decoder %1 text (%2 bytes), first part:")
+					.arg(entry.first).arg(total) << first.trimmed();
+				if (!last.isEmpty())
+					decoder_text << "... last part:" << last.trimmed();
+			}
+		}
+		decoder_data.append(data);
+	}
+#endif
+
+	// Fit the text into max_chars: decoder text goes first, then channels,
+	// then decoders, then protocols are cut to their first lines.
+	const auto assemble = [&](const QStringList &channel_part,
+		const QStringList &decoder_part, const QStringList &text_part,
+		const QStringList &protocol_part, const QString &marker) {
+		QStringList all = header;
+		if (!protocol_part.isEmpty())
+			all << "Protocols found:" << protocol_part;
+		if (!decoder_part.isEmpty())
+			all << decoder_part;
+		if (!channel_part.isEmpty())
+			all << "Channels:" << channel_part;
+		if (!text_part.isEmpty())
+			all << text_part;
+		if (!marker.isEmpty())
+			all << marker;
+		return all.join("\n");
+	};
+	const auto first_lines = [](const QStringList &lines, int count,
+		const QString &rest) {
+		if (lines.size() <= count)
+			return lines;
+		QStringList kept = lines.mid(0, count);
+		kept << QString("... and %1 more (%2)").arg(lines.size() - count).arg(rest);
+		return kept;
+	};
+
+	QStringList cut;
+	QStringList text_part = decoder_text, channel_part = channel_lines,
+		decoder_part = decoder_lines, protocol_part = protocol_lines;
+	QString text = assemble(channel_part, decoder_part, text_part, protocol_part,
+		QString());
+	const auto too_long = [&]() {
+		return text.size() > max_chars;
+	};
+	if (too_long() && !text_part.isEmpty()) {
+		text_part.clear();
+		cut << "decoded text (get_decoder_text)";
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			"[shortened: " + cut.join(", ") + "]");
+	}
+	for (int count = channel_lines.size() / 2; too_long() && (count >= 1);
+		count /= 2) {
+		channel_part = first_lines(channel_lines, count, "analyze_channels");
+		if (cut.isEmpty() || !cut.last().startsWith("channels"))
+			cut << "channels (analyze_channels)";
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			"[shortened: " + cut.join(", ") + "]");
+	}
+	for (int count = decoder_lines.size() / 2; too_long() && (count >= 1);
+		count /= 2) {
+		decoder_part = first_lines(decoder_lines, count, "get_decoder_rows");
+		if (!cut.contains("decoders (get_decoder_rows)"))
+			cut << "decoders (get_decoder_rows)";
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			"[shortened: " + cut.join(", ") + "]");
+	}
+	for (int count = protocol_lines.size() / 2; too_long() && (count >= 1);
+		count /= 2) {
+		protocol_part = first_lines(protocol_lines, count, "detect_protocols");
+		if (!cut.contains("protocols (detect_protocols)"))
+			cut << "protocols (detect_protocols)";
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			"[shortened: " + cut.join(", ") + "]");
+	}
+	if (!cut.isEmpty())
+		text = assemble(channel_part, decoder_part, text_part, protocol_part,
+			"[shortened: " + cut.join(", ") + "]");
+	if (text.size() > max_chars) {
+		const QString marker = "\n[cut at max_chars]";
+		text = text.left((int)max_chars - marker.size()) + marker;
+		cut << "the rest";
+	}
+
+	QJsonObject data;
+	data["capture"] = info;
+	data["channels"] = channel_data;
+	data["decoders"] = decoder_data;
+	data["protocols"] = capture->detected;
+
+	QJsonObject result;
+	result["text"] = text;
+	result["data"] = data;
+	result["shortened"] = QJsonArray::fromStringList(cut);
 	return result;
 }
 

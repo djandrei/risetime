@@ -137,7 +137,7 @@ class McpStatelessClient:
 
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '2.6.0', info
+    assert info['interface_version'] == '2.7.0', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]

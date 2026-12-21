@@ -25,6 +25,7 @@
 #include <vector>
 
 #include <QDateTime>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QObject>
@@ -206,6 +207,8 @@ private:
 		QDateTime created;
 		QDateTime closed_at;
 		QJsonObject summary; ///< describe() at closing time.
+		/// The candidates of the last detect_protocols, for summaries.
+		QJsonArray detected;
 	};
 
 	typedef QJsonValue (Commands::*Handler)(const QJsonObject&, CommandError&);
@@ -271,6 +274,10 @@ private:
 		CommandError &error);
 	QJsonValue show_terminal(const QJsonObject &parameters, CommandError &error);
 	QJsonValue list_decoders(const QJsonObject &parameters, CommandError &error);
+	QJsonValue measure(const QJsonObject &parameters, CommandError &error);
+	QJsonValue find_pattern(const QJsonObject &parameters, CommandError &error);
+	QJsonValue summarize_capture(const QJsonObject &parameters,
+		CommandError &error);
 	QJsonValue detect_protocols(const QJsonObject &parameters,
 		CommandError &error);
 	QJsonValue analyze_channels(const QJsonObject &parameters,

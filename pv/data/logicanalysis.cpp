@@ -413,40 +413,67 @@ EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	return result;
 }
 
-bool search_pattern(const LogicSegment &segment, const Pattern &pattern,
-	uint64_t from, bool forward, uint64_t &match)
+namespace {
+
+/// A pattern as bit masks over one sample and the one before it.
+struct PatternMatcher
 {
 	uint64_t level_mask = 0, level_value = 0;
 	uint64_t rise_mask = 0, fall_mask = 0, either_mask = 0;
+	bool has_edges = false;
 
-	for (const auto &entry : pattern) {
-		const uint64_t bit = UINT64_C(1) << entry.first;
+	explicit PatternMatcher(const Pattern &pattern)
+	{
+		for (const auto &entry : pattern) {
+			const uint64_t bit = UINT64_C(1) << entry.first;
 
-		switch (entry.second) {
-		case PatternCondition::Low:
-			level_mask |= bit;
-			break;
-		case PatternCondition::High:
-			level_mask |= bit;
-			level_value |= bit;
-			break;
-		case PatternCondition::Rising:
-			rise_mask |= bit;
-			break;
-		case PatternCondition::Falling:
-			fall_mask |= bit;
-			break;
-		case PatternCondition::Either:
-			either_mask |= bit;
-			break;
-		case PatternCondition::DontCare:
-			break;
+			switch (entry.second) {
+			case PatternCondition::Low:
+				level_mask |= bit;
+				break;
+			case PatternCondition::High:
+				level_mask |= bit;
+				level_value |= bit;
+				break;
+			case PatternCondition::Rising:
+				rise_mask |= bit;
+				break;
+			case PatternCondition::Falling:
+				fall_mask |= bit;
+				break;
+			case PatternCondition::Either:
+				either_mask |= bit;
+				break;
+			case PatternCondition::DontCare:
+				break;
+			}
 		}
+		has_edges = rise_mask || fall_mask || either_mask;
 	}
 
-	const bool has_edges = rise_mask || fall_mask || either_mask;
-	if (!level_mask && !has_edges)
+	bool empty() const { return !level_mask && !has_edges; }
+
+	bool matches(uint64_t value, uint64_t previous) const
+	{
+		if ((value & level_mask) != level_value)
+			return false;
+
+		const uint64_t changed = value ^ previous;
+		return ((changed & value & rise_mask) == rise_mask) &&
+			((changed & previous & fall_mask) == fall_mask) &&
+			((changed & either_mask) == either_mask);
+	}
+};
+
+} // namespace
+
+bool search_pattern(const LogicSegment &segment, const Pattern &pattern,
+	uint64_t from, bool forward, uint64_t &match)
+{
+	const PatternMatcher matcher(pattern);
+	if (matcher.empty())
 		return false;
+	const bool has_edges = matcher.has_edges;
 
 	const uint64_t count = segment.get_sample_count();
 	const uint64_t first = segment.first_sample();
@@ -457,13 +484,7 @@ bool search_pattern(const LogicSegment &segment, const Pattern &pattern,
 		return false;
 
 	const auto matches = [&](uint64_t value, uint64_t previous) {
-		if ((value & level_mask) != level_value)
-			return false;
-
-		const uint64_t changed = value ^ previous;
-		return ((changed & value & rise_mask) == rise_mask) &&
-			((changed & previous & fall_mask) == fall_mask) &&
-			((changed & either_mask) == either_mask);
+		return matcher.matches(value, previous);
 	};
 
 	const auto unpack = [&](const uint8_t *ptr) {
@@ -537,6 +558,68 @@ bool search_pattern(const LogicSegment &segment, const Pattern &pattern,
 	}
 
 	return false;
+}
+
+PatternStarts find_pattern_starts(const LogicSegment &segment,
+	const Pattern &pattern, uint64_t start, uint64_t end, size_t limit)
+{
+	PatternStarts result = {0, {}};
+	const PatternMatcher matcher(pattern);
+	if (matcher.empty())
+		return result;
+
+	const uint64_t count = segment.get_sample_count();
+	const unsigned int unit_size = segment.unit_size();
+	// An edge needs the sample before it.
+	start = max(start, segment.first_sample() + (matcher.has_edges ? 1 : 0));
+	end = min(end, count);
+	if (start >= end)
+		return result;
+
+	const auto unpack = [&](const uint8_t *ptr) {
+		uint64_t value = 0;
+		memcpy(&value, ptr, unit_size);
+		return value;
+	};
+
+	vector<uint8_t> buffer((SearchBlock + 1) * unit_size);
+	bool held = false; // the pattern held at the sample before
+	uint64_t position = start;
+	while (position < end) {
+		const uint64_t block_end = min(end, position + SearchBlock);
+		// One sample before the block: for edges, and to know whether a
+		// level pattern already held there.
+		const uint64_t read_start = (position > segment.first_sample()) ?
+			position - 1 : position;
+		segment.get_samples(read_start, block_end, buffer.data());
+
+		const uint8_t *ptr = buffer.data();
+		uint64_t previous = 0;
+		if (read_start < position) {
+			previous = unpack(ptr);
+			ptr += unit_size;
+			if (position == start)
+				held = !matcher.has_edges && matcher.matches(previous, 0);
+		}
+
+		for (uint64_t i = position; i < block_end; i++) {
+			const uint64_t value = unpack(ptr);
+			ptr += unit_size;
+
+			const bool now = matcher.matches(value, previous);
+			if (now && !held) {
+				result.total++;
+				if (result.starts.size() < limit)
+					result.starts.push_back(i);
+			}
+			held = now;
+			previous = value;
+		}
+
+		position = block_end;
+	}
+
+	return result;
 }
 
 } // namespace logicanalysis

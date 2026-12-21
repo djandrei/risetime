@@ -431,6 +431,68 @@ BOOST_AUTO_TEST_CASE(EdgeLists)
 	BOOST_CHECK_EQUAL(few.end, few.edges.back() + 1);
 }
 
+BOOST_AUTO_TEST_CASE(PatternStartsMatchBruteForce)
+{
+	const vector<Pattern> patterns = {
+		{{1, PatternCondition::High}},
+		{{1, PatternCondition::Low}, {2, PatternCondition::High}},
+		{{3, PatternCondition::Rising}},
+		{{1, PatternCondition::Either}},
+		{{1, PatternCondition::Rising}, {9, PatternCondition::Low}},
+		{{7, PatternCondition::High}},
+	};
+
+	const auto holds = [&](const Pattern &pattern, uint64_t i) {
+		for (const auto &entry : pattern) {
+			const int ch = entry.first;
+			switch (entry.second) {
+			case PatternCondition::Low: if (level(ch, i)) return false; break;
+			case PatternCondition::High: if (!level(ch, i)) return false; break;
+			case PatternCondition::Rising:
+				if (!is_edge(ch, i) || !level(ch, i)) return false; break;
+			case PatternCondition::Falling:
+				if (!is_edge(ch, i) || level(ch, i)) return false; break;
+			case PatternCondition::Either: if (!is_edge(ch, i)) return false; break;
+			case PatternCondition::DontCare: break;
+			}
+		}
+		return true;
+	};
+	const auto has_edges = [](const Pattern &pattern) {
+		for (const auto &entry : pattern)
+			if ((entry.second == PatternCondition::Rising) ||
+				(entry.second == PatternCondition::Falling) ||
+				(entry.second == PatternCondition::Either))
+				return true;
+		return false;
+	};
+
+	for (const Pattern &pattern : patterns)
+		for (const std::pair<uint64_t, uint64_t> &range :
+			vector<std::pair<uint64_t, uint64_t>>({{0, Total}, {70000, 123457},
+				{1001, 4097}})) {
+			const bool edges = has_edges(pattern);
+			uint64_t total = 0;
+			vector<uint64_t> expected;
+			const uint64_t first = std::max<uint64_t>(range.first, edges ? 1 : 0);
+			for (uint64_t i = first; i < range.second; i++) {
+				const bool before = (i > 0) && (edges ? ((i > first) &&
+					holds(pattern, i - 1)) : holds(pattern, i - 1));
+				if (holds(pattern, i) && !before) {
+					total++;
+					if (expected.size() < 50)
+						expected.push_back(i);
+				}
+			}
+			const PatternStarts found = find_pattern_starts(*segment, pattern,
+				range.first, range.second, 50);
+			BOOST_CHECK_EQUAL(found.total, total);
+			BOOST_CHECK(found.starts == expected);
+		}
+
+	BOOST_CHECK_EQUAL(find_pattern_starts(*segment, Pattern(), 0, Total, 10).total, 0u);
+}
+
 BOOST_AUTO_TEST_CASE(BoundedSegment)
 {
 	const uint64_t capacity = 50000;

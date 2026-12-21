@@ -147,6 +147,21 @@ EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 bool search_pattern(const LogicSegment &segment, const Pattern &pattern,
 	uint64_t from, bool forward, uint64_t &match);
 
+struct PatternStarts
+{
+	uint64_t total;               ///< Starts in the whole range.
+	std::vector<uint64_t> starts; ///< The first limit of them.
+};
+
+/**
+ * The samples in [start, end) where the pattern starts to hold: for level
+ * conditions the first sample of each stretch where they hold (a stretch
+ * that holds at start counts only if it begins there), for edges each
+ * edge.
+ */
+PatternStarts find_pattern_starts(const LogicSegment &segment,
+	const Pattern &pattern, uint64_t start, uint64_t end, size_t limit);
+
 } // namespace logicanalysis
 } // namespace data
 } // namespace pv
