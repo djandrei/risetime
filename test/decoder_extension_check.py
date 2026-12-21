@@ -34,6 +34,8 @@ def main():
                            XDG_DATA_HOME=data_home,
                            XDG_CONFIG_HOME=os.path.join(directory, 'config'))
         environment.pop('SIGROKDECODE_DIR', None)
+        # Risetime's own decoders come from the source tree in a build tree.
+        environment.pop('RISETIME_DECODER_DIR', None)
         process = subprocess.Popen(
             [binary, '-c', '-D', '-d', 'demo', '--automation',
              '--automation-port', str(port), '--automation-token-file',
@@ -46,6 +48,8 @@ def main():
                 time.sleep(0.2)
 
             client = RpcClient(port)
+            ids = [d['id'] for d in client.call('list_decoders')['decoders']]
+            assert 'qspi' in ids and 'my_decoder' in ids, ids
             loaded = client.call('load_capture', path=example)
             capture = loaded['capture_id']
             channel = loaded['channels'][0] if 'channels' in loaded else '0'

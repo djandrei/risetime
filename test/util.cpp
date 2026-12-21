@@ -17,6 +17,8 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#include <QTemporaryDir>
+
 #include <boost/test/unit_test.hpp>
 
 #include "pv/util.hpp"
@@ -236,6 +238,29 @@ BOOST_AUTO_TEST_CASE(format_time_minutes_test)
 	BOOST_CHECK_EQUAL(format_time_minutes(ts(   0), 0, false),  "0:00");
 	BOOST_CHECK_EQUAL(format_time_minutes(ts( 100), 0, false),  "1:40");
 	BOOST_CHECK_EQUAL(format_time_minutes(ts(-100), 0, false), "-1:40");
+}
+
+BOOST_AUTO_TEST_CASE(choose_decoder_dir_test)
+{
+	QTemporaryDir installed, source;
+	BOOST_REQUIRE(installed.isValid() && source.isValid());
+	const QString missing = installed.path() + "/missing";
+
+	// The environment wins, even when its folder does not exist, so that
+	// a wrong setting shows.
+	BOOST_CHECK(pv::util::choose_decoder_dir("/set/by/user", installed.path(),
+		source.path()) == "/set/by/user");
+	// Then the installed folder, if it exists.
+	BOOST_CHECK(pv::util::choose_decoder_dir(QString(), installed.path(),
+		source.path()) == installed.path());
+	// Then the source tree, if it exists.
+	BOOST_CHECK(pv::util::choose_decoder_dir(QString(), missing,
+		source.path()) == source.path());
+	// Else none.
+	BOOST_CHECK(pv::util::choose_decoder_dir(QString(), missing,
+		missing).isEmpty());
+	BOOST_CHECK(pv::util::choose_decoder_dir(QString(), missing,
+		QString()).isEmpty());
 }
 
 BOOST_AUTO_TEST_CASE(parse_duration_test)

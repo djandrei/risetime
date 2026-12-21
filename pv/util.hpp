@@ -155,6 +155,15 @@ bool parse_time_si(const QString &text, Timestamp &result);
 
 QStringList example_capture_files();
 
+/**
+ * The folder of Risetime's own protocol decoders: @a env_dir if set (the
+ * RISETIME_DECODER_DIR variable), else @a installed_dir if it exists, else
+ * @a source_dir (the source tree, for runs from a build tree) if it exists,
+ * else an empty string.
+ */
+QString choose_decoder_dir(const QString &env_dir, const QString &installed_dir,
+	const QString &source_dir);
+
 vector<string> split_string(string text, string separator);
 
 bool parse_duration(const QString &text, double &seconds);

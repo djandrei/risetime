@@ -270,6 +270,18 @@ bool parse_time_si(const QString &text, Timestamp &result)
 	return true;
 }
 
+QString choose_decoder_dir(const QString &env_dir, const QString &installed_dir,
+	const QString &source_dir)
+{
+	if (!env_dir.isEmpty())
+		return env_dir;
+	if (QFileInfo(installed_dir).isDir())
+		return installed_dir;
+	if (!source_dir.isEmpty() && QFileInfo(source_dir).isDir())
+		return source_dir;
+	return QString();
+}
+
 QStringList example_capture_files()
 {
 	const QByteArray from_environment = qgetenv("RISETIME_EXAMPLE_DIR");

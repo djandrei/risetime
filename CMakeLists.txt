@@ -836,6 +836,11 @@ endif()
 target_link_libraries(${PROJECT_NAME} ${PULSEVIEW_LINK_LIBS})
 add_dependencies(${PROJECT_NAME} risetime-build-version)
 
+# Runs from a build tree find Risetime's own decoders in the source tree;
+# an installed program has share/risetime/decoders, which comes first.
+set_property(SOURCE main.cpp APPEND PROPERTY COMPILE_DEFINITIONS
+	"RISETIME_SOURCE_DECODER_DIR=\"${PROJECT_SOURCE_DIR}/decoders\"")
+
 if(WIN32 AND NOT ${CMAKE_BUILD_TYPE} STREQUAL "Debug")
 	# Pass -mwindows so that no "DOS box" opens when Risetime is started.
 	set_target_properties(${PROJECT_NAME} PROPERTIES LINK_FLAGS "-mwindows")

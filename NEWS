@@ -93,6 +93,8 @@ Risetime 0.1.0 (unreleased)
    for example as the systemd user service risetime-automation.
  * Debian packaging for Ubuntu (debian/); the DreamSourceLab library is
    installed in a private folder.
+ * Run from a build tree, Risetime finds its own decoders (qspi, can-fd, ...)
+   in the source tree; RISETIME_DECODER_DIR still overrides it.
  * The window opens at half the screen when no size is saved.
  * The Terminal View shows decoded text while a capture runs, with
    encodings, terminal colours, timestamps, follow, search and saving, and
