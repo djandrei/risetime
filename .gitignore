@@ -7,6 +7,8 @@ risetime-test
 librisetime.so
 # The Python package, not the program.
 !/python/src/risetime/
+# The Claude Code plugin's main skill, not the program.
+!/contrib/claude-code/skills/risetime/
 
 # CMake cruft
 /*.cmake
