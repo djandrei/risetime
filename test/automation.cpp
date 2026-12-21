@@ -4335,7 +4335,10 @@ BOOST_AUTO_TEST_CASE(MeasureAnalog)
 	BOOST_CHECK_CLOSE(square.value("peak_to_peak").toDouble(), 3, 0.01);
 	BOOST_CHECK_CLOSE(square.value("mean").toDouble(), 1.5, 0.5);
 	BOOST_CHECK_CLOSE(square.value("frequency_hz").toDouble(), 1000, 1);
+	BOOST_CHECK(square.value("periodic").toBool());
+	BOOST_CHECK_CLOSE(square.value("period_us").toDouble(), 1000, 1);
 	BOOST_CHECK_CLOSE(channels[1].toObject().value("rms").toDouble(), 1.5, 0.01);
+	BOOST_CHECK(channels[1].toObject().value("periodic").toBool());
 
 	// The summary rounds analog values and prints no rounding noise.
 	const QString text = run("summarize_capture", {{"capture_id", id}})
@@ -4343,6 +4346,29 @@ BOOST_AUTO_TEST_CASE(MeasureAnalog)
 	BOOST_TEST_MESSAGE(text.toStdString());
 	BOOST_CHECK(text.contains("A1: analog, -2.121 to 2.121 V, mean 0 V, RMS 1.5 V"));
 	BOOST_CHECK(!text.contains("e-"));
+	run("close_capture", {{"capture_id", id}});
+
+	// Irregular pulses on A1: an average period exists, but the signal does
+	// not repeat, so it has no frequency, as for logic channels.
+	size_t start = 100;
+	for (size_t i = 0; i < 20000; i++)
+		analog[i * 2 + 1] = 0.0f;
+	for (size_t n = 0; start + 2000 < 20000; n++) {
+		const size_t period = 300 + (n * 7919) % 1400;
+		for (size_t i = start; i < start + period / 2; i++)
+			analog[i * 2 + 1] = 3.3f;
+		start += period;
+	}
+	const int irregular = run("start_capture", {{"device_id", mso_id},
+		{"mode", "timed"}, {"sample_count", 20000},
+		{"channels", QJsonArray({"A0", "A1"})}}).value("capture_id").toInt();
+	run("wait_capture", {{"capture_id", irregular}});
+	const QJsonObject pulses = run("measure", {{"capture_id", irregular},
+		{"channels", QJsonArray({"A1"})}}).value("channels").toArray()[0].toObject();
+	BOOST_CHECK(pulses.value("valid").toBool());
+	BOOST_CHECK(pulses.contains("periodic") && !pulses.value("periodic").toBool());
+	BOOST_CHECK(pulses.value("frequency_hz").isNull());
+	BOOST_CHECK(pulses.value("period_us").isNull());
 }
 
 BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)

@@ -103,6 +103,7 @@ BOOST_AUTO_TEST_CASE(Sine)
 
 	BOOST_REQUIRE(m.valid);
 	BOOST_REQUIRE(m.has_period);
+	BOOST_CHECK(m.periodic);
 	BOOST_CHECK_CLOSE(m.v_max, offset + amplitude, 0.01);
 	BOOST_CHECK_CLOSE(m.v_min, offset - amplitude, 0.01);
 	BOOST_CHECK_CLOSE(m.v_peak_to_peak, 2 * amplitude, 0.01);
@@ -127,6 +128,7 @@ BOOST_AUTO_TEST_CASE(SquareWithEdges)
 	BOOST_REQUIRE(m.valid);
 	BOOST_REQUIRE(m.has_levels);
 	BOOST_REQUIRE(m.has_period);
+	BOOST_CHECK(m.periodic);
 	BOOST_REQUIRE(m.has_rise_time);
 	BOOST_REQUIRE(m.has_fall_time);
 
@@ -163,6 +165,27 @@ BOOST_AUTO_TEST_CASE(PulseTrainDuty)
 	BOOST_CHECK_CLOSE(m.v_low, -1.0, 1.0);
 	BOOST_CHECK_CLOSE(m.v_high, 1.0, 1.0);
 	BOOST_CHECK_CLOSE(m.v_mean, -0.6, 1.0);
+}
+
+BOOST_AUTO_TEST_CASE(IrregularPulses)
+{
+	// Pulses whose periods vary from 300 to 1700 samples: rising edges
+	// give an average period, but the signal does not repeat.
+	const double samplerate = 1000000;
+	vector<float> samples(100000, 0.0f);
+	size_t start = 100;
+	for (size_t n = 0; start + 2000 < samples.size(); n++) {
+		const size_t period = 300 + (n * 7919) % 1400;
+		for (size_t i = start; i < start + period / 2; i++)
+			samples[i] = 3.3f;
+		start += period;
+	}
+
+	const Measurements m = measure(samples.data(), samples.size(), samplerate);
+
+	BOOST_REQUIRE(m.valid);
+	BOOST_CHECK(m.has_period);
+	BOOST_CHECK(!m.periodic);
 }
 
 BOOST_AUTO_TEST_CASE(Burst)

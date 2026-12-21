@@ -32,6 +32,11 @@ struct Measurements
 	bool valid;
 	bool has_levels;
 	bool has_period;
+	/// The signal repeats with one period: at least 4 periods between
+	/// rising edges, nearly all within 5 % (or 2 samples) of the median,
+	/// with a standard deviation within 5 % of their mean (or 1 sample).
+	/// period and frequency are an average either way.
+	bool periodic;
 	bool has_rise_time;
 	bool has_fall_time;
 

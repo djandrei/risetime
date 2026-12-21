@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.14.1";
+const char *const InterfaceVersion = "2.15.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -4391,7 +4391,13 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 				entry["peak_to_peak"] = m.v_peak_to_peak;
 				entry["mean"] = m.v_mean;
 				entry["rms"] = m.v_rms;
-				entry["frequency_hz"] = m.has_period ? QJsonValue(m.frequency) :
+				// As for logic channels: frequency and period only for a
+				// signal that repeats.
+				const bool repeats = m.has_period && m.periodic;
+				entry["periodic"] = repeats;
+				entry["frequency_hz"] = repeats ? QJsonValue(m.frequency) :
+					QJsonValue();
+				entry["period_us"] = repeats ? QJsonValue(m.period * 1e6) :
 					QJsonValue();
 			}
 			channels.append(entry);

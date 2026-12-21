@@ -25,6 +25,8 @@ description: Capture the serial boot log of a board with Risetime - find the con
 7. `get_decoder_text` page by page (`offset`, `limit`); use `find` to jump to a word such as
    `error` or `panic`. Report the log, or the part the user asked about, with the times of
    notable lines.
+   Note: sigrok's uart decoder counts stop bits as "RX parity OK bits"; at 8N1 that does
+   not mean the line has parity.
 8. If the text is garbled, check the baud rate (`measure` on the channel gives the shortest
    pulse) and the polarity (`invert_rx`), remove the decoder and add it again.
 9. Leave the capture open if the user may look at it in the window; otherwise `close_capture`.

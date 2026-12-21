@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.14.1. Version 2.14.0 repeated the last `decoder_output` event of a
+interface version is 2.15.0. Version 2.14.1 named only the first unknown prompt argument,
+returned no rows for `rows` or `classes` a decoder does not have, and gave analog channels a
+frequency without checking that they repeat, with no `periodic` or `period_us`. Version 2.14.0 repeated the last `decoder_output` event of a
 decoder about ten times a second once decoding was done, and summaries wrote "1 glitches".
 Version 2.13.0 accepted prompt arguments a prompt does not
 take, and its `decoder_output` events had no `complete` or `text_bytes`. Version 2.12.2 had no `annotation_rows` in `list_decoders`.
@@ -275,7 +277,8 @@ in `rows` and `classes`.
 `period_us`, `duty_cycle_percent`, `high_fraction`, `high_us` and `low_us` (`count`, `min`,
 `max`, `mean`, `stddev`), `edges` (`rising`, `falling`), `glitches` and `truncated`, and with
 `reference_channel` `delay_from_reference_us`; for analog channels `min`, `max`,
-`peak_to_peak`, `mean`, `rms` and `frequency_hz` (see <<automation_measure,Measuring>>).
+`peak_to_peak`, `mean`, `rms`, `periodic`, `frequency_hz` and `period_us` (see
+<<automation_measure,Measuring>>).
 |`find_pattern`|`capture_id`, `conditions`; [`start_ms`, `end_ms`, `limit`]. Returns
 `matches` (`sample`, `time_ms`) and `total`.
 |`summarize_capture`|`capture_id`; [`max_chars`]. Returns `text`, `data` and `shortened`.
@@ -445,6 +448,12 @@ wait until the decoder has finished.
 has is refused, and the error lists the ones it has; a name it has that matches nothing in the
 range gives no rows.
 
+Decoders come from libsigrokdecode and keep its names. One known oddity: sigrok's `uart`
+decoder (in libsigrokdecode 0.5.3, the version Ubuntu 26.04 ships) files stop bits under the class "RX parity OK
+bits" ("TX parity OK bits"), not "RX stop bits". So at 8N1, where there is no parity bit, a
+summary counts "RX parity OK bits" and no "RX stop bits", and filtering by the stop-bit class
+gives no rows. It is a slip in the decoder, not a sign of parity on the line.
+
 The same conversion is used by the Terminal View, so the window and the client see the same text.
 
 === Finding the signal
@@ -518,8 +527,12 @@ says when there were more):
 * with `reference_channel`, `delay_from_reference_us`: from each edge of the reference to the
   next edge of the channel, for setup and hold times or skew between lines.
 
-Analog channels get the minimum, maximum, peak-to-peak, mean and RMS value and, for periodic
-signals, the frequency (from at most 10 000 000 samples).
+Analog channels get the minimum, maximum, peak-to-peak, mean and RMS value (from at most
+10 000 000 samples) and `periodic`, by the same thresholds applied to the gaps between rising
+edges at the middle level: at least 4, nearly all within 5 % of their median or two samples,
+with a standard deviation within 5 % of their mean or one sample. For periodic signals only,
+`frequency_hz` and `period_us` are the average over those gaps; otherwise both are null. The
+numbers are not rounded; the summary rounds what it prints.
 
 `find_pattern` finds where conditions on several logic channels hold at once: `{"D3": "falling",
 "D0": "high"}` finds where D3 falls while D0 is high. Conditions are `low`, `high`, `rising`,

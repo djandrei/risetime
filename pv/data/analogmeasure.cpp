@@ -66,6 +66,41 @@ static double crossing_position(const float *samples, size_t index,
 	return (index - 1) + (level - before) / (after - before);
 }
 
+/**
+ * True when the gaps between the rising edges repeat: at least 4, nearly
+ * all within 5 % (or 2 samples) of their median, with a standard deviation
+ * within 5 % of their mean (or 1 sample, which sampling alone causes): the
+ * rule the automation's logic measurements use.
+ */
+static bool steady_periods(const vector<double> &rising_edges)
+{
+	vector<double> periods;
+	for (size_t i = 1; i < rising_edges.size(); i++)
+		periods.push_back(rising_edges[i] - rising_edges[i - 1]);
+	if (periods.size() < 4)
+		return false;
+
+	vector<double> sorted = periods;
+	std::sort(sorted.begin(), sorted.end());
+	const double median = sorted[sorted.size() / 2];
+	const double tolerance = std::max(2.0, 0.05 * median);
+	size_t matching = 0;
+	double sum = 0, squares = 0;
+	for (const double period : periods) {
+		if (std::fabs(period - median) <= tolerance)
+			matching++;
+		sum += period;
+		squares += period * period;
+	}
+	if (matching < 0.9 * periods.size())
+		return false;
+
+	const double mean = sum / periods.size();
+	const double deviation = std::sqrt(std::max(0.0,
+		squares / periods.size() - mean * mean));
+	return deviation <= std::max(0.05 * mean, 1.0);
+}
+
 Measurements measure(const float *samples, size_t count, double samplerate)
 {
 	Measurements m = Measurements();
@@ -226,6 +261,7 @@ Measurements measure(const float *samples, size_t count, double samplerate)
 			m.has_period = true;
 			m.period = period_samples / samplerate;
 			m.frequency = samplerate / period_samples;
+			m.periodic = steady_periods(rising_edges);
 
 			if (pulses > 0) {
 				m.positive_width = high_time / pulses / samplerate;
