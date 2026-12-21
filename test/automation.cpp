@@ -3438,7 +3438,7 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK_EQUAL(result.value("data").toObject().value("channels").toArray()
 		.size(), 4);
 #ifdef ENABLE_DECODE
-	BOOST_CHECK(text.contains("Protocols found:"));
+	BOOST_CHECK(text.contains("Protocols (detect_protocols, verified, D0, D1, D2, D3, 0-"));
 	BOOST_CHECK(text.contains("uart (rx D3)"));
 	BOOST_CHECK(text.contains(QString("Decoder %1 (uart)").arg(decoder)));
 	BOOST_CHECK(text.contains("Hello from the bench"));
@@ -3520,6 +3520,41 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 		BOOST_CHECK(!result.value("text").toString().contains("last part:\n..."));
 		BOOST_CHECK(!result.value("text").toString().contains("first part:\n..."));
 	}
+
+	// The protocols section says what detection covered, and that it has
+	// not run yet.
+	const auto summary = [this, id]() {
+		return run("summarize_capture", {{"capture_id", id}, {"max_chars", 20000}});
+	};
+	BOOST_CHECK(full.contains("\nProtocols: not detected yet (detect_protocols)\n"));
+	BOOST_CHECK(result.value("data").toObject().value("protocol_detection").isNull());
+
+	run("detect_protocols", {{"capture_id", id}, {"channels", QJsonArray({"D0"})}});
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	const QString end_ms = QString::number(data.size() / 1e4);
+	result = summary();
+	BOOST_CHECK_MESSAGE(result.value("text").toString().contains(
+		"\nProtocols (detect_protocols, verified, D0, 0-" + end_ms +
+		" ms): none found\n"), result.value("text").toString().toStdString());
+	const QJsonObject detection = result.value("data").toObject()
+		.value("protocol_detection").toObject();
+	BOOST_CHECK(detection.value("verified").toBool());
+	BOOST_CHECK(detection.value("channels").toArray() == QJsonArray({"D0"}));
+	BOOST_CHECK_EQUAL(detection.value("start_ms").toDouble(), 0);
+
+	run("detect_protocols", {{"capture_id", id}, {"verify", false}});
+	QString detected = summary().value("text").toString();
+	BOOST_CHECK(detected.contains(
+		"\nProtocols (detect_protocols, not verified, D0, D1, D2, 0-" + end_ms +
+		" ms):\nuart (rx D2), confidence"));
+	BOOST_CHECK(detected.contains("(not verified)"));
+
+	run("detect_protocols", {{"capture_id", id}});
+	detected = summary().value("text").toString();
+	BOOST_CHECK(detected.contains(
+		"\nProtocols (detect_protocols, verified, D0, D1, D2, 0-" + end_ms +
+		" ms):\nuart (rx D2), confidence"));
+	BOOST_CHECK(!detected.contains("not verified"));
 }
 #endif
 

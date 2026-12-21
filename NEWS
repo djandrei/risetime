@@ -1,7 +1,7 @@
 Risetime 0.1.0 (unreleased)
 ---------------------------
 
- * Automation interface 2.10.0. It is not compatible with 1.0.0: every request
+ * Automation interface 2.11.0. It is not compatible with 1.0.0: every request
    to /rpc and /mcp needs a token ("Authorization: Bearer rt_...").
    - Tokens are created, edited, regenerated, disabled and deleted on the
      Automation page of the settings, and are shown only once. Each allows
@@ -51,6 +51,9 @@ Risetime 0.1.0 (unreleased)
      against the bytes, words, bits or frames decoded, so a signal that only
      looks like a bus is left out; summarize_capture keeps as much decoded
      text as fits and lists channels with one or two edges (2.10.0).
+   - summarize_capture says which channels and time range the last
+     detect_protocols call covered and whether it verified its candidates,
+     or that detection has not run (2.11.0).
    - The token dialog also copies the JSON configuration (mcpServers) that
      MCP clients such as VS Code read; the manual says where each client
      takes it.

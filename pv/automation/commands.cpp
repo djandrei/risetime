@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.10.0";
+const char *const InterfaceVersion = "2.11.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -4105,6 +4105,26 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 		notes << tr("%1 candidates were left out because decoding did not "
 			"bear them out.").arg(dropped);
 	capture->detected = sorted;
+	{
+		// The range looked at: that of the edges, or the one asked for
+		// when no channel had data.
+		uint64_t covered_start = range_start, covered_end = range_end;
+		if (lines.empty()) {
+			covered_start = start;
+			covered_end = segment ? std::min(end, segment->get_sample_count()) :
+				start;
+		}
+#ifdef ENABLE_DECODE
+		const bool checked_by_decoding = verify;
+#else
+		const bool checked_by_decoding = false;
+#endif
+		capture->detection = QJsonObject({
+			{"channels", QJsonArray::fromStringList(checked)},
+			{"start_ms", covered_start * 1000.0 / samplerate},
+			{"end_ms", covered_end * 1000.0 / samplerate},
+			{"verified", checked_by_decoding}});
+	}
 	if (sorted.isEmpty())
 		notes << tr("No protocol fits: UART, I2C, SPI, 1-Wire and CAN were "
 			"looked for. analyze_channels shows the activity of each channel.");
@@ -4529,17 +4549,37 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 	if (!idle.isEmpty())
 		channel_lines << "No edges: " + idle.join(", ");
 
-	// Protocols found by detect_protocols.
+	// Protocols found by detect_protocols, and what its last call covered,
+	// so that a reader can tell "not looked for" from "not found".
+	QString protocol_header;
 	QStringList protocol_lines;
-	for (const QJsonValue value : capture->detected) {
-		const QJsonObject candidate = value.toObject();
-		QStringList roles;
-		const QJsonObject channels = candidate.value("channels").toObject();
-		for (const QString &role : channels.keys())
-			roles << role + " " + channels.value(role).toString();
-		protocol_lines << QString("%1 (%2), confidence %3").arg(
-			candidate.value("protocol").toString(), roles.join(", "))
-			.arg(candidate.value("confidence").toDouble());
+	const QJsonObject &detection = capture->detection;
+	if (detection.isEmpty())
+		protocol_header = "Protocols: not detected yet (detect_protocols)";
+	else {
+		const bool verified = detection.value("verified").toBool();
+		QStringList checked_channels;
+		for (const QJsonValue channel : detection.value("channels").toArray())
+			checked_channels << channel.toString();
+		protocol_header = QString("Protocols (detect_protocols, %1, %2, %3-%4 ms):")
+			.arg(verified ? "verified" : "not verified",
+				checked_channels.isEmpty() ? QString("no channels") :
+					checked_channels.join(", "),
+				QString::number(detection.value("start_ms").toDouble()),
+				QString::number(detection.value("end_ms").toDouble()));
+		if (capture->detected.isEmpty())
+			protocol_header += " none found";
+		for (const QJsonValue value : capture->detected) {
+			const QJsonObject candidate = value.toObject();
+			QStringList roles;
+			const QJsonObject channels = candidate.value("channels").toObject();
+			for (const QString &role : channels.keys())
+				roles << role + " " + channels.value(role).toString();
+			protocol_lines << QString("%1 (%2), confidence %3%4").arg(
+				candidate.value("protocol").toString(), roles.join(", "))
+				.arg(candidate.value("confidence").toDouble())
+				.arg(verified ? QString() : QString(" (not verified)"));
+		}
 	}
 
 	// Decoders.
@@ -4620,8 +4660,7 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		const QStringList &decoder_part, const QStringList &text_part,
 		const QStringList &protocol_part, const QString &marker) {
 		QStringList all = header;
-		if (!protocol_part.isEmpty())
-			all << "Protocols found:" << protocol_part;
+		all << protocol_header << protocol_part;
 		if (!decoder_part.isEmpty())
 			all << decoder_part;
 		if (!channel_part.isEmpty())
@@ -4716,6 +4755,8 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 	data["channels"] = channel_data;
 	data["decoders"] = decoder_data;
 	data["protocols"] = capture->detected;
+	data["protocol_detection"] = capture->detection.isEmpty() ? QJsonValue() :
+		QJsonValue(capture->detection);
 
 	QJsonObject result;
 	result["text"] = text;

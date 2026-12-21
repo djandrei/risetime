@@ -239,6 +239,9 @@ private:
 		QJsonObject summary; ///< describe() at closing time.
 		/// The candidates of the last detect_protocols, for summaries.
 		QJsonArray detected;
+		/// What that call covered: channels, start_ms, end_ms, verified.
+		/// Empty before the first call.
+		QJsonObject detection;
 	};
 
 	typedef QJsonValue (Commands::*Handler)(const QJsonObject&, CommandError&);

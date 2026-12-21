@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.10.0. Version 2.9.0 checked `detect_protocols` candidates by decoding
+interface version is 2.11.0. Version 2.10.0 gave, in `summarize_capture`, the protocols of the
+last `detect_protocols` call without saying what that call covered or whether it verified them,
+and nothing at all before the first call. Version 2.9.0 checked `detect_protocols` candidates by decoding
 only the start of the range, so it missed traffic that began later, did not weigh warnings
 against what was decoded, and gave no `units`, `start_ms` and `end_ms` in `verified`;
 `summarize_capture` listed channels with one or two edges as having none and left out all of
@@ -470,14 +472,18 @@ signals, the frequency (from at most 10 000 000 samples).
 sample while it holds. It returns the first `limit` matches and the `total` in the range.
 
 `summarize_capture` writes what a capture holds in a few lines, to read before asking for
-more: the device, rate, length and how it ended; the protocols `detect_protocols` found; each
+more: the device, rate, length and how it ended; the protocols the last `detect_protocols` call
+found, after a line that says which channels and time range it looked at and whether it
+verified its candidates (unverified ones are marked so), or that it has not been called yet;
+each
 decoder with its annotations per class and warnings; one line per active channel (periodic
 signals with frequency and duty, UART-like lines with their baud rate, glitches; also channels
 with only an edge or two) and the channels without any edge in one line; and the first and last
 part of each decoder's text. It stays within `max_chars` (4000 if not given): the decoded text
 is cut first, to what fits (left out when less than about 100 characters would remain), then the
 lists of channels, decoders and protocols are shortened to their first lines. `shortened` names
-what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full.
+what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full,
+with what detection covered in `protocol_detection` (null before the first call).
 
 [[automation_events]]
 === Events and progress
