@@ -884,6 +884,10 @@ if(ENABLE_AUTOMATION AND CMAKE_SYSTEM_NAME STREQUAL "Linux")
 		${CMAKE_CURRENT_BINARY_DIR}/risetime-automation.service @ONLY)
 	install(FILES ${CMAKE_CURRENT_BINARY_DIR}/risetime-automation.service
 		DESTINATION ${CMAKE_INSTALL_PREFIX}/lib/systemd/user)
+	# The Claude Code plugin, which is also its own marketplace:
+	# claude plugin marketplace add <datadir>/risetime/claude-code
+	install(DIRECTORY contrib/claude-code/
+		DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/claude-code)
 endif()
 
 install(FILES contrib/org.risetime.Risetime.desktop DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/applications)

@@ -3437,6 +3437,36 @@ static QString skill_body(const QString &skill)
 	return text.mid(text.indexOf("\n---\n", 3) + 5).trimmed();
 }
 
+BOOST_AUTO_TEST_CASE(SkillsCompiledIn)
+{
+	// Every skill of the Claude Code plugin is in automation.qrc, unchanged,
+	// and the plugin's JSON files parse.
+	const QDir skills(TEST_SKILL_DIR);
+	const QStringList names = skills.entryList(QDir::Dirs | QDir::NoDotAndDotDot);
+	BOOST_CHECK_EQUAL(names.size(), 4);
+	for (const QString &name : names) {
+		BOOST_TEST_CONTEXT(name.toStdString()) {
+		QFile source(skills.filePath(name + "/SKILL.md"));
+		BOOST_REQUIRE(source.open(QIODevice::ReadOnly));
+		QFile compiled(":/automation/skills/" + name + ".md");
+		BOOST_REQUIRE(compiled.open(QIODevice::ReadOnly));
+		const QByteArray text = source.readAll();
+		BOOST_CHECK(compiled.readAll() == text);
+		BOOST_CHECK(text.startsWith("---\nname: " + name.toUtf8() + "\n"));
+		BOOST_CHECK(text.contains("\ndescription: "));
+		}
+	}
+
+	for (const char *file : {"/../.claude-plugin/plugin.json",
+		"/../.claude-plugin/marketplace.json", "/../.mcp.json"}) {
+		QFile json(TEST_SKILL_DIR + QString(file));
+		BOOST_REQUIRE(json.open(QIODevice::ReadOnly));
+		QJsonParseError parse_error;
+		BOOST_CHECK_MESSAGE(QJsonDocument::fromJson(json.readAll(), &parse_error)
+			.isObject(), file << ": " << parse_error.errorString().toStdString());
+	}
+}
+
 BOOST_AUTO_TEST_CASE(McpResourcesAndPrompts)
 {
 	RequestHandler handler(*commands, *tokens, 4711);

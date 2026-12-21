@@ -1,0 +1,26 @@
+{
+  "name": "risetime",
+  "version": "0.1.0",
+  "description": "Use the Risetime logic analyzer from Claude Code: its MCP server (captures, protocol detection, measurements, decoded text) and skills for boot logs, bus identification and measurements.",
+  "author": {
+    "name": "Risetime project"
+  },
+  "license": "GPL-3.0-or-later",
+  "keywords": ["logic-analyzer", "sigrok", "hardware", "uart", "mcp"],
+  "userConfig": {
+    "token": {
+      "type": "string",
+      "title": "Risetime automation token",
+      "description": "A token made in Risetime (Settings, Automation, New token) or with: risetime --create-token NAME",
+      "sensitive": true,
+      "required": true
+    },
+    "port": {
+      "type": "number",
+      "title": "Risetime automation port",
+      "description": "The port of Risetime's automation server (Settings, Automation).",
+      "default": 47810,
+      "required": false
+    }
+  }
+}

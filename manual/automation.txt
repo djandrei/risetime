@@ -570,7 +570,8 @@ its dialog copies what each kind of client needs:
 	claude mcp add --transport http risetime http://127.0.0.1:47810/mcp \
 	  --header "Authorization: Bearer rt_..."
 +
-Run it in a terminal.
+Run it in a terminal. Or install the Risetime plugin for Claude Code, which adds the server and
+skills for common work (see below).
 * *Clients that read an `mcpServers` file*: *Copy MCP configuration* gives
 +
 ----
@@ -597,6 +598,22 @@ need the same entry in their own file.
 
 These formats were checked against the clients' documentation in December 2026; clients change
 them, so check yours if a configuration is not picked up.
+
+[[automation_plugin]]
+==== The Claude Code plugin
+
+The Risetime plugin for Claude Code connects it to the server and adds four skills: `risetime`
+(tokens, scopes, folders and the rules for working on a bench), `risetime-boot-log`,
+`risetime-identify-bus` and `risetime-measure`; the last three are the texts of the MCP prompts.
+The package installs it in `/usr/share/risetime/claude-code` (in the source:
+`contrib/claude-code`), a folder that is also its own plugin marketplace:
+
+	claude plugin marketplace add /usr/share/risetime/claude-code
+	claude plugin install risetime@risetime
+
+Claude Code then asks for the token, which it keeps in its credential store, and the port
+(47810 if not changed). The plugin cannot make a token: make one in Risetime or with
+`risetime --create-token` first. Risetime must be running for the tools to answer.
 
 ==== A session
 

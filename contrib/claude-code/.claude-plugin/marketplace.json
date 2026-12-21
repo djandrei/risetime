@@ -1,0 +1,13 @@
+{
+  "name": "risetime",
+  "owner": {
+    "name": "Risetime project"
+  },
+  "plugins": [
+    {
+      "name": "risetime",
+      "source": "./",
+      "description": "The Risetime logic analyzer: MCP server and skills."
+    }
+  ]
+}

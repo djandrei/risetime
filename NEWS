@@ -52,6 +52,8 @@ Risetime 0.1.0 (unreleased)
    - python3-risetime: a Python client for the automation server using only
      the standard library, with exceptions per error class, a capture
      context manager, wait() and events().
+   - A Claude Code plugin (installed in /usr/share/risetime/claude-code, its
+     own marketplace) with the MCP server and four skills.
    - start_capture refuses a device another capture is still recording on,
      and a pulse trigger whose max_us is below its min_us; a refused call
      uses no capture id. CSV exports name their columns after the channels.
