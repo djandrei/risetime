@@ -571,6 +571,42 @@ vector<Candidate> detect_all(const vector<ChannelEdges> &channels,
 	return result;
 }
 
+uint64_t busiest_window(const vector<uint64_t> &edges, uint64_t start,
+	uint64_t end, uint64_t length)
+{
+	if ((end <= start) || (end - start <= length) || edges.empty())
+		return start;
+
+	// The window counts the edges in [edge, edge + length - lead).
+	const uint64_t lead = length / 20;
+	size_t best = 0, best_count = 0, last = 0;
+	for (size_t first = 0; first < edges.size(); first++) {
+		if (last < first)
+			last = first;
+		while ((last < edges.size()) &&
+			(edges[last] < edges[first] + length - lead))
+			last++;
+		if (last - first > best_count) {
+			best_count = last - first;
+			best = first;
+		}
+	}
+
+	uint64_t window = (edges[best] > start + lead) ? edges[best] - lead : start;
+	return std::min(window, end - length);
+}
+
+double checked_confidence(double score, uint64_t units, uint64_t problems)
+{
+	if (units == 0)
+		return score * 0.3;
+	const double per_unit = (double)problems / units;
+	const double quality = std::max(0.0, 1.0 - 2.0 * per_unit);
+	// A few units say less than many.
+	const double weight = std::min(1.0, units / 10.0);
+	return quality * (score + (1.0 - score) * 0.5 * weight);
+}
+
 } // namespace protocoldetect
 } // namespace data
 } // namespace pv

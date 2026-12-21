@@ -73,6 +73,25 @@ std::vector<Candidate> detect_can(const std::vector<ChannelEdges> &channels,
 std::vector<Candidate> detect_all(const std::vector<ChannelEdges> &channels,
 	double samplerate);
 
+/**
+ * Where a window of length samples holds the most of edges (sorted) within
+ * [start, end): its first sample. The window opens a twentieth of its
+ * length before the first edge it counts, so that a decoder starts on an
+ * idle line, and it stays inside the range. The start of the range when
+ * the range is not longer than the window or there are no edges.
+ */
+uint64_t busiest_window(const std::vector<uint64_t> &edges, uint64_t start,
+	uint64_t end, uint64_t length);
+
+/**
+ * The confidence of a candidate with timing score score after its decoder
+ * found units bytes, words, bits or frames with problems warnings or errors
+ * among its annotations: lower the more problems there are per unit (none
+ * left at one problem for every two units), raised towards 1 when there
+ * are none, and low when nothing was decoded.
+ */
+double checked_confidence(double score, uint64_t units, uint64_t problems);
+
 } // namespace protocoldetect
 } // namespace data
 } // namespace pv

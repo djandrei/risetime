@@ -202,4 +202,46 @@ BOOST_AUTO_TEST_CASE(NothingInOtherSignals)
 	BOOST_CHECK(found.empty());
 }
 
+BOOST_AUTO_TEST_CASE(BusiestWindow)
+{
+	// A range shorter than the window: all of it.
+	BOOST_CHECK_EQUAL(busiest_window({10, 20}, 5, 100, 1000), 5u);
+	// No edges: the start of the range.
+	BOOST_CHECK_EQUAL(busiest_window({}, 0, 10000, 1000), 0u);
+
+	// A few edges early, a burst late: the window starts a twentieth of
+	// its length before the burst.
+	vector<uint64_t> edges = {100, 200};
+	for (uint64_t t = 6000; t < 6800; t += 10)
+		edges.push_back(t);
+	BOOST_CHECK_EQUAL(busiest_window(edges, 0, 10000, 1000), 6000u - 50);
+
+	// A burst at the very end: the window ends with the range.
+	edges = {100};
+	for (uint64_t t = 9800; t < 10000; t += 10)
+		edges.push_back(t);
+	BOOST_CHECK_EQUAL(busiest_window(edges, 0, 10000, 1000), 9000u);
+}
+
+BOOST_AUTO_TEST_CASE(CheckedConfidence)
+{
+	// Verified without warnings: above the timing score, more so with more
+	// units decoded; never above 1.
+	const double clean = checked_confidence(0.68, 1000, 0);
+	BOOST_CHECK_GT(clean, 0.68);
+	BOOST_CHECK_LE(clean, 1.0);
+	BOOST_CHECK_GT(clean, checked_confidence(0.68, 2, 0));
+	BOOST_CHECK_GE(checked_confidence(0.68, 2, 0), 0.68);
+
+	// The demo device's false CAN: 7789 warnings in 3895 frames.
+	BOOST_CHECK_LT(checked_confidence(0.71, 3895, 7789), 0.3);
+	// Nothing decoded where the channel is busiest.
+	BOOST_CHECK_LT(checked_confidence(0.8, 0, 0), 0.3);
+	// More warnings, less confidence.
+	BOOST_CHECK_GT(checked_confidence(0.8, 1000, 10),
+		checked_confidence(0.8, 1000, 100));
+	BOOST_CHECK_GT(checked_confidence(0.8, 1000, 100),
+		checked_confidence(0.8, 1000, 300));
+}
+
 BOOST_AUTO_TEST_SUITE_END()

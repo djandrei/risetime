@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.9.0. Version 2.8.0 had no progress notifications, no `/events` and no
+interface version is 2.10.0. Version 2.9.0 checked `detect_protocols` candidates by decoding
+only the start of the range, so it missed traffic that began later, did not weigh warnings
+against what was decoded, and gave no `units`, `start_ms` and `end_ms` in `verified`. Version 2.8.0 had no progress notifications, no `/events` and no
 `features` in `app_info`. Version 2.7.0 had no MCP resources and prompts. Version 2.6.0 had
 no `measure`, `find_pattern` and `summarize_capture`. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
 Version 2.4.2 answered a `list_files` pattern it could not use,
@@ -426,9 +428,15 @@ background; nothing is added to the capture. What it looks for:
   than 5 bits (bit stuffing) and long recessive gaps between frames. Text sent over a UART has
   longer low runs, so the two are told apart.
 
-Each candidate has a `confidence` from 0 to 1, a score of how well the signals fit and how
-cleanly the decoder read them, not a probability. `verified` gives the decoder's `annotations`,
-its `warnings` (warning and error classes, such as UART frame errors), `samples_checked` and
+Each candidate is checked by running its decoder over at most 2 000 000 samples, where the
+candidate's channels have the most edges, so that a console that starts late in a capture is
+checked where it talks. Each has a `confidence` from 0 to 1, a score of how well the signals fit
+and how cleanly the decoder read them, not a probability: warnings per decoded byte, word, bit
+or frame lower it (none is left at one warning for every two), a check without warnings raises
+it, and a check that decodes nothing leaves little. `verified` gives the decoder's
+`annotations`, its `warnings` (warning and error classes, such as UART frame errors), `units`
+(the bytes, words, bits or frames decoded: UART data, I²C addresses and data, SPI words, 1-Wire
+bits, CAN frames), `samples_checked`, the checked window as `start_ms` and `end_ms`, and
 `whole_range`; candidates that decoding does not bear out are left out and `notes` says so.
 With `verify` false nothing is decoded and `verified` is null. `evidence` says, in words, what
 was found. `add_decoder` holds the arguments to pass to `add_decoder` with the `capture_id`. A

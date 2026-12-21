@@ -3198,6 +3198,14 @@ BOOST_AUTO_TEST_CASE(ProtocolDetection)
 		check_decoder(id, i2c);
 		check_decoder(id, uart);
 
+		// Checking by decoding raises the confidence when it finds no
+		// warnings.
+		const QJsonObject uart_unchecked = find(run("detect_protocols",
+			{{"capture_id", id}, {"channels", QJsonArray({"D2"})},
+				{"verify", false}}), "uart");
+		BOOST_CHECK_GT(uart.value("confidence").toDouble(),
+			uart_unchecked.value("confidence").toDouble());
+
 		// Without the check by decoding.
 		const QJsonObject unchecked = run("detect_protocols", {{"capture_id", id},
 			{"channels", QJsonArray({"D0", "D1"})}, {"verify", false}});
@@ -3252,6 +3260,32 @@ BOOST_AUTO_TEST_CASE(ProtocolDetection)
 		if (!uart.isEmpty())
 			BOOST_CHECK_LT(uart.value("confidence").toDouble(),
 				can.value("confidence").toDouble());
+	}
+
+	// A console that starts after more samples than are decoded to check
+	// a candidate, as on a board that boots late: the check decodes where
+	// the line is busy, not the quiet start.
+	{
+		Line late = uart_signal(SampleRate, 115200,
+			"U-Boot 2026.01\r\nDRAM: 128 MiB\r\nStarting kernel ...\r\n", "TX");
+		const uint64_t shift = 3000000;
+		for (uint64_t &edge : late.edges.edges)
+			edge += shift;
+		late.edges.end += shift;
+		const int id = capture_of({late}, late.edges.end, SampleRate);
+		const QJsonObject uart = find(run("detect_protocols", {{"capture_id", id}}),
+			"uart");
+		BOOST_REQUIRE(!uart.isEmpty());
+		const QJsonObject verified = uart.value("verified").toObject();
+		BOOST_CHECK_GT(verified.value("annotations").toDouble(), 0);
+		BOOST_CHECK_EQUAL(verified.value("warnings").toDouble(), 0);
+		// The checked window holds the text, from 300 ms to the end.
+		BOOST_CHECK_GT(verified.value("start_ms").toDouble(), 0);
+		BOOST_CHECK_LT(verified.value("start_ms").toDouble(), 300);
+		BOOST_CHECK_CLOSE(verified.value("end_ms").toDouble(),
+			late.edges.end / SampleRate * 1000, 0.01);
+		BOOST_CHECK(!verified.value("whole_range").toBool());
+		BOOST_CHECK_GE(uart.value("confidence").toDouble(), 0.8);
 	}
 
 	// Clocks of 50 % and 25 % duty (whose 1 and 3 bit times fit a UART)

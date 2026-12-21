@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.9.0";
+const char *const InterfaceVersion = "2.10.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -405,8 +405,8 @@ const vector<Command>& Commands::commands()
 				"contains this text, case ignored; all if not given.", {}}}},
 		{"detect_protocols", "Which protocols the logic channels of a capture "
 			"carry: UART, I2C, SPI, 1-Wire and CAN are recognised from their "
-			"timing, and each candidate is checked by running its decoder over "
-			"the start of the range. Candidates come best first, with a "
+			"timing, and each candidate is checked by running its decoder where "
+			"its channels are busiest. Candidates come best first, with a "
 			"confidence from 0 to 1, the evidence, and add_decoder arguments "
 			"to pass on as they are (with the capture_id). Call it on a "
 			"capture of an unknown bus before adding decoders.", {capture_id,
@@ -415,8 +415,9 @@ const vector<Command>& Commands::commands()
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}},
 			{"verify", "boolean", false, "Check each candidate by decoding "
-				"(at most the first 2000000 samples of the range); true if "
-				"not given.", {}}}},
+				"at most 2000000 samples, where its channels have the most "
+				"edges; warnings per decoded byte, word, bit or frame lower "
+				"the confidence, none raise it. True if not given.", {}}}},
 		{"measure", "Timing of logic channels and levels of analog channels "
 			"in a capture: per logic channel the frequency, period, duty cycle, "
 			"high and low pulse widths (count, min, max, mean, standard "
@@ -3766,9 +3767,20 @@ struct Verification
 	QString error;
 	uint64_t annotations = 0;
 	uint64_t problems = 0;   ///< Warnings and errors among them.
+	uint64_t units = 0;      ///< Bytes, words, bits or frames among them.
 	uint64_t samples = 0;
 	std::vector<bool> problem_class;
+	std::vector<bool> unit_class;
 };
+
+/// The annotation classes that count one byte, word, bit or frame of each
+/// protocol detect_protocols offers: what its warnings are counted against.
+const map<QString, QStringList> UnitClasses = {
+	{"uart", {"rx-data", "tx-data"}},
+	{"i2c", {"address-read", "address-write", "data-read", "data-write"}},
+	{"spi", {"miso-data", "mosi-data"}},
+	{"onewire_link", {"bit"}},
+	{"can", {"sof"}}};
 
 void count_annotation(srd_proto_data *pdata, void *data)
 {
@@ -3776,10 +3788,13 @@ void count_annotation(srd_proto_data *pdata, void *data)
 	const srd_proto_data_annotation *const annotation =
 		(const srd_proto_data_annotation*)pdata->data;
 	verification->annotations++;
-	if ((annotation->ann_class >= 0) &&
-		((size_t)annotation->ann_class < verification->problem_class.size()) &&
-		verification->problem_class[annotation->ann_class])
+	if ((annotation->ann_class < 0) ||
+		((size_t)annotation->ann_class >= verification->problem_class.size()))
+		return;
+	if (verification->problem_class[annotation->ann_class])
 		verification->problems++;
+	if (verification->unit_class[annotation->ann_class])
+		verification->units++;
 }
 
 /**
@@ -3800,10 +3815,16 @@ Verification verify_candidate(const data::protocoldetect::Candidate &candidate,
 		return result;
 	}
 
+	const QStringList unit_classes = UnitClasses.count(candidate.protocol) ?
+		UnitClasses.at(candidate.protocol) : QStringList();
 	for (const GSList *l = decoder->annotations; l; l = l->next) {
 		const QString id = QString::fromUtf8(((const char *const *)l->data)[0]);
-		result.problem_class.push_back(id.contains("warning") ||
-			id.contains("-err") || id.contains("error"));
+		const bool problem = id.contains("warning") || id.contains("-err") ||
+			id.contains("error");
+		result.problem_class.push_back(problem);
+		// Without a list, every annotation that is not a problem counts.
+		result.unit_class.push_back(unit_classes.isEmpty() ? !problem :
+			unit_classes.contains(id));
 	}
 
 	GHashTable *const options = g_hash_table_new_full(g_str_hash, g_str_equal,
@@ -4004,29 +4025,41 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 	std::stable_sort(candidates.begin(), candidates.end(),
 		[](const Candidate &a, const Candidate &b) { return a.score > b.score; });
 
-	const uint64_t verify_end = std::min(range_end, range_start + VerifySamples);
 	QJsonArray found;
 	int dropped = 0;
 	for (const Candidate &candidate : candidates) {
 		double confidence = candidate.score;
 		QJsonValue verified;
 #ifdef ENABLE_DECODE
-		if (verify && segment && (verify_end > range_start)) {
+		if (verify && segment && (range_end > range_start)) {
+			// Decode where the candidate's channels are busiest, so that
+			// traffic that starts late, such as a boot log, is checked.
+			vector<uint64_t> edges;
+			for (const auto &entry : candidate.channels)
+				for (const ChannelEdges &line : lines)
+					if (line.name == entry.second)
+						edges.insert(edges.end(), line.edges.begin(),
+							line.edges.end());
+			std::sort(edges.begin(), edges.end());
+			const uint64_t verify_start = data::protocoldetect::busiest_window(
+				edges, range_start, range_end, VerifySamples);
+			const uint64_t verify_end = std::min(range_end,
+				verify_start + VerifySamples);
+
 			const Verification check = verify_candidate(candidate, *segment,
-				bits, samplerate, range_start, verify_end);
+				bits, samplerate, verify_start, verify_end);
 			QJsonObject result;
 			if (check.ran) {
 				result["annotations"] = (double)check.annotations;
 				result["warnings"] = (double)check.problems;
+				result["units"] = (double)check.units;
 				result["samples_checked"] = (double)check.samples;
-				result["whole_range"] = verify_end == range_end;
-				const uint64_t clean = check.annotations - check.problems;
-				if (check.annotations == 0)
-					confidence *= 0.3;
-				else if (clean == 0)
-					confidence *= 0.2;
-				else
-					confidence *= std::max(0.2, 1.0 - 2.0 * check.problems / clean);
+				result["start_ms"] = verify_start * 1000.0 / samplerate;
+				result["end_ms"] = verify_end * 1000.0 / samplerate;
+				result["whole_range"] = (verify_start == range_start) &&
+					(verify_end == range_end);
+				confidence = data::protocoldetect::checked_confidence(
+					candidate.score, check.units, check.problems);
 			} else
 				result["error"] = check.error;
 			verified = result;
