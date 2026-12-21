@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.12.2. Version 2.12.1 counted short irregular pulses as periodic when
+interface version is 2.13.0. Version 2.12.2 had no `annotation_rows` in `list_decoders`.
+Version 2.12.1 counted short irregular pulses as periodic when
 their high-and-low pairs were within two samples of each other, as on the demo device's D5, in
 `measure`, `analyze_channels` and summaries. Version 2.12.0 wrote "1 warnings" in summaries, printed analog
 values with all their digits (and rounding noise such as 8.4e-17 V), and halved the channel
@@ -258,8 +259,10 @@ edges, idle level, shortest and typical pulse, frequency and duty cycle of perio
 and `uart_guess`.
 |`list_decoders`|[`filter`]. Returns `decoders`: each with `id`, `name`, `longname`,
 `description`, `inputs`, `outputs`, `channels` (`id`, `name`, `description`, `required`),
-`options` (`id`, `description`, `default`, allowed `values`), `annotations` and
-`binary_outputs`.
+`options` (`id`, `description`, `default`, allowed `values`), `annotations`,
+`annotation_rows` (`id`, `description`, and the `classes` shown in the row) and
+`binary_outputs`. The descriptions of rows and classes are the names `get_decoder_rows` takes
+in `rows` and `classes`.
 |`detect_protocols`|`capture_id`; [`channels`, `start_ms`, `end_ms`, `verify`]. Returns
 `candidates`, best first, each with `protocol`, `confidence`, `channels`, `evidence`,
 `add_decoder` and `verified`; and `channels_checked`, `samplerate`, `start_ms`, `end_ms` and

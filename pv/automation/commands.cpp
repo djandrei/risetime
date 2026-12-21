@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.12.2";
+const char *const InterfaceVersion = "2.13.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -349,8 +349,11 @@ const vector<Command>& Commands::commands()
 			{"limit", "integer", false, "Most rows to return; 500 if not given, "
 				"at most 5000.", {}},
 			{"classes", "array", false, "Only rows of these annotation classes, "
-				"for example \"RX data\".", {}},
-			{"rows", "array", false, "Only rows of these annotation rows.", {}},
+				"by description as list_decoders gives it, for example "
+				"\"RX data\".", {}},
+			{"rows", "array", false, "Only rows of these annotation rows, by "
+				"description as list_decoders gives it in annotation_rows, for "
+				"example \"RX\".", {}},
 			{"filter", "string", false, "Only rows containing this text.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
@@ -400,7 +403,8 @@ const vector<Command>& Commands::commands()
 			{"end_ms", "number", false, "End of the time range.", {}}}},
 		{"list_decoders", "The installed protocol decoders, with their "
 			"channels, options (default and allowed values), annotation "
-			"classes and binary outputs: what add_decoder takes.", {
+			"classes, annotation rows (whose descriptions get_decoder_rows's "
+			"rows filter takes) and binary outputs: what add_decoder takes.", {
 			{"filter", "string", false, "Only decoders whose id or name "
 				"contains this text, case ignored; all if not given.", {}}}},
 		{"detect_protocols", "Which protocols the logic channels of a capture "
@@ -3761,8 +3765,27 @@ QJsonValue Commands::list_decoders(const QJsonObject &parameters,
 		entry["outputs"] = strings(decoder->outputs);
 		entry["channels"] = all_channels;
 		entry["options"] = options;
-		entry["annotations"] = pairs(decoder->annotations);
+		const QJsonArray annotations = pairs(decoder->annotations);
+		entry["annotations"] = annotations;
 		entry["binary_outputs"] = pairs(decoder->binary);
+
+		// The rows annotations are shown in; their descriptions are what
+		// get_decoder_rows's rows filter takes.
+		QJsonArray rows;
+		for (const GSList *l = decoder->annotation_rows; l; l = l->next) {
+			const srd_decoder_annotation_row *const row =
+				(const srd_decoder_annotation_row*)l->data;
+			QJsonArray classes;
+			for (const GSList *c = row->ann_classes; c; c = c->next) {
+				const int index = GPOINTER_TO_INT(c->data);
+				if ((index >= 0) && (index < annotations.size()))
+					classes.append(annotations[index]);
+			}
+			rows.append(QJsonObject({{"id", QString::fromUtf8(row->id)},
+				{"description", QString::fromUtf8(row->desc)},
+				{"classes", classes}}));
+		}
+		entry["annotation_rows"] = rows;
 		list.append(entry);
 	}
 

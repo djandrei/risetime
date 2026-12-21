@@ -3106,6 +3106,25 @@ BOOST_AUTO_TEST_CASE(DecoderList)
 	BOOST_CHECK(!uart.value("annotations").toArray().isEmpty());
 	BOOST_CHECK(!uart.value("binary_outputs").toArray().isEmpty());
 
+	// Annotation rows: the names get_decoder_rows filters by, and the
+	// classes in each, all among the decoder's annotations.
+	QJsonObject rx;
+	for (const QJsonValue row : uart.value("annotation_rows").toArray())
+		if (row.toObject().value("id").toString() == "rx-data")
+			rx = row.toObject();
+	BOOST_REQUIRE(!rx.isEmpty());
+	BOOST_CHECK(rx.value("description").toString() == "RX");
+	const QJsonArray annotations = uart.value("annotations").toArray();
+	bool rx_data = false;
+	for (const QJsonValue row : uart.value("annotation_rows").toArray())
+		for (const QJsonValue annotation : row.toObject().value("classes").toArray()) {
+			BOOST_CHECK(annotations.contains(annotation));
+			if (row.toObject().value("id").toString() == "rx-data")
+				rx_data = rx_data || (annotation.toObject().value("description")
+					.toString() == "RX data");
+		}
+	BOOST_CHECK(rx_data);
+
 	// Required channels and allowed values.
 	decoders = run("list_decoders", {{"filter", "i2c"}}).value("decoders").toArray();
 	for (const QJsonValue decoder : decoders)
@@ -3615,6 +3634,22 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 	BOOST_CHECK(detected.contains("(not verified)"));
 
 	run("detect_protocols", {{"capture_id", id}});
+
+	// A row named as list_decoders gives it selects that row.
+	QString rx_row;
+	for (const QJsonValue decoder : run("list_decoders", {{"filter", "uart"}})
+		.value("decoders").toArray())
+		if (decoder.toObject().value("id").toString() == "uart")
+			for (const QJsonValue row : decoder.toObject().value("annotation_rows")
+				.toArray())
+				if (row.toObject().value("id").toString() == "rx-data")
+					rx_row = row.toObject().value("description").toString();
+	const QJsonArray selected = run("get_decoder_rows", {{"capture_id", id},
+		{"decoder_id", 1}, {"rows", QJsonArray({rx_row})}}).value("rows").toArray();
+	BOOST_CHECK_GT(selected.size(), 0);
+	for (const QJsonValue row : selected)
+		BOOST_CHECK(row.toObject().value("row").toString() == rx_row);
+
 	detected = summary().value("text").toString();
 	BOOST_CHECK(detected.contains(
 		"\nProtocols (detect_protocols, verified, all logic channels, 0-" + end_ms +
