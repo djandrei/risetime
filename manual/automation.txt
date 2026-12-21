@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.0. Version 2.14.1 named only the first unknown prompt argument,
+interface version is 2.15.1. Version 2.15.0 named only the first unknown name in
+`get_decoder_rows`' `rows` and `classes`. Version 2.14.1 named only the first unknown prompt argument,
 returned no rows for `rows` or `classes` a decoder does not have, and gave analog channels a
 frequency without checking that they repeat, with no `periodic` or `period_us`. Version 2.14.0 repeated the last `decoder_output` event of a
 decoder about ten times a second once decoding was done, and summaries wrote "1 glitches".
@@ -445,7 +446,7 @@ wait until the decoder has finished.
 
 `get_decoder_rows` filters by `rows` and `classes`, matched by their descriptions as
 `list_decoders` gives them, ignoring case. A name that none of the decoder's rows or classes
-has is refused, and the error lists the ones it has; a name it has that matches nothing in the
+has is refused, and the error names every such name and lists the ones it has; a name it has that matches nothing in the
 range gives no rows.
 
 Decoders come from libsigrokdecode and keep its names. One known oddity: sigrok's `uart`

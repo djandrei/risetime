@@ -3658,6 +3658,13 @@ BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 	BOOST_CHECK_MESSAGE(error.message.contains("RX stop") &&
 		error.message.contains("RX bits"), error.message.toStdString());
 	error = CommandError();
+	// Every unknown name is named, not only the first.
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", 1},
+		{"rows", QJsonArray({"RX", "nope1", "nope2"})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message.contains("no nope1, nope2;"),
+		error.message.toStdString());
+	error = CommandError();
 	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", 1},
 		{"classes", QJsonArray({"RX data", "nonsense"})}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);

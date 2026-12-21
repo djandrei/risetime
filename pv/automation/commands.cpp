@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.15.0";
+const char *const InterfaceVersion = "2.15.1";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -3132,13 +3132,14 @@ QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
 		QStringList lower_known;
 		for (const QString &name : known)
 			lower_known << name.toLower();
-		for (const QJsonValue value : parameters.value(parameter).toArray()) {
-			const QString name = value.toString();
-			if (!lower_known.contains(name.toLower()))
-				return fail(error, ErrorInvalidRequest,
-					tr("%1: the decoder has no %2; it has %3.").arg(parameter,
-						name, known.join(", ")));
-		}
+		QStringList unknown;
+		for (const QJsonValue value : parameters.value(parameter).toArray())
+			if (!lower_known.contains(value.toString().toLower()))
+				unknown << value.toString();
+		if (!unknown.isEmpty())
+			return fail(error, ErrorInvalidRequest,
+				tr("%1: the decoder has no %2; it has %3.").arg(parameter,
+					unknown.join(", "), known.join(", ")));
 		return true;
 	};
 	if (!check_names("rows", row_names) || !check_names("classes", class_names))
