@@ -217,10 +217,20 @@ def events(port):
     assert progress == sorted(set(progress)), progress
     assert messages[-1]['id'] == 77, messages[-1]
     assert messages[-1]['result']['structuredContent']['finished'], messages[-1]
+
+    # decoder_output says how much text there is and, last, that decoding
+    # is complete.
+    decoder = rpc.call('add_decoder', capture_id=capture, decoder='uart',
+                       channels={'rx': 'D0'})['decoder_id']
+    seen = []
+    while not any(k == 'decoder_output' and d['complete'] for k, d in seen):
+        seen.append(stream.next())
+    outputs = [d for k, d in seen if k == 'decoder_output']
+    assert all(d['decoder_id'] == decoder and isinstance(d['text_bytes'], (int, float))
+               for d in outputs), outputs
     rpc.call('close_capture', capture_id=capture)
 
-    seen = []
-    while not seen or seen[-1][0] != 'capture_closed':
+    while seen[-1][0] != 'capture_closed':
         seen.append(stream.next())
     kinds = [kind for kind, _ in seen]
     assert kinds[0] == 'capture_started', kinds
@@ -243,7 +253,7 @@ def events(port):
 
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '2.13.0', info
+    assert info['interface_version'] == '2.14.0', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]

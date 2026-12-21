@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.13.0. Version 2.12.2 had no `annotation_rows` in `list_decoders`.
+interface version is 2.14.0. Version 2.13.0 accepted prompt arguments a prompt does not
+take, and its `decoder_output` events had no `complete` or `text_bytes`. Version 2.12.2 had no `annotation_rows` in `list_decoders`.
 Version 2.12.1 counted short irregular pulses as periodic when
 their high-and-low pairs were within two samples of each other, as on the demo device's D5, in
 `measure`, `analyze_channels` and summaries. Version 2.12.0 wrote "1 warnings" in summaries, printed analog
@@ -533,8 +534,10 @@ and a JSON object with `capture_id` and `time`:
 |`capture_started`|A capture was started or loaded: `mode`, `owner`.
 |`capture_state`|Its state changed or its trigger fired: `state`, `end_reason` once it ended,
 `samples`, `trigger_state` in mode triggered.
-|`decoder_output`|A decoder produced annotations, at most four times a second per decoder:
-`decoder_id`, `decoded_samples`.
+|`decoder_output`|A decoder produced annotations, at most four times a second per decoder,
+and once more when it has decoded everything: `decoder_id`, `decoded_samples`, `text_bytes`
+(the bytes of its first binary output so far, which `get_decoder_text` reads; null for a
+decoder without one) and `complete` (the capture has ended and every sample is decoded).
 |`capture_closed`|It was closed: `closed_by`.
 |===
 
@@ -690,7 +693,8 @@ decoder's text, as `get_decoder_text` gives it; the command gives the rest.
 An address that names nothing, or a capture or decoder that does not exist, gives the error
 -32602 (in protocol versions before 2026-07-28: -32002).
 
-Prompts need no scope; their arguments are optional unless marked:
+Prompts need no scope; their arguments are optional unless marked. An argument a prompt does
+not take is refused with -32602, as tools refuse unknown parameters:
 
 [options="header",cols="1,2,3"]
 |===

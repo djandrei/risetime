@@ -3950,6 +3950,15 @@ BOOST_AUTO_TEST_CASE(McpResourcesAndPrompts)
 			-32602);
 		BOOST_CHECK_EQUAL(code(send(modern, "prompts/get", {{"name", "nothing"}})),
 			-32602);
+		// An argument the prompt does not take is refused, as tools refuse
+		// unknown parameters, and the error names it.
+		const QJsonObject bogus = send(modern, "prompts/get",
+			{{"name", "identify_bus"}, {"arguments", QJsonObject({{"bogus", "1"}})}});
+		BOOST_CHECK_EQUAL(code(bogus), -32602);
+		BOOST_CHECK(bogus.value("error").toObject().value("message").toString()
+			.contains("bogus"));
+		BOOST_CHECK(bogus.value("error").toObject().value("message").toString()
+			.contains("capture_id"));
 		// Prompts need no scope.
 		BOOST_CHECK(send(modern, "prompts/list", {}, read_only).contains("result"));
 		}
@@ -4168,6 +4177,9 @@ BOOST_AUTO_TEST_CASE(EventStreams)
 		{"channels", QJsonObject({{"rx", "D0"}})},
 		{"options", QJsonObject({{"baudrate", 115200}})}}).value("decoder_id").toInt();
 	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", decoder}});
+	const double total_bytes = run("get_decoder_text", {{"capture_id", id},
+		{"decoder_id", decoder}}).value("total_bytes").toDouble();
+	BOOST_REQUIRE_GT(total_bytes, 0);
 	// decoder_output is sent at most every 250 ms.
 	QElapsedTimer waited;
 	waited.start();
@@ -4200,9 +4212,17 @@ BOOST_AUTO_TEST_CASE(EventStreams)
 	BOOST_CHECK(ended);
 #ifdef ENABLE_DECODE
 	BOOST_CHECK(types.contains("decoder_output"));
+	QJsonObject last_output;
 	for (const auto &event : events)
-		if (event.first == "decoder_output")
+		if (event.first == "decoder_output") {
 			BOOST_CHECK_EQUAL(event.second.value("decoder_id").toInt(), decoder);
+			BOOST_CHECK(event.second.value("complete").isBool());
+			BOOST_CHECK(event.second.value("text_bytes").isDouble());
+			last_output = event.second;
+		}
+	// The last says decoding is done, with all the text.
+	BOOST_CHECK(last_output.value("complete").toBool());
+	BOOST_CHECK_EQUAL(last_output.value("text_bytes").toDouble(), total_bytes);
 #endif
 
 	// At most 8 open streams per token; a stream whose client went frees

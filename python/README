@@ -21,7 +21,9 @@ and Unauthorized for a token the server refuses.
 
 client.events() yields the server's events (capture_started, capture_state,
 decoder_output, capture_closed) as (type, data) pairs, when the program was
-built with Qt 6.8 or later.
+built with Qt 6.8 or later. decoder_output carries decoded_samples,
+text_bytes (the bytes of the decoder's text output so far, null without one)
+and complete; the last one of a decoder says complete is true.
 
 A token comes from Risetime (Settings, Automation, New token) or from
 "risetime --create-token NAME". The commands are described in the automation

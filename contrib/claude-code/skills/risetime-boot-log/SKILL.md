@@ -16,7 +16,10 @@ description: Capture the serial boot log of a board with Risetime - find the con
    yourself.
 4. `wait_capture` in steps until `state` is `ended`.
 5. `detect_protocols` (or `analyze_channels`) on the capture: it names the console channel,
-   its baud rate and the ready `add_decoder` arguments of the UART candidate.
+   its baud rate and the ready `add_decoder` arguments of the UART candidate. Check the
+   candidate's `verified`: decoded `units` (characters) and no `warnings` in its window mean
+   the baud rate fits. With few units or many warnings, narrow `start_ms` and `end_ms` to
+   where the console is busy and detect again.
 6. `add_decoder` with those arguments (`decoder` `uart`, `channels` `{"rx": ...}`,
    `options` `{"baudrate": ...}`).
 7. `get_decoder_text` page by page (`offset`, `limit`); use `find` to jump to a word such as

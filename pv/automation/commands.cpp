@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.13.0";
+const char *const InterfaceVersion = "2.14.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -866,6 +866,29 @@ QJsonObject Commands::state_event(int id) const
 	return event;
 }
 
+#ifdef ENABLE_DECODE
+/// The bytes of a decoder's first binary output so far, without copying
+/// them; -1 when it has none.
+static double first_output_bytes(data::DecodeSignal &signal)
+{
+	for (const shared_ptr<data::decode::Decoder> &decoder : signal.decoder_stack()) {
+		if (decoder->get_binary_class_count() == 0)
+			continue;
+		const data::DecodeBinaryClass *const binary_class =
+			signal.get_binary_data_class(0, decoder.get(), 0);
+		if (!binary_class)
+			return 0;
+		const uint32_t count = signal.get_binary_data_chunk_count(0,
+			decoder.get(), 0);
+		double bytes = 0;
+		for (uint32_t i = 0; i < count; i++)
+			bytes += binary_class->chunks[i].data.size();
+		return bytes;
+	}
+	return -1;
+}
+#endif
+
 void Commands::watch_decoder(const shared_ptr<data::DecodeSignal> &signal)
 {
 #ifdef ENABLE_DECODE
@@ -886,8 +909,16 @@ void Commands::watch_decoder(const shared_ptr<data::DecodeSignal> &signal)
 					QJsonObject event;
 					event["capture_id"] = capture.first;
 					event["decoder_id"] = decoder.first;
-					event["decoded_samples"] = (double)
+					const int64_t decoded =
 						decoder.second->get_decoded_sample_count(0, false);
+					event["decoded_samples"] = (double)decoded;
+					// Done when the capture has ended and every sample is
+					// decoded, as wait_for_decoder decides.
+					event["complete"] = capture_finished(capture.second) &&
+						(decoded >= (int64_t)sample_count(*capture.second.session));
+					const double bytes = first_output_bytes(*decoder.second);
+					event["text_bytes"] = (bytes < 0) ? QJsonValue() :
+						QJsonValue(bytes);
 					Q_EMIT automation_event("decoder_output", event);
 					return;
 				}
@@ -901,6 +932,12 @@ void Commands::watch_decoder(const shared_ptr<data::DecodeSignal> &signal)
 			const qint64 since = throttle->last.isValid() ?
 				throttle->last.elapsed() : 250;
 			QTimer::singleShot(std::max<qint64>(0, 250 - since), this, send);
+		});
+	// One more when decoding is done, so that a follower learns it.
+	connect(signal.get(), &data::DecodeSignal::decode_finished, this,
+		[throttle, send]() {
+			if (!throttle->pending)
+				send();
 		});
 #else
 	(void)signal;

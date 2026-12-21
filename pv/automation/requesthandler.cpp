@@ -715,6 +715,18 @@ QJsonObject RequestHandler::get_prompt(const QJsonValue &id,
 		if (name != prompt.name)
 			continue;
 
+		// Refuse what the prompt does not take, as tools refuse unknown
+		// parameters.
+		QStringList taken;
+		for (const auto &argument : prompt.arguments)
+			taken << argument.first;
+		for (const QString &key : given.keys())
+			if (!taken.contains(key))
+				return rpc_error(id, InvalidParams, QString("The prompt %1 takes "
+					"no argument %2; it takes %3.").arg(name, key,
+						taken.isEmpty() ? QString("none") : taken.join(", ")),
+					ErrorInvalidRequest);
+
 		QStringList lines;
 		for (const auto &argument : prompt.arguments) {
 			const QString value = given.value(argument.first).toVariant().toString();

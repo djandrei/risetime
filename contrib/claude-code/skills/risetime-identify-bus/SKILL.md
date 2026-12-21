@@ -12,7 +12,10 @@ description: Find out which buses run on the channels of a Risetime capture - UA
    like a UART.
 3. `detect_protocols` on the capture (narrow it with `channels`, `start_ms` and `end_ms` if the
    capture is long). Each candidate has a protocol, the channel of each role, decoder options,
-   a `confidence` and the `evidence` for it, and was checked by decoding.
+   a `confidence` and the `evidence` for it. Its `verified` says what decoding found in the
+   checked window (`start_ms` to `end_ms`): the decoded `units` and the `warnings`. Prefer
+   candidates with many units and no warnings; one with no units was not borne out. The
+   summary's protocols line says which channels and window the last detection covered.
 4. For the best candidates, `add_decoder` with their `add_decoder` arguments, then
    `get_decoder_rows` (or `get_decoder_text` for a UART) to show what the bus carries: device
    addresses, commands, data.
