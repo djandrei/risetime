@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.14.0. Version 2.13.0 accepted prompt arguments a prompt does not
+interface version is 2.14.1. Version 2.14.0 repeated the last `decoder_output` event of a
+decoder about ten times a second once decoding was done, and summaries wrote "1 glitches".
+Version 2.13.0 accepted prompt arguments a prompt does not
 take, and its `decoder_output` events had no `complete` or `text_bytes`. Version 2.12.2 had no `annotation_rows` in `list_decoders`.
 Version 2.12.1 counted short irregular pulses as periodic when
 their high-and-low pairs were within two samples of each other, as on the demo device's D5, in

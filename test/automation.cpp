@@ -4183,7 +4183,7 @@ BOOST_AUTO_TEST_CASE(EventStreams)
 	// decoder_output is sent at most every 250 ms.
 	QElapsedTimer waited;
 	waited.start();
-	while (waited.elapsed() < 400)
+	while (waited.elapsed() < 800)
 		QCoreApplication::processEvents(QEventLoop::AllEvents, 20);
 #endif
 	run("close_capture", {{"capture_id", id}});
@@ -4220,7 +4220,13 @@ BOOST_AUTO_TEST_CASE(EventStreams)
 			BOOST_CHECK(event.second.value("text_bytes").isDouble());
 			last_output = event.second;
 		}
-	// The last says decoding is done, with all the text.
+	// The last says decoding is done, with all the text, and it is said
+	// once: the decoder thread reports it is done each time it wakes up.
+	int complete_events = 0;
+	for (const auto &event : events)
+		if ((event.first == "decoder_output") && event.second.value("complete").toBool())
+			complete_events++;
+	BOOST_CHECK_EQUAL(complete_events, 1);
 	BOOST_CHECK(last_output.value("complete").toBool());
 	BOOST_CHECK_EQUAL(last_output.value("text_bytes").toDouble(), total_bytes);
 #endif
@@ -4436,6 +4442,13 @@ BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 		BOOST_CHECK(irregular_channel.value("active").toBool());
 		BOOST_CHECK(irregular_channel.value("uart_guess").isNull());
 		BOOST_CHECK(!irregular_channel.contains("frequency"));
+
+		// The summary counts the glitch in the singular.
+		const QString summary = run("summarize_capture", {{"capture_id", id}})
+			.value("text").toString();
+		BOOST_CHECK_MESSAGE(summary.contains(", 1 glitch\n") ||
+			summary.contains(", 1 glitch;"), summary.toStdString());
+		BOOST_CHECK(!summary.contains("1 glitches"));
 		run("close_capture", {{"capture_id", id}});
 	}
 

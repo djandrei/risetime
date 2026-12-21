@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.14.0";
+const char *const InterfaceVersion = "2.14.1";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -898,6 +898,7 @@ void Commands::watch_decoder(const shared_ptr<data::DecodeSignal> &signal)
 	{
 		QElapsedTimer last;
 		bool pending = false;
+		QJsonObject sent;  ///< The last event's data, to send no repeats
 	};
 	const shared_ptr<Throttle> throttle = std::make_shared<Throttle>();
 	const data::DecodeSignal *const watched = signal.get();
@@ -921,6 +922,11 @@ void Commands::watch_decoder(const shared_ptr<data::DecodeSignal> &signal)
 					const double bytes = first_output_bytes(*decoder.second);
 					event["text_bytes"] = (bytes < 0) ? QJsonValue() :
 						QJsonValue(bytes);
+					// The decoder thread reports it is done each time it
+					// wakes up with no new input; say it once.
+					if (event == throttle->sent)
+						return;
+					throttle->sent = event;
 					Q_EMIT automation_event("decoder_output", event);
 					return;
 				}
@@ -4588,8 +4594,9 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 
 	// "1 warning", "2 warnings".
 	const auto counted = [](double count, const QString &noun) {
+		const QString plural = noun.endsWith("ch") ? "es" : "s";
 		return QString("%1 %2%3").arg(count).arg(noun)
-			.arg(count == 1 ? QString() : QString("s"));
+			.arg(count == 1 ? QString() : plural);
 	};
 	// Volts to 4 significant digits; rounding noise around zero, below a
 	// millionth of the swing, as 0.
@@ -4649,7 +4656,7 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 			line += QString(", shortest pulse %1 us").arg(activity.value("min_pulse")
 				.toObject().value("us").toDouble());
 		if (measured.value("glitches").toDouble() > 0)
-			line += QString(", %1 glitches").arg(measured.value("glitches").toDouble());
+			line += ", " + counted(measured.value("glitches").toDouble(), "glitch");
 		channel_lines << line;
 		channel_weight.push_back(edges);
 	}
