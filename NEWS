@@ -1,7 +1,7 @@
 Risetime 0.1.0 (unreleased)
 ---------------------------
 
- * Automation interface 2.7.0. It is not compatible with 1.0.0: every request
+ * Automation interface 2.8.0. It is not compatible with 1.0.0: every request
    to /rpc and /mcp needs a token ("Authorization: Bearer rt_...").
    - Tokens are created, edited, regenerated, disabled and deleted on the
      Automation page of the settings, and are shown only once. Each allows
@@ -40,6 +40,9 @@ Risetime 0.1.0 (unreleased)
      glitches and delays between channels, and analog levels; find_pattern
      finds where conditions on several channels hold; summarize_capture
      sums a capture up in a few lines sized for a model (2.7.0).
+   - MCP resources (open captures, their summaries and decoded text, and the
+     automation chapter of the manual) and prompts (capture_boot_log,
+     identify_bus, measure_signal) on both protocol paths (2.8.0).
    - start_capture refuses a device another capture is still recording on,
      and a pulse trigger whose max_us is below its min_us; a refused call
      uses no capture id. CSV exports name their columns after the channels.

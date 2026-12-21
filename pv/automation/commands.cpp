@@ -85,7 +85,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.7.0";
+const char *const InterfaceVersion = "2.8.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";

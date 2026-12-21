@@ -224,6 +224,9 @@ if(ENABLE_AUTOMATION)
 		${PROJECT_SOURCE_DIR}/pv/automation/tokenstore.hpp
 		${PROJECT_SOURCE_DIR}/pv/dialogs/automationtoken.hpp
 	)
+	qt6_add_resources(pulseview_TEST_RESOURCES_RCC
+		${PROJECT_SOURCE_DIR}/automation.qrc)
+	list(APPEND pulseview_TEST_SOURCES ${pulseview_TEST_RESOURCES_RCC})
 endif()
 
 if(ENABLE_DSL)
@@ -281,6 +284,7 @@ add_definitions(-DTEST_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/fixtures")
 add_definitions(-DTEST_DECODER_DIR="${PROJECT_SOURCE_DIR}/decoders")
 add_definitions(-DTEST_EXTENSION_DIR="${PROJECT_SOURCE_DIR}/extensions")
 add_definitions(-DTEST_EXAMPLE_DIR="${PROJECT_SOURCE_DIR}/examples")
+add_definitions(-DTEST_SKILL_DIR="${PROJECT_SOURCE_DIR}/contrib/claude-code/skills")
 
 add_executable(risetime-test
 	${pulseview_TEST_SOURCES}

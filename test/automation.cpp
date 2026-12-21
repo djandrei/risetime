@@ -1213,7 +1213,7 @@ BOOST_AUTO_TEST_CASE(McpTools)
 	reply = call(message(6, "tools/call", {{"name", "rm_rf"}}));
 	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32602);
 
-	reply = call(message(7, "resources/list"));
+	reply = call(message(7, "sampling/createMessage"));
 	BOOST_CHECK_EQUAL(reply.value("error").toObject().value("code").toInt(), -32601);
 }
 
@@ -1269,6 +1269,7 @@ BOOST_AUTO_TEST_CASE(McpStateless)
 	BOOST_CHECK(result.value("supportedVersions").toArray().contains(version));
 	BOOST_CHECK(result.value("supportedVersions").toArray().contains("2025-06-18"));
 	BOOST_CHECK(result.value("capabilities").toObject().contains("tools"));
+	BOOST_CHECK(result.value("capabilities").toObject().contains("resources"));
 	BOOST_CHECK(result.value("_meta").toObject()
 		.value("io.modelcontextprotocol/serverInfo").toObject()
 		.value("name").toString() == "Risetime");
@@ -3408,6 +3409,188 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 
 	run("summarize_capture", {{"capture_id", id}, {"max_chars", 100}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+}
+
+/// The body of a skill file, as the prompt serves it.
+static QString skill_body(const QString &skill)
+{
+	QFile file(QString(TEST_SKILL_DIR "/%1/SKILL.md")
+		.arg(skill));
+	BOOST_REQUIRE(file.open(QIODevice::ReadOnly));
+	const QString text = QString::fromUtf8(file.readAll());
+	BOOST_REQUIRE(text.startsWith("---\n"));
+	return text.mid(text.indexOf("\n---\n", 3) + 5).trimmed();
+}
+
+BOOST_AUTO_TEST_CASE(McpResourcesAndPrompts)
+{
+	RequestHandler handler(*commands, *tokens, 4711);
+	const QString read_only = tokens->create("no read", {ScopeCapture},
+		temp.path(), QDateTime());
+
+	// One request on either path: legacy (no _meta) or 2026-07-28.
+	const auto send = [&](bool modern, const QString &method,
+		QJsonObject params = QJsonObject(), const QString &token = QString(),
+		const QByteArray &mcp_name = QByteArray()) {
+		HttpRequest r;
+		r.method = "POST";
+		r.path = "/mcp";
+		r.headers["host"] = "127.0.0.1:4711";
+		r.headers["content-type"] = "application/json";
+		r.headers["authorization"] = "Bearer " +
+			(token.isEmpty() ? secret : token).toLatin1();
+		if (modern) {
+			params["_meta"] = QJsonObject({
+				{"io.modelcontextprotocol/protocolVersion", McpProtocolVersion}});
+			r.headers["mcp-protocol-version"] = McpProtocolVersion;
+			r.headers["mcp-method"] = method.toLatin1();
+			if (!mcp_name.isEmpty())
+				r.headers["mcp-name"] = mcp_name;
+		} else
+			r.headers["mcp-protocol-version"] = "2025-06-18";
+		r.body = QJsonDocument(QJsonObject({{"jsonrpc", "2.0"}, {"id", 3},
+			{"method", method}, {"params", params}})).toJson();
+		return QJsonDocument::fromJson(handler.handle(r).body).object();
+	};
+	const auto code = [](const QJsonObject &reply) {
+		return reply.value("error").toObject().value("code").toInt();
+	};
+
+	// Capabilities on both paths.
+	QJsonObject reply = send(false, "initialize", {{"protocolVersion", "2025-06-18"}});
+	QJsonObject capabilities = reply.value("result").toObject()
+		.value("capabilities").toObject();
+	BOOST_CHECK(capabilities.contains("resources"));
+	BOOST_CHECK(capabilities.contains("prompts"));
+	capabilities = send(true, "server/discover").value("result").toObject()
+		.value("capabilities").toObject();
+	BOOST_CHECK(capabilities.contains("resources"));
+	BOOST_CHECK(capabilities.contains("prompts"));
+
+	// A capture with a UART decoder to read from.
+	using protocolsignals::Line;
+	Line uart = protocolsignals::uart_signal(1e6, 115200, "boot ok\r\n", "UART");
+	data = render({uart}, uart.edges.end + 100);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0"})}}).value("capture_id").toInt();
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	run("wait_capture", {{"capture_id", id}});
+#ifdef ENABLE_DECODE
+	const int decoder = run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 115200}})}}).value("decoder_id").toInt();
+	BOOST_REQUIRE(error.error_class.isEmpty());
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", decoder}});
+#endif
+	const QString capture_uri = QString("risetime://captures/%1").arg(id);
+
+	for (const bool modern : {false, true}) {
+		BOOST_TEST_CONTEXT("modern " << modern) {
+		reply = send(modern, "resources/list");
+		QJsonObject result = reply.value("result").toObject();
+		BOOST_CHECK_EQUAL(result.value("resultType").toString() == "complete", modern);
+		QStringList uris;
+		for (const QJsonValue value : result.value("resources").toArray()) {
+			uris << value.toObject().value("uri").toString();
+			BOOST_CHECK(!value.toObject().value("mimeType").toString().isEmpty());
+		}
+		BOOST_CHECK(uris == QStringList({capture_uri, "risetime://manual/automation"}));
+
+		result = send(modern, "resources/templates/list").value("result").toObject();
+		BOOST_CHECK_EQUAL(result.value("resourceTemplates").toArray().size(), 3);
+
+		// The capture, its summary, the decoded text and the manual.
+		result = send(modern, "resources/read", {{"uri", capture_uri}}, QString(),
+			capture_uri.toUtf8()).value("result").toObject();
+		QJsonObject content = result.value("contents").toArray()[0].toObject();
+		BOOST_CHECK(content.value("uri").toString() == capture_uri);
+		BOOST_CHECK(content.value("mimeType").toString() == "application/json");
+		BOOST_CHECK_EQUAL(QJsonDocument::fromJson(content.value("text").toString()
+			.toUtf8()).object().value("capture_id").toInt(), id);
+
+		content = send(modern, "resources/read", {{"uri", capture_uri + "/summary"}})
+			.value("result").toObject().value("contents").toArray()[0].toObject();
+		BOOST_CHECK(content.value("mimeType").toString() == "text/plain");
+		BOOST_CHECK(content.value("text").toString().startsWith(
+			QString("Capture %1:").arg(id)));
+
+#ifdef ENABLE_DECODE
+		content = send(modern, "resources/read", {{"uri", QString("%1/decoders/%2/text")
+			.arg(capture_uri).arg(decoder)}}).value("result").toObject()
+			.value("contents").toArray()[0].toObject();
+		BOOST_CHECK(content.value("text").toString().trimmed() == "boot ok");
+#endif
+
+		content = send(modern, "resources/read", {{"uri", "risetime://manual/automation"}})
+			.value("result").toObject().value("contents").toArray()[0].toObject();
+		BOOST_CHECK(content.value("text").toString().contains("summarize_capture"));
+
+		// Unknown resources: -32602 on 2026-07-28, -32002 before.
+		const int not_found = modern ? -32602 : -32002;
+		BOOST_CHECK_EQUAL(code(send(modern, "resources/read",
+			{{"uri", "risetime://nothing"}})), not_found);
+		BOOST_CHECK_EQUAL(code(send(modern, "resources/read",
+			{{"uri", "risetime://captures/999999"}})), not_found);
+		BOOST_CHECK_EQUAL(code(send(modern, "resources/read",
+			{{"uri", capture_uri + "/decoders/77/text"}})), not_found);
+
+		// A token without read gets no resources.
+		for (const char *method : {"resources/list", "resources/templates/list",
+			"resources/read"}) {
+			reply = send(modern, method, {{"uri", capture_uri}}, read_only);
+			BOOST_CHECK_EQUAL(code(reply), -32000);
+			BOOST_CHECK(reply.value("error").toObject().value("data").toObject()
+				.value("class").toString() == ErrorForbidden);
+		}
+
+		// Prompts: their text is the skill file's body.
+		result = send(modern, "prompts/list").value("result").toObject();
+		QStringList names;
+		for (const QJsonValue value : result.value("prompts").toArray()) {
+			names << value.toObject().value("name").toString();
+			BOOST_CHECK(!value.toObject().value("description").toString().isEmpty());
+		}
+		BOOST_CHECK(names == QStringList({"capture_boot_log", "identify_bus",
+			"measure_signal"}));
+
+		result = send(modern, "prompts/get", {{"name", "identify_bus"}}, QString(),
+			"identify_bus").value("result").toObject();
+		BOOST_CHECK(result.value("messages").toArray()[0].toObject()
+			.value("content").toObject().value("text").toString() ==
+			skill_body("risetime-identify-bus"));
+		BOOST_CHECK(result.value("description").toString().startsWith("Find out"));
+
+		result = send(modern, "prompts/get", {{"name", "measure_signal"},
+			{"arguments", QJsonObject({{"capture_id", QString::number(id)},
+				{"channel", "D0"}})}}).value("result").toObject();
+		const QString text = result.value("messages").toArray()[0].toObject()
+			.value("content").toObject().value("text").toString();
+		BOOST_CHECK(text.startsWith(skill_body("risetime-measure")));
+		BOOST_CHECK(text.endsWith(QString("Arguments given:\n- capture_id: %1\n"
+			"- channel: D0").arg(id)));
+
+		BOOST_CHECK_EQUAL(code(send(modern, "prompts/get",
+			{{"name", "measure_signal"}, {"arguments", QJsonObject({{"channel", "D0"}})}})),
+			-32602);
+		BOOST_CHECK_EQUAL(code(send(modern, "prompts/get", {{"name", "nothing"}})),
+			-32602);
+		// Prompts need no scope.
+		BOOST_CHECK(send(modern, "prompts/list", {}, read_only).contains("result"));
+		}
+	}
+
+	// A Mcp-Name that names something else is refused on 2026-07-28.
+	BOOST_CHECK_EQUAL(code(send(true, "resources/read", {{"uri", capture_uri}},
+		QString(), "risetime://other")), -32020);
+	BOOST_CHECK_EQUAL(code(send(true, "prompts/get", {{"name", "identify_bus"}},
+		QString(), "measure_signal")), -32020);
 }
 
 BOOST_AUTO_TEST_CASE(MeasureAnalog)

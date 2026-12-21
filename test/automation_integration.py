@@ -137,7 +137,7 @@ class McpStatelessClient:
 
 def scenario(client, directory, label):
     info = client.call('app_info')
-    assert info['interface_version'] == '2.7.0', info
+    assert info['interface_version'] == '2.8.0', info
 
     devices = client.call('list_devices')['devices']
     demo = [device for device in devices if device['is_demo']]
@@ -511,6 +511,16 @@ def main():
         with open(rpc_raw, 'rb') as first, open(new_raw, 'rb') as second:
             assert first.read() == second.read(), 'stateless form differs'
         assert rpc_table == new_table, 'stateless table differs'
+
+        # The manual and the prompts are compiled into the program.
+        manual = stateless.request('resources/read',
+                                   {'uri': 'risetime://manual/automation'},
+                                   'risetime://manual/automation')
+        assert 'summarize_capture' in manual['contents'][0]['text'], manual
+        prompt = stateless.request('prompts/get', {'name': 'identify_bus'},
+                                   'identify_bus')
+        assert 'detect_protocols' in \
+            prompt['messages'][0]['content']['text'], prompt
 
         assert process.poll() is None, 'the application exited'
     finally:

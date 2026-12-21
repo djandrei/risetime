@@ -620,6 +620,7 @@ if(ENABLE_AUTOMATION)
 		pv/automation/tokenstore.hpp
 		pv/dialogs/automationtoken.hpp
 	)
+	list(APPEND pulseview_RESOURCES automation.qrc)
 endif()
 
 if(ENABLE_DSL)

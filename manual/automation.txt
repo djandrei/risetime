@@ -12,8 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.7.0. Version 2.6.0 had no `measure`, `find_pattern` and
-`summarize_capture`. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
+interface version is 2.8.0. Version 2.7.0 had no MCP resources and prompts. Version 2.6.0 had
+no `measure`, `find_pattern` and `summarize_capture`. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
 Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
 local time, and a `start_capture` refused for its arguments used up a capture id, and an armed pulse trigger could report more `samples` than
@@ -493,7 +493,46 @@ the MCP server as a Streamable HTTP server with the header:
 	claude mcp add --transport http risetime http://127.0.0.1:47810/mcp \
 	  --header "Authorization: Bearer rt_..."
 
-The tool then lists the commands its token allows as tools. Reading the boot log of a board
+The tool then lists the commands its token allows as tools.
+
+[[automation_resources]]
+==== Resources and prompts
+
+Besides tools, the MCP server offers resources, which an AI tool can read or attach to a
+conversation, and prompts, which are ready workflows that a user can start from the tool. The
+`/rpc` interface has neither; scripts use the commands.
+
+Resources need the `read` scope. `resources/list` lists the open captures and the manual;
+`resources/templates/list` names the forms of the addresses:
+
+[options="header",cols="2,3"]
+|===
+|Address|Content
+|`risetime://captures/{capture_id}`|The capture as `capture_status` gives it (JSON).
+|`risetime://captures/{capture_id}/summary`|The text of `summarize_capture`.
+|`risetime://captures/{capture_id}/decoders/{decoder_id}/text`|The first page of the
+decoder's text, as `get_decoder_text` gives it; the command gives the rest.
+|`risetime://manual/automation`|This chapter of the manual, as AsciiDoc text.
+|===
+
+An address that names nothing, or a capture or decoder that does not exist, gives the error
+-32602 (in protocol versions before 2026-07-28: -32002).
+
+Prompts need no scope; their arguments are optional unless marked:
+
+[options="header",cols="1,2,3"]
+|===
+|Prompt|Arguments|Workflow
+|`capture_boot_log`|`device`, `seconds`|Capture, find the console line and baud rate, decode
+it as UART and read the text.
+|`identify_bus`|`capture_id`, `device`|Summarise a capture, detect its buses, decode them.
+|`measure_signal`|`capture_id` (required), `channel` (required)|Measure timing or levels with
+`measure` and `find_pattern`.
+|===
+
+Each prompt's text is the body of a skill file of the Claude Code plugin
+(`contrib/claude-code/skills/` in the source), compiled into the program, so the two always
+agree. A missing required argument or an unknown prompt gives -32602. Reading the boot log of a board
 through its serial console goes like this:
 
 . `list_devices` gives the analyzer's `device_id`.

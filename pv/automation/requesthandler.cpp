@@ -18,8 +18,10 @@
 #include "requesthandler.hpp"
 
 #include <QDebug>
+#include <QFile>
 #include <QJsonArray>
 #include <QJsonDocument>
+#include <QRegularExpression>
 
 #include <buildversion.h>
 #include <config.h>
@@ -51,6 +53,61 @@ static const int InvalidRequest = -32600;
 static const int MethodNotFound = -32601;
 static const int InvalidParams = -32602;
 static const int CommandFailed = -32000;
+/// An unknown resource in the legacy protocol versions; 2026-07-28 uses
+/// InvalidParams.
+static const int LegacyResourceNotFound = -32002;
+
+static const char *const ManualUri = "risetime://manual/automation";
+
+/// A workflow served as an MCP prompt; its text is the body of a skill file
+/// of the Claude Code plugin, compiled in from automation.qrc.
+struct Prompt
+{
+	const char *name;
+	const char *skill;
+	const char *title;
+	QList< QPair<const char*, bool> > arguments; // name, required
+	QStringList descriptions;
+};
+
+static const QList<Prompt>& prompts()
+{
+	static const QList<Prompt> list = {
+		{"capture_boot_log", "risetime-boot-log", "Capture a boot log",
+			{{"device", false}, {"seconds", false}},
+			{"Device id or name of the analyzer; the first analyzer if not given.",
+			 "How long to record, in seconds; 10 if not given."}},
+		{"identify_bus", "risetime-identify-bus", "Identify a bus",
+			{{"capture_id", false}, {"device", false}},
+			{"Capture to look at; the latest if not given.",
+			 "Device to capture from when there is no capture."}},
+		{"measure_signal", "risetime-measure", "Measure a signal",
+			{{"capture_id", true}, {"channel", true}},
+			{"Capture that holds the signal.", "Channel to measure, for example D0."}},
+	};
+	return list;
+}
+
+/// A skill file split into its description and its body, without the
+/// frontmatter.
+static bool read_skill(const QString &skill, QString &description, QString &body)
+{
+	QFile file(":/automation/skills/" + skill + ".md");
+	if (!file.open(QIODevice::ReadOnly))
+		return false;
+	QString text = QString::fromUtf8(file.readAll());
+	if (text.startsWith("---\n")) {
+		const int end = text.indexOf("\n---\n", 3);
+		if (end < 0)
+			return false;
+		for (const QString &line : text.mid(4, end - 4).split('\n'))
+			if (line.startsWith("description:"))
+				description = line.mid(12).trimmed();
+		text = text.mid(end + 5);
+	}
+	body = text.trimmed();
+	return true;
+}
 
 static HttpResponse plain(int status, const char *text)
 {
@@ -310,6 +367,209 @@ QJsonObject RequestHandler::call_tool(const QJsonValue &id,
 	return rpc_result(id, result);
 }
 
+static QJsonObject complete(QJsonObject result, bool modern)
+{
+	if (modern)
+		result["resultType"] = "complete";
+	return result;
+}
+
+static QJsonObject no_read_scope(const QJsonValue &id, const Caller &caller)
+{
+	return rpc_error(id, CommandFailed, QString("The token \"%1\" does not have "
+		"the scope \"%2\" that resources need.").arg(caller.name, ScopeRead),
+		ErrorForbidden);
+}
+
+QJsonObject RequestHandler::list_resources(const QJsonValue &id,
+	const Caller &caller, bool modern)
+{
+	if (!caller.has_scope(ScopeRead))
+		return no_read_scope(id, caller);
+
+	QJsonArray resources;
+	CommandError error;
+	const QJsonArray captures = commands_.execute("list_captures", QJsonObject(),
+		error, caller).toObject().value("captures").toArray();
+	for (const QJsonValue value : captures) {
+		const QJsonObject capture = value.toObject();
+		if (capture.value("state").toString() == "closed")
+			continue;
+		const int number = capture.value("capture_id").toInt();
+		QJsonObject resource;
+		resource["uri"] = QString("risetime://captures/%1").arg(number);
+		resource["name"] = QString("capture-%1").arg(number);
+		resource["title"] = QString("Capture %1 (%2, %3)").arg(number)
+			.arg(capture.value("device").toString(),
+				capture.value("state").toString());
+		resource["description"] = "State, sample rate, samples, channels and "
+			"decoders of the capture, as capture_status gives them.";
+		resource["mimeType"] = "application/json";
+		resources.append(resource);
+	}
+
+	QJsonObject manual;
+	manual["uri"] = ManualUri;
+	manual["name"] = "manual-automation";
+	manual["title"] = "Risetime manual: automation";
+	manual["description"] = "The chapter of the Risetime manual on the "
+		"automation server and its tools (AsciiDoc).";
+	manual["mimeType"] = "text/plain";
+	resources.append(manual);
+
+	QJsonObject result;
+	result["resources"] = resources;
+	return rpc_result(id, complete(result, modern));
+}
+
+QJsonObject RequestHandler::list_resource_templates(const QJsonValue &id,
+	const Caller &caller, bool modern) const
+{
+	if (!caller.has_scope(ScopeRead))
+		return no_read_scope(id, caller);
+
+	const auto entry = [](const char *uri, const char *name, const char *title,
+		const char *description, const char *type) {
+		return QJsonObject({{"uriTemplate", uri}, {"name", name}, {"title", title},
+			{"description", description}, {"mimeType", type}});
+	};
+
+	QJsonObject result;
+	result["resourceTemplates"] = QJsonArray({
+		entry("risetime://captures/{capture_id}", "capture", "Capture",
+			"State of a capture, as capture_status gives it.", "application/json"),
+		entry("risetime://captures/{capture_id}/summary", "capture-summary",
+			"Capture summary", "What a capture holds in a few lines, as "
+			"summarize_capture gives it.", "text/plain"),
+		entry("risetime://captures/{capture_id}/decoders/{decoder_id}/text",
+			"decoder-text", "Decoded text", "The first page of a decoder's "
+			"text output; get_decoder_text gives the rest.", "text/plain"),
+	});
+	return rpc_result(id, complete(result, modern));
+}
+
+QJsonObject RequestHandler::read_resource(const QJsonValue &id,
+	const QJsonObject &params, const Caller &caller, bool modern)
+{
+	if (!caller.has_scope(ScopeRead))
+		return no_read_scope(id, caller);
+
+	const QString uri = params.value("uri").toString();
+	const int not_found = modern ? InvalidParams : LegacyResourceNotFound;
+
+	QString text, type = "text/plain";
+	if (uri == ManualUri) {
+		QFile file(":/automation/manual.txt");
+		if (!file.open(QIODevice::ReadOnly))
+			return rpc_error(id, CommandFailed, "The manual is not built in.");
+		text = QString::fromUtf8(file.readAll());
+	} else {
+		static const QRegularExpression capture_uri(
+			"^risetime://captures/(\\d+)(/summary|/decoders/(\\d+)/text)?$");
+		const QRegularExpressionMatch match = capture_uri.match(uri);
+		if (!match.hasMatch())
+			return rpc_error(id, not_found, QString("Unknown resource %1; see "
+				"resources/list and resources/templates/list.").arg(uri),
+				ErrorInvalidRequest);
+
+		QJsonObject arguments;
+		arguments["capture_id"] = match.captured(1).toInt();
+		QString command = "capture_status";
+		if (match.captured(2) == "/summary")
+			command = "summarize_capture";
+		else if (!match.captured(3).isEmpty()) {
+			command = "get_decoder_text";
+			arguments["decoder_id"] = match.captured(3).toInt();
+		}
+
+		qInfo().noquote() << "Automation:" << caller.name << "reads" << uri;
+		CommandError error;
+		const QJsonObject value = commands_.execute(command, arguments, error,
+			caller).toObject();
+		if (error.failed())
+			return rpc_error(id, (error.error_class == ErrorInvalidRequest) ?
+				not_found : CommandFailed, error.message, error.error_class);
+
+		if (command == "capture_status") {
+			type = "application/json";
+			text = QString::fromUtf8(QJsonDocument(value).toJson(
+				QJsonDocument::Compact));
+		} else
+			text = value.value("text").toString();
+	}
+
+	QJsonObject content;
+	content["uri"] = uri;
+	content["mimeType"] = type;
+	content["text"] = text;
+	QJsonObject result;
+	result["contents"] = QJsonArray({content});
+	return rpc_result(id, complete(result, modern));
+}
+
+QJsonObject RequestHandler::list_prompts(const QJsonValue &id, bool modern) const
+{
+	QJsonArray list;
+	for (const Prompt &prompt : prompts()) {
+		QString description, body;
+		read_skill(prompt.skill, description, body);
+		QJsonArray arguments;
+		for (int i = 0; i < prompt.arguments.size(); i++)
+			arguments.append(QJsonObject({{"name", prompt.arguments[i].first},
+				{"description", prompt.descriptions[i]},
+				{"required", prompt.arguments[i].second}}));
+		list.append(QJsonObject({{"name", prompt.name}, {"title", prompt.title},
+			{"description", description}, {"arguments", arguments}}));
+	}
+
+	QJsonObject result;
+	result["prompts"] = list;
+	return rpc_result(id, complete(result, modern));
+}
+
+QJsonObject RequestHandler::get_prompt(const QJsonValue &id,
+	const QJsonObject &params, bool modern) const
+{
+	const QString name = params.value("name").toString();
+	const QJsonObject given = params.value("arguments").toObject();
+
+	for (const Prompt &prompt : prompts()) {
+		if (name != prompt.name)
+			continue;
+
+		QStringList lines;
+		for (const auto &argument : prompt.arguments) {
+			const QString value = given.value(argument.first).toVariant().toString();
+			if (argument.second && value.isEmpty())
+				return rpc_error(id, InvalidParams, QString("The prompt %1 needs "
+					"the argument %2.").arg(name, argument.first),
+					ErrorInvalidRequest);
+			if (!value.isEmpty())
+				lines << QString("- %1: %2").arg(argument.first, value);
+		}
+
+		QString description, body;
+		if (!read_skill(prompt.skill, description, body))
+			return rpc_error(id, CommandFailed, "The prompt is not built in.");
+		if (!lines.isEmpty())
+			body += "\n\nArguments given:\n" + lines.join("\n");
+
+		QJsonObject message;
+		message["role"] = "user";
+		message["content"] = QJsonObject({{"type", "text"}, {"text", body}});
+		QJsonObject result;
+		result["description"] = description;
+		result["messages"] = QJsonArray({message});
+		return rpc_result(id, complete(result, modern));
+	}
+
+	QStringList names;
+	for (const Prompt &prompt : prompts())
+		names << prompt.name;
+	return rpc_error(id, InvalidParams, QString("Unknown prompt %1; prompts are "
+		"%2.").arg(name, names.join(", ")), ErrorInvalidRequest);
+}
+
 QJsonObject RequestHandler::handle_modern_mcp(const HttpRequest &request,
 	const QJsonObject &message, const Caller &caller, bool &respond,
 	int &status)
@@ -378,9 +638,37 @@ QJsonObject RequestHandler::handle_modern_mcp(const HttpRequest &request,
 		return call_tool(id, params, caller, true);
 	}
 
+	// Mcp-Name names the resource or prompt; it is checked when given.
+	const auto name_mismatch = [&](const QString &value) {
+		return request.headers.contains("mcp-name") &&
+			(QString::fromUtf8(request.headers.value("mcp-name")) != value);
+	};
+	if (method == "resources/read") {
+		if (name_mismatch(params.value("uri").toString()))
+			return mismatch(QString("Mcp-Name header value '%1' does not match "
+				"body value '%2'").arg(QString::fromUtf8(request.headers
+				.value("mcp-name")), params.value("uri").toString()));
+		return read_resource(id, params, caller, true);
+	}
+	if (method == "prompts/get") {
+		if (name_mismatch(params.value("name").toString()))
+			return mismatch(QString("Mcp-Name header value '%1' does not match "
+				"body value '%2'").arg(QString::fromUtf8(request.headers
+				.value("mcp-name")), params.value("name").toString()));
+		return get_prompt(id, params, true);
+	}
+	if (method == "resources/list")
+		return list_resources(id, caller, true);
+	if (method == "resources/templates/list")
+		return list_resource_templates(id, caller, true);
+	if (method == "prompts/list")
+		return list_prompts(id, true);
+
 	if (method == "server/discover") {
 		QJsonObject capabilities;
 		capabilities["tools"] = QJsonObject();
+		capabilities["resources"] = QJsonObject();
+		capabilities["prompts"] = QJsonObject();
 		QJsonObject result_meta;
 		result_meta[MetaServerInfo] = server_info();
 
@@ -427,6 +715,9 @@ QJsonObject RequestHandler::handle_mcp(const HttpRequest &request,
 		tools["listChanged"] = false;
 		QJsonObject capabilities;
 		capabilities["tools"] = tools;
+		capabilities["resources"] = QJsonObject({{"subscribe", false},
+			{"listChanged", false}});
+		capabilities["prompts"] = QJsonObject({{"listChanged", false}});
 
 		QJsonObject result;
 		result["protocolVersion"] = LegacyVersions.contains(requested) ?
@@ -449,6 +740,17 @@ QJsonObject RequestHandler::handle_mcp(const HttpRequest &request,
 
 	if (method == "tools/call")
 		return call_tool(id, params, caller, false);
+
+	if (method == "resources/list")
+		return list_resources(id, caller, false);
+	if (method == "resources/templates/list")
+		return list_resource_templates(id, caller, false);
+	if (method == "resources/read")
+		return read_resource(id, params, caller, false);
+	if (method == "prompts/list")
+		return list_prompts(id, false);
+	if (method == "prompts/get")
+		return get_prompt(id, params, false);
 
 	return rpc_error(id, MethodNotFound,
 		QString("Unknown method %1.").arg(method));

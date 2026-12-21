@@ -78,6 +78,15 @@ private:
 	QJsonObject call_tool(const QJsonValue &id, const QJsonObject &params,
 		const Caller &caller, bool modern);
 	QJsonObject list_tools(const Caller &caller, bool modern) const;
+	QJsonObject list_resources(const QJsonValue &id, const Caller &caller,
+		bool modern);
+	QJsonObject list_resource_templates(const QJsonValue &id,
+		const Caller &caller, bool modern) const;
+	QJsonObject read_resource(const QJsonValue &id, const QJsonObject &params,
+		const Caller &caller, bool modern);
+	QJsonObject list_prompts(const QJsonValue &id, bool modern) const;
+	QJsonObject get_prompt(const QJsonValue &id, const QJsonObject &params,
+		bool modern) const;
 
 private:
 	Commands &commands_;

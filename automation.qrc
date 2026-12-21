@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/automation">
+	<file alias="manual.txt">manual/automation.txt</file>
+	<file alias="skills/risetime.md">contrib/claude-code/skills/risetime/SKILL.md</file>
+	<file alias="skills/risetime-boot-log.md">contrib/claude-code/skills/risetime-boot-log/SKILL.md</file>
+	<file alias="skills/risetime-identify-bus.md">contrib/claude-code/skills/risetime-identify-bus/SKILL.md</file>
+	<file alias="skills/risetime-measure.md">contrib/claude-code/skills/risetime-measure/SKILL.md</file>
+    </qresource>
+</RCC>
