@@ -3475,6 +3475,56 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 }
 
+BOOST_AUTO_TEST_CASE(IrregularShortPulsesAreNotPeriodic)
+{
+	// D0: short pulse pairs of 4 to 6 samples, with now and then a long
+	// high pulse, like the demo device's D5; nearly every pair is close to
+	// the median, but the high pulses vary from 3 to 20 samples. D1: a
+	// clock of 7 samples (3 or 4 high, 4 or 3 low), as sampling makes it.
+	using protocolsignals::Line;
+	Line irregular("IRREGULAR", false), clock("CLOCK", false);
+	uint64_t t = 10;
+	for (int i = 0; i < 4000; i++) {
+		irregular.set(t, true);
+		t += (i % 20 == 7) ? 20 : 3 + (i * 7 / 3) % 3;
+		irregular.set(t, false);
+		t += 1;
+	}
+	uint64_t c = 10;
+	for (int i = 0; i < 4000; i++) {
+		clock.set(c, true);
+		c += (i % 2) ? 3 : 4;
+		clock.set(c, false);
+		c += (i % 2) ? 4 : 3;
+	}
+	data = render({irregular, clock}, std::max(t, c) + 10);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0", "D1"})}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	run("wait_capture", {{"capture_id", id}});
+
+	const QJsonArray measured = run("measure", {{"capture_id", id}})
+		.value("channels").toArray();
+	BOOST_REQUIRE_EQUAL(measured.size(), 2);
+	BOOST_CHECK(!measured[0].toObject().value("periodic").toBool());
+	BOOST_CHECK(measured[0].toObject().value("frequency_hz").isNull());
+	BOOST_CHECK(measured[1].toObject().value("periodic").toBool());
+	BOOST_CHECK_CLOSE(measured[1].toObject().value("frequency_hz").toDouble(),
+		1e6 / 7, 0.1);
+
+	const QJsonArray activity = run("analyze_channels", {{"capture_id", id}})
+		.value("channels").toArray();
+	BOOST_CHECK(!activity[0].toObject().contains("frequency"));
+	BOOST_CHECK(activity[1].toObject().contains("frequency"));
+}
+
 #ifdef ENABLE_DECODE
 BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
 {

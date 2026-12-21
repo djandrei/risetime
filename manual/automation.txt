@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.12.1. Version 2.12.0 wrote "1 warnings" in summaries, printed analog
+interface version is 2.12.2. Version 2.12.1 counted short irregular pulses as periodic when
+their high-and-low pairs were within two samples of each other, as on the demo device's D5, in
+`measure`, `analyze_channels` and summaries. Version 2.12.0 wrote "1 warnings" in summaries, printed analog
 values with all their digits (and rounding noise such as 8.4e-17 V), and halved the channel
 list when shortening it, which could leave room unused. Version 2.11.1 had no `periodic` in `measure`, and gave
 `frequency_hz`, `period_us` and `duty_cycle_percent` for any logic channel with enough edges,
@@ -463,8 +465,9 @@ microseconds and come from the edges in the range (at most 1 000 000 per channel
 says when there were more):
 
 * `periodic`: whether the signal repeats with one period, by the rule `analyze_channels` uses
-  (at least 4 high-and-low pairs, nearly all within 5 % of the median pair, so a clock needs
-  8 edges or more in the range);
+  (at least 4 high-and-low pairs, nearly all within 5 % of the median pair or two samples, and
+  the pulses of each level steady: a standard deviation within 5 % of their mean or one sample;
+  so a clock needs 8 edges or more in the range);
 * for periodic signals only, `frequency_hz` and `period_us` from the first to the last rising
   edge, and `duty_cycle_percent` from the mean high and low pulse; all three are null for data
   lines such as a UART, where they would be the mean edge rate;

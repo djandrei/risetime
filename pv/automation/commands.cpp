@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.12.1";
+const char *const InterfaceVersion = "2.12.2";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -3500,7 +3500,11 @@ static QJsonObject uart_guess(const vector<uint64_t> &widths,
 /**
  * True when the widths repeat with one period: nearly all pairs of
  * neighbouring pulses (one high, one low) last as long as the median pair,
- * whatever their duty cycle. UART data and other irregular signals are not.
+ * whatever their duty cycle, and the pulses of each level are steady (a
+ * standard deviation within 5 % of their mean, or one sample, which
+ * sampling alone causes). UART data and other irregular signals are not;
+ * nor are short pulses whose pairs only look alike because the allowed
+ * difference of two samples is large next to them.
  */
 static bool periodic(const vector<uint64_t> &widths)
 {
@@ -3519,7 +3523,25 @@ static bool periodic(const vector<uint64_t> &widths)
 	for (const uint64_t period : periods)
 		if (std::fabs(period - median) <= tolerance)
 			matching++;
-	return matching >= 0.9 * periods.size();
+	if (matching < 0.9 * periods.size())
+		return false;
+
+	// The pulses alternate between the two levels.
+	for (size_t first = 0; first < 2; first++) {
+		double sum = 0, squares = 0;
+		size_t count = 0;
+		for (size_t i = first; i < widths.size(); i += 2) {
+			sum += widths[i];
+			squares += (double)widths[i] * widths[i];
+			count++;
+		}
+		const double mean = sum / count;
+		const double deviation = std::sqrt(std::max(0.0,
+			squares / count - mean * mean));
+		if (deviation > std::max(0.05 * mean, 1.0))
+			return false;
+	}
+	return true;
 }
 
 /**
