@@ -4254,8 +4254,9 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 	}
 
 	if (dropped > 0)
-		notes << tr("%1 candidates were left out because decoding did not "
-			"bear them out.").arg(dropped);
+		notes << ((dropped == 1) ? tr("1 candidate was left out because "
+			"decoding did not bear it out.") : tr("%1 candidates were left out "
+			"because decoding did not bear them out.").arg(dropped));
 	capture->detected = sorted;
 	{
 		// The range looked at: that of the edges, or the one asked for

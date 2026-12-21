@@ -3647,7 +3647,13 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 	// the summary does not guess one there; the real UART keeps its line.
 	// (D3 has more edges than detection looks at, which would shorten its
 	// range.)
-	run("detect_protocols", {{"capture_id", id}, {"channels", QJsonArray({"D0", "D1"})}});
+	const QJsonArray notes = run("detect_protocols", {{"capture_id", id},
+		{"channels", QJsonArray({"D0", "D1"})}}).value("notes").toArray();
+	BOOST_TEST_MESSAGE(QJsonDocument(notes).toJson(QJsonDocument::Compact).toStdString());
+	// Decoding does not bear out the UART guess on the 1-Wire line; one
+	// candidate, in the singular.
+	BOOST_CHECK(notes.contains("1 candidate was left out because decoding did "
+		"not bear it out."));
 	text = run("summarize_capture", {{"capture_id", id}}).value("text").toString();
 	BOOST_TEST_MESSAGE(text.toStdString());
 	BOOST_CHECK(text.contains("onewire_link (owr D1)"));
