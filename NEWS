@@ -49,7 +49,8 @@ Risetime 0.1.0 (unreleased)
    - detect_protocols checks each candidate where its channels are busiest,
      so a boot log that starts late is found, and weighs decoder warnings
      against the bytes, words, bits or frames decoded, so a signal that only
-     looks like a bus is left out (2.10.0).
+     looks like a bus is left out; summarize_capture keeps as much decoded
+     text as fits and lists channels with one or two edges (2.10.0).
    - The token dialog also copies the JSON configuration (mcpServers) that
      MCP clients such as VS Code read; the manual says where each client
      takes it.

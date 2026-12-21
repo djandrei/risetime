@@ -3460,6 +3460,69 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 }
 
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(SummaryOfFewEdgesAndLongText)
+{
+	// D0 changes once, D1 never, D2 carries a long console text.
+	using protocolsignals::Line;
+	std::string log;
+	for (int i = 0; i < 60; i++)
+		log += "boot line " + std::to_string(i) + ": all is well\r\n";
+	const Line uart = protocolsignals::uart_signal(10e6, 115200, log, "UART");
+	Line once("ONCE", false), idle("IDLE", true);
+	once.set(5000, true);
+	data = render({once, idle, uart}, uart.edges.end + 1000);
+	device->script = [this](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(10000000);
+		sink.feed_logic(data.data(), data.size(), 1);
+		sink.feed_end();
+	};
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", (double)data.size()},
+		{"channels", QJsonArray({"D0", "D1", "D2"})}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
+	run("wait_capture", {{"capture_id", id}});
+	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D2"}})},
+		{"options", QJsonObject({{"baudrate", 115200}})}});
+	BOOST_REQUIRE(error.error_class.isEmpty());
+
+	// A channel with an edge is not listed as one without.
+	QJsonObject result = run("summarize_capture", {{"capture_id", id},
+		{"max_chars", 20000}});
+	const QString full = result.value("text").toString();
+	BOOST_TEST_MESSAGE(full.toStdString());
+	BOOST_CHECK(full.contains("D0: 1 edge,"));
+	BOOST_CHECK(full.contains("No edges: D1\n") || full.endsWith("No edges: D1"));
+	BOOST_CHECK(result.value("shortened").toArray().isEmpty());
+
+	// With room for part of the text, that part is kept.
+	const int text_start = full.indexOf("Decoder 1 text");
+	BOOST_REQUIRE_GT(text_start, 0);
+	const int budget = std::max(500, text_start + 300);
+	BOOST_REQUIRE_LT(budget, full.size());
+	result = run("summarize_capture", {{"capture_id", id}, {"max_chars", budget}});
+	const QString text = result.value("text").toString();
+	BOOST_TEST_MESSAGE(text.toStdString());
+	BOOST_CHECK_LE(text.size(), budget);
+	BOOST_CHECK_GT(text.size(), budget - 150);
+	BOOST_CHECK(text.contains("boot line 0: all is well"));
+	BOOST_CHECK(result.value("shortened").toArray().contains(
+		"decoded text (get_decoder_text)"));
+	BOOST_CHECK(text.endsWith("[shortened: decoded text (get_decoder_text)]"));
+
+	// A cut just after the heading of the last part drops the heading too.
+	for (int extra = 0; extra < 1000; extra += 7) {
+		result = run("summarize_capture", {{"capture_id", id},
+			{"max_chars", std::max(500, text_start + 100 + extra)}});
+		BOOST_CHECK(!result.value("text").toString().contains("last part:\n..."));
+		BOOST_CHECK(!result.value("text").toString().contains("first part:\n..."));
+	}
+}
+#endif
+
 /// The body of a skill file, as the prompt serves it.
 static QString skill_body(const QString &skill)
 {

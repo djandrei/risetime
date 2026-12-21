@@ -4501,12 +4501,15 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 			std::numeric_limits<uint64_t>::max(), samplerate);
 		activity["measure"] = measured;
 		channel_data.append(activity);
-		if (!activity.value("active").toBool()) {
+		// A channel with an edge or two is not active as analyze_channels
+		// counts it, but it is not without edges either.
+		const double edges = activity.value("edges").toDouble();
+		if (edges == 0) {
 			idle << base->name();
 			continue;
 		}
-		QString line = QString("%1: %2 edges, idle %3").arg(base->name())
-			.arg(activity.value("edges").toDouble())
+		QString line = QString("%1: %2 %3, idle %4").arg(base->name())
+			.arg(edges).arg(edges == 1 ? "edge" : "edges")
 			.arg(activity.value("idle_level").toString());
 		const QJsonObject guess = activity.value("uart_guess").toObject();
 		if (periodic_timing(measured))
@@ -4647,10 +4650,33 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		return text.size() > max_chars;
 	};
 	if (too_long() && !text_part.isEmpty()) {
-		text_part.clear();
+		// Keep as much of the text as fits, cut at a line where it can be;
+		// drop it when little would be left.
 		cut << "decoded text (get_decoder_text)";
+		const QString marker = "[shortened: " + cut.join(", ") + "]";
+		const QString without = assemble(channel_part, decoder_part,
+			QStringList(), protocol_part, marker);
+		const QString ellipsis = "\n...";
+		// One line break joins the text to the part before it.
+		const int room = (int)max_chars - without.size() - 1 - ellipsis.size();
+		const QString joined = text_part.join("\n");
+		text_part.clear();
+		if (room >= 100) {
+			QString kept = joined.left(room);
+			const int line_end = kept.lastIndexOf('\n');
+			if (line_end >= room / 2)
+				kept.truncate(line_end);
+			// No heading of a part without the part.
+			const int last_line = kept.lastIndexOf('\n') + 1;
+			if (kept.mid(last_line) == "... last part:" ||
+				kept.mid(last_line).endsWith("first part:"))
+				kept.truncate(std::max(0, last_line - 1));
+			if (!kept.isEmpty() && kept.back().isHighSurrogate())
+				kept.chop(1);
+			text_part << kept + ellipsis;
+		}
 		text = assemble(channel_part, decoder_part, text_part, protocol_part,
-			"[shortened: " + cut.join(", ") + "]");
+			marker);
 	}
 	for (int count = channel_lines.size() / 2; too_long() && (count >= 1);
 		count /= 2) {

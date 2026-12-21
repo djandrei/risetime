@@ -14,7 +14,9 @@ Every request needs an automation token. The server is part of every build unles
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.10.0. Version 2.9.0 checked `detect_protocols` candidates by decoding
 only the start of the range, so it missed traffic that began later, did not weigh warnings
-against what was decoded, and gave no `units`, `start_ms` and `end_ms` in `verified`. Version 2.8.0 had no progress notifications, no `/events` and no
+against what was decoded, and gave no `units`, `start_ms` and `end_ms` in `verified`;
+`summarize_capture` listed channels with one or two edges as having none and left out all of
+the decoded text when it did not fit. Version 2.8.0 had no progress notifications, no `/events` and no
 `features` in `app_info`. Version 2.7.0 had no MCP resources and prompts. Version 2.6.0 had
 no `measure`, `find_pattern` and `summarize_capture`. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
 Version 2.4.2 answered a `list_files` pattern it could not use,
@@ -470,9 +472,10 @@ sample while it holds. It returns the first `limit` matches and the `total` in t
 `summarize_capture` writes what a capture holds in a few lines, to read before asking for
 more: the device, rate, length and how it ended; the protocols `detect_protocols` found; each
 decoder with its annotations per class and warnings; one line per active channel (periodic
-signals with frequency and duty, UART-like lines with their baud rate, glitches) and the
-channels without edges in one line; and the first and last part of each decoder's text. It
-stays within `max_chars` (4000 if not given): the decoded text is left out first, then the
+signals with frequency and duty, UART-like lines with their baud rate, glitches; also channels
+with only an edge or two) and the channels without any edge in one line; and the first and last
+part of each decoder's text. It stays within `max_chars` (4000 if not given): the decoded text
+is cut first, to what fits (left out when less than about 100 characters would remain), then the
 lists of channels, decoders and protocols are shortened to their first lines. `shortened` names
 what was cut, the text ends with a note saying so, and `data` holds the same as JSON, in full.
 
