@@ -123,6 +123,23 @@ struct PulseWidths
 PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
 	uint64_t end, size_t limit);
 
+struct EdgeList
+{
+	bool valid;
+	bool initial_level;   ///< Level at start.
+	uint64_t start;       ///< The range, clipped to the segment.
+	uint64_t end;
+	bool truncated;       ///< More than limit edges; end is cut back.
+	std::vector<uint64_t> edges; ///< Samples at which the level changes.
+};
+
+/**
+ * The edges of a channel in [start, end), at most limit of them. When
+ * there are more, end is moved back to the last edge kept.
+ */
+EdgeList edge_list(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end, size_t limit);
+
 EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	EdgeType first_type, int second_channel, EdgeType second_type,
 	uint64_t from);

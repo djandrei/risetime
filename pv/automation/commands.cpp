@@ -59,6 +59,7 @@
 #include <pv/data/logic.hpp>
 #include <pv/data/logicanalysis.hpp>
 #include <pv/data/logicsegment.hpp>
+#include <pv/data/protocoldetect.hpp>
 #include <pv/data/terminaltext.hpp>
 
 #ifdef ENABLE_DECODE
@@ -82,7 +83,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.5.0";
+const char *const InterfaceVersion = "2.6.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -394,6 +395,25 @@ const vector<Command>& Commands::commands()
 				"channels if not given.", {}},
 			{"start_ms", "number", false, "Start of the time range.", {}},
 			{"end_ms", "number", false, "End of the time range.", {}}}},
+		{"list_decoders", "The installed protocol decoders, with their "
+			"channels, options (default and allowed values), annotation "
+			"classes and binary outputs: what add_decoder takes.", {
+			{"filter", "string", false, "Only decoders whose id or name "
+				"contains this text, case ignored; all if not given.", {}}}},
+		{"detect_protocols", "Which protocols the logic channels of a capture "
+			"carry: UART, I2C, SPI, 1-Wire and CAN are recognised from their "
+			"timing, and each candidate is checked by running its decoder over "
+			"the start of the range. Candidates come best first, with a "
+			"confidence from 0 to 1, the evidence, and add_decoder arguments "
+			"to pass on as they are (with the capture_id). Call it on a "
+			"capture of an unknown bus before adding decoders.", {capture_id,
+			{"channels", "array", false, "Channel names; all enabled logic "
+				"channels if not given.", {}},
+			{"start_ms", "number", false, "Start of the time range.", {}},
+			{"end_ms", "number", false, "End of the time range.", {}},
+			{"verify", "boolean", false, "Check each candidate by decoding "
+				"(at most the first 2000000 samples of the range); true if "
+				"not given.", {}}}},
 		{"show_terminal", "Open or raise the Terminal view of a capture in the "
 			"Risetime window, showing a decoder's text output (for example a "
 			"UART boot log) to the person at the computer. It opens by itself "
@@ -565,6 +585,8 @@ Commands::Commands(DeviceManager &device_manager, SessionHost &host) :
 	handlers_["export_decoder_output"] = &Commands::export_decoder_output;
 	handlers_["show_terminal"] = &Commands::show_terminal;
 	handlers_["analyze_channels"] = &Commands::analyze_channels;
+	handlers_["list_decoders"] = &Commands::list_decoders;
+	handlers_["detect_protocols"] = &Commands::detect_protocols;
 }
 
 Commands::~Commands()
@@ -612,6 +634,8 @@ QString Commands::scope_of(const QString &name)
 		{"get_decoder_text", ScopeRead},
 		{"show_terminal", ScopeRead},
 		{"analyze_channels", ScopeRead},
+		{"list_decoders", ScopeRead},
+		{"detect_protocols", ScopeRead},
 		{"export_decoder_output", ScopeFiles}
 	};
 
@@ -3320,6 +3344,28 @@ static bool periodic(const vector<uint64_t> &widths)
 	return matching >= 0.9 * periods.size();
 }
 
+/**
+ * The samples [start, end) of start_ms and end_ms; end is the largest
+ * value when end_ms is not given. False, with the error set, for a range
+ * that is not one.
+ */
+static bool ms_range(const QJsonObject &parameters, double samplerate,
+	uint64_t &start, uint64_t &end, CommandError &error)
+{
+	const double start_ms = parameters.value("start_ms").toDouble(0);
+	if ((start_ms < 0) || (parameters.contains("end_ms") &&
+		(parameters.value("end_ms").toDouble() <= start_ms))) {
+		fail(error, ErrorInvalidRequest, Commands::tr("end_ms: the range must "
+			"have start_ms of 0 or more and end_ms greater than start_ms."));
+		return false;
+	}
+	start = (uint64_t)std::llround(start_ms * samplerate / 1000);
+	end = parameters.contains("end_ms") ?
+		(uint64_t)std::llround(parameters.value("end_ms").toDouble() *
+			samplerate / 1000) : std::numeric_limits<uint64_t>::max();
+	return true;
+}
+
 QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 	CommandError &error)
 {
@@ -3329,17 +3375,9 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 
 	const Session &session = *capture->session;
 	const double samplerate = session.get_samplerate();
-	const double start_ms = parameters.value("start_ms").toDouble(0);
-	if ((start_ms < 0) || (parameters.contains("end_ms") &&
-		(parameters.value("end_ms").toDouble() <= start_ms))) {
-		fail(error, ErrorInvalidRequest, tr("end_ms: the range must have "
-			"start_ms of 0 or more and end_ms greater than start_ms."));
+	uint64_t start = 0, end = 0;
+	if (!ms_range(parameters, samplerate, start, end, error))
 		return QJsonValue();
-	}
-	const uint64_t start = (uint64_t)std::llround(start_ms * samplerate / 1000);
-	const uint64_t end = parameters.contains("end_ms") ?
-		(uint64_t)std::llround(parameters.value("end_ms").toDouble() *
-			samplerate / 1000) : std::numeric_limits<uint64_t>::max();
 
 	QStringList wanted;
 	for (const QJsonValue entry : parameters.value("channels").toArray())
@@ -3429,6 +3467,431 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 	QJsonObject result;
 	result["channels"] = channels;
 	result["samplerate"] = samplerate;
+	return result;
+}
+
+QJsonValue Commands::list_decoders(const QJsonObject &parameters,
+	CommandError &error)
+{
+#ifdef ENABLE_DECODE
+	(void)error;
+	const QString filter = parameters.value("filter").toString();
+
+	const auto strings = [](const GSList *list) {
+		QJsonArray result;
+		for (const GSList *l = list; l; l = l->next)
+			result.append(QString::fromUtf8((const char*)l->data));
+		return result;
+	};
+	const auto pairs = [](const GSList *list) {
+		QJsonArray result;
+		for (const GSList *l = list; l; l = l->next) {
+			const char *const *const pair = (const char *const *)l->data;
+			result.append(QJsonObject({{"id", QString::fromUtf8(pair[0])},
+				{"description", QString::fromUtf8(pair[1])}}));
+		}
+		return result;
+	};
+	const auto channels = [](const GSList *list, bool required) {
+		QJsonArray result;
+		for (const GSList *l = list; l; l = l->next) {
+			const srd_channel *const channel = (const srd_channel*)l->data;
+			result.append(QJsonObject({{"id", QString::fromUtf8(channel->id)},
+				{"name", QString::fromUtf8(channel->name)},
+				{"description", QString::fromUtf8(channel->desc)},
+				{"required", required}}));
+		}
+		return result;
+	};
+
+	vector<const srd_decoder*> decoders;
+	for (const GSList *l = srd_decoder_list(); l; l = l->next)
+		decoders.push_back((const srd_decoder*)l->data);
+	std::sort(decoders.begin(), decoders.end(),
+		[](const srd_decoder *a, const srd_decoder *b) {
+			return strcmp(a->id, b->id) < 0; });
+
+	QJsonArray list;
+	for (const srd_decoder *decoder : decoders) {
+		const QString id = QString::fromUtf8(decoder->id);
+		const QString name = QString::fromUtf8(decoder->name);
+		const QString longname = QString::fromUtf8(decoder->longname);
+		if (!filter.isEmpty() && !id.contains(filter, Qt::CaseInsensitive) &&
+			!name.contains(filter, Qt::CaseInsensitive) &&
+			!longname.contains(filter, Qt::CaseInsensitive))
+			continue;
+
+		QJsonArray all_channels = channels(decoder->channels, true);
+		for (const QJsonValue channel : channels(decoder->opt_channels, false))
+			all_channels.append(channel);
+
+		QJsonArray options;
+		for (const GSList *l = decoder->options; l; l = l->next) {
+			const srd_decoder_option *const option =
+				(const srd_decoder_option*)l->data;
+			QJsonObject entry;
+			entry["id"] = QString::fromUtf8(option->id);
+			entry["description"] = QString::fromUtf8(option->desc);
+			entry["default"] = option_to_json(option->def);
+			QJsonArray values;
+			for (const GSList *v = option->values; v; v = v->next)
+				values.append(option_to_json((GVariant*)v->data));
+			if (!values.isEmpty())
+				entry["values"] = values;
+			options.append(entry);
+		}
+
+		QJsonObject entry;
+		entry["id"] = id;
+		entry["name"] = name;
+		entry["longname"] = longname;
+		entry["description"] = QString::fromUtf8(decoder->desc);
+		entry["inputs"] = strings(decoder->inputs);
+		entry["outputs"] = strings(decoder->outputs);
+		entry["channels"] = all_channels;
+		entry["options"] = options;
+		entry["annotations"] = pairs(decoder->annotations);
+		entry["binary_outputs"] = pairs(decoder->binary);
+		list.append(entry);
+	}
+
+	QJsonObject result;
+	result["decoders"] = list;
+	return result;
+#else
+	(void)parameters;
+	fail(error, ErrorInvalidRequest,
+		tr("This build has no protocol decoder support."));
+	return QJsonValue();
+#endif
+}
+
+/// Samples detect_protocols decodes, at most, to check a candidate.
+static const uint64_t VerifySamples = 2000000;
+
+#ifdef ENABLE_DECODE
+namespace {
+
+/// What a check of a candidate by decoding found.
+struct Verification
+{
+	bool ran = false;
+	QString error;
+	uint64_t annotations = 0;
+	uint64_t problems = 0;   ///< Warnings and errors among them.
+	uint64_t samples = 0;
+	std::vector<bool> problem_class;
+};
+
+void count_annotation(srd_proto_data *pdata, void *data)
+{
+	Verification *const verification = (Verification*)data;
+	const srd_proto_data_annotation *const annotation =
+		(const srd_proto_data_annotation*)pdata->data;
+	verification->annotations++;
+	if ((annotation->ann_class >= 0) &&
+		((size_t)annotation->ann_class < verification->problem_class.size()) &&
+		verification->problem_class[annotation->ann_class])
+		verification->problems++;
+}
+
+/**
+ * Runs a candidate's decoder over [start, end) of a segment in a session
+ * of its own, in this thread, and counts its annotations. Nothing is added
+ * to the capture.
+ */
+Verification verify_candidate(const data::protocoldetect::Candidate &candidate,
+	data::LogicSegment &segment, const map<QString, int> &bits,
+	double samplerate, uint64_t start, uint64_t end)
+{
+	Verification result;
+	const srd_decoder *const decoder =
+		srd_decoder_get_by_id(candidate.protocol.toUtf8().constData());
+	if (!decoder) {
+		result.error = Commands::tr("The decoder %1 is not installed.")
+			.arg(candidate.protocol);
+		return result;
+	}
+
+	for (const GSList *l = decoder->annotations; l; l = l->next) {
+		const QString id = QString::fromUtf8(((const char *const *)l->data)[0]);
+		result.problem_class.push_back(id.contains("warning") ||
+			id.contains("-err") || id.contains("error"));
+	}
+
+	GHashTable *const options = g_hash_table_new_full(g_str_hash, g_str_equal,
+		g_free, (GDestroyNotify)g_variant_unref);
+	for (auto it = candidate.options.begin(); it != candidate.options.end(); ++it)
+		for (const GSList *l = decoder->options; l; l = l->next) {
+			const srd_decoder_option *const option =
+				(const srd_decoder_option*)l->data;
+			if (it.key() != option->id)
+				continue;
+			GVariant *const value = option_value(option,
+				QJsonValue::fromVariant(it.value()));
+			if (value)
+				g_hash_table_insert(options, g_strdup(option->id),
+					g_variant_ref_sink(value));
+		}
+
+	srd_session *session = nullptr;
+	srd_session_new(&session);
+	srd_decoder_inst *const instance = srd_inst_new(session, decoder->id,
+		options);
+	g_hash_table_destroy(options);
+	if (!instance) {
+		srd_session_destroy(session);
+		result.error = Commands::tr("The decoder %1 could not be started.")
+			.arg(candidate.protocol);
+		return result;
+	}
+
+	GHashTable *const channels = g_hash_table_new_full(g_str_hash,
+		g_str_equal, g_free, (GDestroyNotify)g_variant_unref);
+	for (const auto &entry : candidate.channels) {
+		const auto bit = bits.find(entry.second);
+		if (bit != bits.end())
+			g_hash_table_insert(channels, g_strdup(entry.first.toUtf8().constData()),
+				g_variant_ref_sink(g_variant_new_int32(bit->second)));
+	}
+	srd_inst_channel_set_all(instance, channels);
+	g_hash_table_destroy(channels);
+
+	srd_session_metadata_set(session, SRD_CONF_SAMPLERATE,
+		g_variant_new_uint64((uint64_t)samplerate));
+	srd_pd_output_callback_add(session, SRD_OUTPUT_ANN, count_annotation,
+		&result);
+
+	if (srd_session_start(session) != SRD_OK) {
+		srd_session_destroy(session);
+		result.error = Commands::tr("The decoder %1 could not be started.")
+			.arg(candidate.protocol);
+		return result;
+	}
+
+	const uint64_t unit_size = segment.unit_size();
+	const uint64_t chunk = 1024 * 1024;
+	vector<uint8_t> data(chunk * unit_size);
+	for (uint64_t from = start; from < end; from += chunk) {
+		const uint64_t to = std::min(end, from + chunk);
+		segment.get_samples(from, to, data.data());
+		if (srd_session_send(session, from - start, to - start, data.data(),
+			(to - from) * unit_size, unit_size) != SRD_OK) {
+			result.error = Commands::tr("The decoder %1 reported an error.")
+				.arg(candidate.protocol);
+			break;
+		}
+		result.samples = to - start;
+	}
+
+#if defined HAVE_SRD_SESSION_SEND_EOF && HAVE_SRD_SESSION_SEND_EOF
+	(void)srd_session_send_eof(session);
+#endif
+	srd_session_destroy(session);
+	result.ran = result.error.isEmpty();
+	return result;
+}
+
+} // namespace
+#endif
+
+QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
+	CommandError &error)
+{
+	using data::protocoldetect::Candidate;
+	using data::protocoldetect::ChannelEdges;
+
+	Capture *const capture = find_capture(parameters, error);
+	if (!capture)
+		return QJsonValue();
+
+	const Session &session = *capture->session;
+	const double samplerate = session.get_samplerate();
+	uint64_t start = 0, end = 0;
+	if (!ms_range(parameters, samplerate, start, end, error))
+		return QJsonValue();
+	const bool verify = parameters.value("verify").toBool(true);
+
+	QStringList wanted;
+	for (const QJsonValue entry : parameters.value("channels").toArray())
+		wanted << entry.toString();
+
+	QStringList logic_names, checked, notes;
+	bool truncated = false;
+	vector<ChannelEdges> lines;
+	map<QString, int> bits;
+	shared_ptr<data::LogicSegment> segment;
+	for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+		if (base->type() != data::SignalBase::LogicChannel)
+			continue;
+		logic_names << base->name();
+		if (wanted.isEmpty() ? !base->enabled() : !wanted.contains(base->name()))
+			continue;
+		checked << base->name();
+
+		const shared_ptr<data::Logic> logic = base->logic_data();
+		if (!logic || logic->logic_segments().empty())
+			continue;
+		segment = logic->logic_segments().front();
+		bits[base->name()] = base->logic_bit_index();
+
+		const data::logicanalysis::EdgeList list = data::logicanalysis::edge_list(
+			*segment, base->logic_bit_index(), start, end, MaxPulses);
+		if (!list.valid)
+			continue;
+		truncated = truncated || list.truncated;
+		ChannelEdges line;
+		line.name = base->name();
+		line.initial = list.initial_level;
+		line.edges = list.edges;
+		line.start = list.start;
+		line.end = list.end;
+		lines.push_back(line);
+	}
+
+	for (const QString &name : wanted)
+		if (!logic_names.contains(name)) {
+			fail(error, ErrorInvalidRequest, tr("channels: there is no logic "
+				"channel \"%1\"; the logic channels are %2.").arg(name,
+					logic_names.join(", ")));
+			return QJsonValue();
+		}
+
+	// One range for all channels: the shortest, when a busy channel had
+	// more edges than are looked at.
+	uint64_t range_start = 0, range_end = 0;
+	if (!lines.empty()) {
+		range_start = lines.front().start;
+		range_end = lines.front().end;
+		for (const ChannelEdges &line : lines)
+			range_end = std::min(range_end, line.end);
+		if (truncated)
+			notes << tr("A channel has more than %1 edges in the range; only "
+				"the first %2 ms were looked at.").arg(MaxPulses)
+				.arg((range_end - range_start) * 1000.0 / samplerate);
+		for (ChannelEdges &line : lines) {
+			line.edges.erase(std::lower_bound(line.edges.begin(),
+				line.edges.end(), range_end), line.edges.end());
+			line.end = range_end;
+		}
+	}
+
+	vector<Candidate> candidates =
+		data::protocoldetect::detect_all(lines, samplerate);
+
+	// UART, from the same guess analyze_channels makes.
+	for (const ChannelEdges &line : lines) {
+		// Idle level as analyze_channels finds it: the level held longest.
+		uint64_t high = 0, from = line.start;
+		bool level = line.initial;
+		for (const uint64_t edge : line.edges) {
+			if (level)
+				high += edge - from;
+			from = edge;
+			level = !level;
+		}
+		if (level)
+			high += line.end - from;
+		const bool idle_high = 2 * high >= line.end - line.start;
+		const QJsonObject guess = uart_guess(line.widths(), samplerate,
+			idle_high);
+		if (guess.isEmpty())
+			continue;
+		Candidate candidate;
+		candidate.protocol = "uart";
+		const double error_percent = guess.value("error_percent").toDouble();
+		candidate.score = 0.8 - std::min(0.3, error_percent / 10);
+		candidate.channels["rx"] = line.name;
+		candidate.options["baudrate"] = (qlonglong)guess.value("baud").toDouble();
+		if (guess.value("idle").toString() == "low")
+			candidate.options["invert_rx"] = "yes";
+		candidate.evidence = tr("%1 baud (bit time off by %2 %), idle %3; "
+			"nearly all pulses are whole numbers of bits; whether the channel "
+			"is RX or TX cannot be told").arg(guess.value("baud").toDouble())
+			.arg(error_percent).arg(guess.value("idle").toString());
+		candidates.push_back(candidate);
+	}
+	std::stable_sort(candidates.begin(), candidates.end(),
+		[](const Candidate &a, const Candidate &b) { return a.score > b.score; });
+
+	const uint64_t verify_end = std::min(range_end, range_start + VerifySamples);
+	QJsonArray found;
+	int dropped = 0;
+	for (const Candidate &candidate : candidates) {
+		double confidence = candidate.score;
+		QJsonValue verified;
+#ifdef ENABLE_DECODE
+		if (verify && segment && (verify_end > range_start)) {
+			const Verification check = verify_candidate(candidate, *segment,
+				bits, samplerate, range_start, verify_end);
+			QJsonObject result;
+			if (check.ran) {
+				result["annotations"] = (double)check.annotations;
+				result["warnings"] = (double)check.problems;
+				result["samples_checked"] = (double)check.samples;
+				result["whole_range"] = verify_end == range_end;
+				const uint64_t clean = check.annotations - check.problems;
+				if (check.annotations == 0)
+					confidence *= 0.3;
+				else if (clean == 0)
+					confidence *= 0.2;
+				else
+					confidence *= std::max(0.2, 1.0 - 2.0 * check.problems / clean);
+			} else
+				result["error"] = check.error;
+			verified = result;
+		}
+#endif
+		confidence = std::round(confidence * 100) / 100;
+		if (confidence < 0.3) {
+			dropped++;
+			continue;
+		}
+
+		QJsonObject channels;
+		for (const auto &entry : candidate.channels)
+			channels[entry.first] = entry.second;
+		const QJsonObject options = QJsonObject::fromVariantMap(candidate.options);
+
+		QJsonObject entry;
+		entry["protocol"] = candidate.protocol;
+		entry["confidence"] = confidence;
+		entry["channels"] = channels;
+		entry["evidence"] = candidate.evidence;
+		entry["add_decoder"] = QJsonObject({{"decoder", candidate.protocol},
+			{"channels", channels}, {"options", options}});
+		entry["verified"] = verified;
+		found.append(entry);
+	}
+
+	// Best first, after the checks.
+	QJsonArray sorted;
+	{
+		vector<QJsonObject> entries;
+		for (const QJsonValue value : found)
+			entries.push_back(value.toObject());
+		std::stable_sort(entries.begin(), entries.end(),
+			[](const QJsonObject &a, const QJsonObject &b) {
+				return a.value("confidence").toDouble() >
+					b.value("confidence").toDouble(); });
+		for (const QJsonObject &value : entries)
+			sorted.append(value);
+	}
+
+	if (dropped > 0)
+		notes << tr("%1 candidates were left out because decoding did not "
+			"bear them out.").arg(dropped);
+	if (sorted.isEmpty())
+		notes << tr("No protocol fits: UART, I2C, SPI, 1-Wire and CAN were "
+			"looked for. analyze_channels shows the activity of each channel.");
+
+	QJsonObject result;
+	result["candidates"] = sorted;
+	result["channels_checked"] = QJsonArray::fromStringList(checked);
+	result["samplerate"] = samplerate;
+	result["start_ms"] = range_start * 1000.0 / samplerate;
+	result["end_ms"] = range_end * 1000.0 / samplerate;
+	result["notes"] = QJsonArray::fromStringList(notes);
 	return result;
 }
 

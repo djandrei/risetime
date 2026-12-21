@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.5.0. Version 2.4.2 answered a `list_files` pattern it could not use,
+interface version is 2.6.0. Version 2.5.0 had no `list_decoders` and no `detect_protocols`.
+Version 2.4.2 answered a `list_files` pattern it could not use,
 such as `[`, with no files, and gave the time in errors about closed captures as a bare
 local time, and a `start_capture` refused for its arguments used up a capture id, and an armed pulse trigger could report more `samples` than
 `requested_samples`. It had no `with_setup` in `start_capture`, whose `save_path` never wrote a
@@ -72,7 +73,8 @@ What a token allows (its scopes):
 |===
 |Scope|Commands
 |read|`app_info`, `list_devices`, `list_captures`, `capture_status`, `wait_capture`,
-`get_decoder_rows`, `get_decoder_text`, `analyze_channels`, `show_terminal`
+`get_decoder_rows`, `get_decoder_text`, `analyze_channels`, `list_decoders`,
+`detect_protocols`, `show_terminal`
 |capture|`start_capture`, `stop_capture`, `close_capture`, `add_decoder`, `remove_decoder`,
 `list_devices` with `rescan`
 |files|`list_files`, `load_capture`, `save_capture`, `export_raw_data`, `export_decoder_table`,
@@ -178,6 +180,14 @@ and the decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
 |`analyze_channels`|`capture_id`; [`channels`, `start_ms`, `end_ms`]. Returns per channel the
 edges, idle level, shortest and typical pulse, frequency and duty cycle of periodic signals,
 and `uart_guess`.
+|`list_decoders`|[`filter`]. Returns `decoders`: each with `id`, `name`, `longname`,
+`description`, `inputs`, `outputs`, `channels` (`id`, `name`, `description`, `required`),
+`options` (`id`, `description`, `default`, allowed `values`), `annotations` and
+`binary_outputs`.
+|`detect_protocols`|`capture_id`; [`channels`, `start_ms`, `end_ms`, `verify`]. Returns
+`candidates`, best first, each with `protocol`, `confidence`, `channels`, `evidence`,
+`add_decoder` and `verified`; and `channels_checked`, `samplerate`, `start_ms`, `end_ms` and
+`notes` (see <<automation_detect,Finding the signal>>).
 |`show_terminal`|`capture_id`; [`decoder_id`]. Opens or raises the capture's Terminal View.
 Returns `shown`.
 |`export_raw_data`|`capture_id`, `path`, `format`; [`start_ms`, `end_ms`, `downsample_ratio`,
@@ -326,6 +336,35 @@ that includes a power cycle (the line low while the board is off, a glitch at po
 gets a guess. Call it before adding a `uart` decoder: `uart_guess.add_decoder` holds the
 `decoder`, `channels` (the channel as `rx`) and `options` (`baudrate`, and `invert_rx` for a
 line that idles low) to pass to `add_decoder` with the `capture_id`.
+
+[[automation_detect]]
+`detect_protocols` goes further: it looks for UART, I²C, SPI, 1-Wire and CAN on the given
+channels (all enabled logic channels if none are given) from their timing, and checks each
+candidate by running its decoder over the start of the range (at most 2 000 000 samples) in the
+background; nothing is added to the capture. What it looks for:
+
+* UART: the guess `analyze_channels` makes, on each channel.
+* I²C: two lines that rest high, START and STOP conditions, the data line changing while the
+  clock is low, and 9 clock pulses per byte in nearly every transfer.
+* SPI: a clock in bursts of 8 pulses per byte that rests at one level (`cpol`), data lines that
+  change after one kind of clock edge (which gives `cpha`), and a chip select that holds its
+  level through each burst (`cs` and `cs_polarity`), if there is one. Which data line is MOSI
+  and which MISO cannot be told; the first is given as `mosi`.
+* 1-Wire: reset lows of 400 to 1000 µs, presence pulses after them, and time slots; it needs a
+  sample rate of at least 250 kHz.
+* CAN: a line that rests high, bits at a standard rate (10 kbit/s to 1 Mbit/s), no low run longer
+  than 5 bits (bit stuffing) and long recessive gaps between frames. Text sent over a UART has
+  longer low runs, so the two are told apart.
+
+Each candidate has a `confidence` from 0 to 1, a score of how well the signals fit and how
+cleanly the decoder read them, not a probability. `verified` gives the decoder's `annotations`,
+its `warnings` (warning and error classes, such as UART frame errors), `samples_checked` and
+`whole_range`; candidates that decoding does not bear out are left out and `notes` says so.
+With `verify` false nothing is decoded and `verified` is null. `evidence` says, in words, what
+was found. `add_decoder` holds the arguments to pass to `add_decoder` with the `capture_id`. A
+channel with more than 200 000 edges in the range limits the range for all; `notes` says so.
+When nothing fits, `candidates` is empty and `notes` says what was looked for. `list_decoders`
+lists every installed decoder with its channels and options, for decoders this does not find.
 
 === The window
 

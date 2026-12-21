@@ -270,6 +270,9 @@ private:
 	QJsonValue export_decoder_output(const QJsonObject &parameters,
 		CommandError &error);
 	QJsonValue show_terminal(const QJsonObject &parameters, CommandError &error);
+	QJsonValue list_decoders(const QJsonObject &parameters, CommandError &error);
+	QJsonValue detect_protocols(const QJsonObject &parameters,
+		CommandError &error);
 	QJsonValue analyze_channels(const QJsonObject &parameters,
 		CommandError &error);
 

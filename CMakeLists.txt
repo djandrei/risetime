@@ -443,6 +443,7 @@ set(pulseview_SOURCES
 	pv/data/logic.cpp
 	pv/data/analogmeasure.cpp
 	pv/data/logicanalysis.cpp
+	pv/data/protocoldetect.cpp
 	pv/data/logicsegment.cpp
 	pv/data/mathsignal.cpp
 	pv/data/signalbase.cpp

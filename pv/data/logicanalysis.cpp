@@ -337,6 +337,61 @@ PulseWidths pulse_widths(LogicSegment &segment, int channel, uint64_t start,
 	return result;
 }
 
+EdgeList edge_list(LogicSegment &segment, int channel, uint64_t start,
+	uint64_t end, size_t limit)
+{
+	EdgeList result = {false, false, 0, 0, false, {}};
+
+	const uint64_t count = segment.get_sample_count();
+	if (count == 0)
+		return result;
+
+	start = max(start, segment.first_sample());
+	end = min(end, count);
+	if (start >= end)
+		return result;
+
+	result.valid = true;
+	result.start = start;
+	result.end = end;
+	result.initial_level = sample_level(segment, channel, start);
+	bool level = result.initial_level;
+
+	const auto add = [&](uint64_t edge) {
+		if (result.edges.size() >= limit) {
+			result.truncated = true;
+			result.end = result.edges.back() + 1;
+			return false;
+		}
+		result.edges.push_back(edge);
+		level = !level;
+		return true;
+	};
+
+	uint64_t position = start;
+	while (position < end) {
+		const uint64_t window_end = min(end, position + CountWindow);
+
+		// A window reports the level at its first sample, not an edge
+		// there; the level tells whether one was missed.
+		if ((position > start) && (sample_level(segment, channel, position) != level))
+			if (!add(position))
+				return result;
+
+		vector<LogicSegment::EdgePair> edges;
+		segment.get_subsampled_edges(edges, position, window_end, 1.0f,
+			channel, false);
+
+		for (size_t i = 1; i + 1 < edges.size(); i++)
+			if (!add(edges[i].first))
+				return result;
+
+		position = window_end;
+	}
+
+	return result;
+}
+
 EdgeDistance edge_distance(LogicSegment &segment, int first_channel,
 	EdgeType first_type, int second_channel, EdgeType second_type,
 	uint64_t from)

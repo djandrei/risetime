@@ -1,7 +1,7 @@
 Risetime 0.1.0 (unreleased)
 ---------------------------
 
- * Automation interface 2.5.0. It is not compatible with 1.0.0: every request
+ * Automation interface 2.6.0. It is not compatible with 1.0.0: every request
    to /rpc and /mcp needs a token ("Authorization: Bearer rt_...").
    - Tokens are created, edited, regenerated, disabled and deleted on the
      Automation page of the settings, and are shown only once. Each allows
@@ -32,6 +32,10 @@ Risetime 0.1.0 (unreleased)
      time the capture was recorded (created; loaded_at gives the load
      time); iso_timestamps is refused when that time is not known.
    - list_files lists the files in the token's folder (2.4.0).
+   - detect_protocols finds UART, I2C, SPI, 1-Wire and CAN on a capture's
+     channels, checks each candidate by decoding, and gives a confidence,
+     the evidence and ready add_decoder arguments; list_decoders lists the
+     installed decoders with their channels and options (2.6.0).
    - start_capture refuses a device another capture is still recording on,
      and a pulse trigger whose max_us is below its min_us; a refused call
      uses no capture id. CSV exports name their columns after the channels.

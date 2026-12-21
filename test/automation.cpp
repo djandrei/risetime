@@ -73,6 +73,7 @@
 #include <pv/backend/sigrok/sigrokbackend.hpp>
 
 #include "backend/fakebackend.hpp"
+#include "data/protocolsignals.hpp"
 
 using std::dynamic_pointer_cast;
 using std::make_shared;
@@ -383,7 +384,8 @@ BOOST_AUTO_TEST_CASE(CommandTable)
 		"list_files", "load_capture", "save_capture",
 		"close_capture", "add_decoder", "remove_decoder", "export_raw_data",
 		"export_decoder_table", "get_decoder_rows", "get_decoder_text",
-		"analyze_channels", "show_terminal", "export_decoder_output"};
+		"analyze_channels", "list_decoders", "detect_protocols",
+		"show_terminal", "export_decoder_output"};
 
 	QStringList names;
 	for (const Command &command : Commands::commands()) {
@@ -3036,6 +3038,221 @@ static vector<uint8_t> uart_and_clock(const QByteArray &text, double rate,
 		data[i] |= ((i / 25) % 2) ? 2 : 0;
 	return data;
 }
+
+/// The lines as 8-bit samples, line i on bit i, until end.
+static vector<uint8_t> render(const vector<protocolsignals::Line> &lines,
+	uint64_t end)
+{
+	vector<uint8_t> samples(end, 0);
+	for (size_t bit = 0; bit < lines.size(); bit++) {
+		const auto &edges = lines[bit].edges;
+		bool level = edges.initial;
+		uint64_t from = 0;
+		const auto fill = [&](uint64_t to) {
+			if (level)
+				for (uint64_t i = from; i < std::min(to, end); i++)
+					samples[i] |= 1 << bit;
+		};
+		for (const uint64_t edge : edges.edges) {
+			fill(edge);
+			from = edge;
+			level = !level;
+		}
+		fill(end);
+	}
+	return samples;
+}
+
+#ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DecoderList)
+{
+	QJsonArray decoders = run("list_decoders", {{"filter", "UART"}})
+		.value("decoders").toArray();
+	QJsonObject uart;
+	for (const QJsonValue decoder : decoders)
+		if (decoder.toObject().value("id").toString() == "uart")
+			uart = decoder.toObject();
+	BOOST_REQUIRE(!uart.isEmpty());
+	QStringList channels;
+	for (const QJsonValue channel : uart.value("channels").toArray()) {
+		channels << channel.toObject().value("id").toString();
+		BOOST_CHECK(!channel.toObject().value("required").toBool());
+	}
+	BOOST_CHECK(channels == QStringList({"rx", "tx"}));
+	bool baudrate = false;
+	for (const QJsonValue option : uart.value("options").toArray())
+		if (option.toObject().value("id").toString() == "baudrate") {
+			baudrate = true;
+			BOOST_CHECK_EQUAL(option.toObject().value("default").toDouble(), 115200);
+		}
+	BOOST_CHECK(baudrate);
+	BOOST_CHECK(!uart.value("annotations").toArray().isEmpty());
+	BOOST_CHECK(!uart.value("binary_outputs").toArray().isEmpty());
+
+	// Required channels and allowed values.
+	decoders = run("list_decoders", {{"filter", "i2c"}}).value("decoders").toArray();
+	for (const QJsonValue decoder : decoders)
+		if (decoder.toObject().value("id").toString() == "i2c") {
+			const QJsonArray i2c_channels =
+				decoder.toObject().value("channels").toArray();
+			BOOST_REQUIRE_EQUAL(i2c_channels.size(), 2);
+			BOOST_CHECK(i2c_channels[0].toObject().value("required").toBool());
+			BOOST_CHECK(decoder.toObject().value("options").toArray()[0].toObject()
+				.value("values").toArray().contains("shifted"));
+		}
+
+	BOOST_CHECK_GT(run("list_decoders", {}).value("decoders").toArray().size(), 50);
+	BOOST_CHECK(run("list_decoders", {{"filter", "no such decoder"}})
+		.value("decoders").toArray().isEmpty());
+}
+
+BOOST_AUTO_TEST_CASE(ProtocolDetection)
+{
+	using namespace protocolsignals;
+
+	const auto capture_of = [this](const vector<Line> &lines, uint64_t end,
+		double rate) {
+		data = render(lines, end);
+		device->script = [this, rate](DataSink &sink) {
+			sink.feed_header();
+			sink.feed_samplerate(rate);
+			sink.feed_logic(data.data(), data.size(), 1);
+			sink.feed_end();
+		};
+		const int id = run("start_capture", {{"device_id", device_id},
+			{"mode", "timed"}, {"sample_count", (double)data.size()}})
+			.value("capture_id").toInt();
+		run("wait_capture", {{"capture_id", id}});
+		return id;
+	};
+	const auto find = [](const QJsonObject &result, const QString &protocol) {
+		for (const QJsonValue candidate : result.value("candidates").toArray())
+			if (candidate.toObject().value("protocol").toString() == protocol)
+				return candidate.toObject();
+		return QJsonObject();
+	};
+	const auto check_decoder = [this](int id, const QJsonObject &candidate) {
+		QJsonObject arguments = candidate.value("add_decoder").toObject();
+		arguments["capture_id"] = id;
+		const int decoder = run("add_decoder", arguments).value("decoder_id").toInt();
+		BOOST_REQUIRE(error.error_class.isEmpty());
+		const QJsonObject rows = run("get_decoder_rows", {{"capture_id", id},
+			{"decoder_id", decoder}});
+		BOOST_CHECK_GT(rows.value("rows").toArray().size(), 0);
+	};
+
+	// I2C on D0 and D1, a UART on D2.
+	{
+		vector<Line> lines = i2c_signal(SampleRate, 100e3,
+			{{0xa0, 0x00, 0x41}, {0xa1, 0x55, 0xaa}, {0x78, 0x12, 0x34, 0x56}});
+		const uint64_t end = std::max(lines[0].edges.end, (uint64_t)300000);
+		lines.push_back(uart_signal(SampleRate, 115200,
+			"Hello, boot log: 0123456789 abcdefghij", "TX"));
+		const int id = capture_of(lines, end, SampleRate);
+		const QJsonObject result = run("detect_protocols", {{"capture_id", id},
+			{"channels", QJsonArray({"D0", "D1", "D2"})}});
+		BOOST_REQUIRE(error.error_class.isEmpty());
+
+		const QJsonObject i2c = find(result, "i2c");
+		BOOST_REQUIRE(!i2c.isEmpty());
+		BOOST_CHECK(i2c.value("channels").toObject() ==
+			QJsonObject({{"scl", "D0"}, {"sda", "D1"}}));
+		BOOST_CHECK_GE(i2c.value("confidence").toDouble(), 0.8);
+		const QJsonObject verified = i2c.value("verified").toObject();
+		BOOST_CHECK_GT(verified.value("annotations").toDouble(), 0);
+		BOOST_CHECK_EQUAL(verified.value("warnings").toDouble(), 0);
+		BOOST_CHECK(verified.value("whole_range").toBool());
+		BOOST_CHECK(i2c.value("evidence").toString().contains("START"));
+
+		const QJsonObject uart = find(result, "uart");
+		BOOST_REQUIRE(!uart.isEmpty());
+		BOOST_CHECK(uart.value("channels").toObject() == QJsonObject({{"rx", "D2"}}));
+		BOOST_CHECK_EQUAL(uart.value("add_decoder").toObject().value("options")
+			.toObject().value("baudrate").toDouble(), 115200);
+		BOOST_CHECK_GE(uart.value("confidence").toDouble(), 0.6);
+
+		// Best first; the arguments work as they are.
+		double previous = 2;
+		for (const QJsonValue candidate : result.value("candidates").toArray()) {
+			BOOST_CHECK_LE(candidate.toObject().value("confidence").toDouble(),
+				previous);
+			previous = candidate.toObject().value("confidence").toDouble();
+		}
+		check_decoder(id, i2c);
+		check_decoder(id, uart);
+
+		// Without the check by decoding.
+		const QJsonObject unchecked = run("detect_protocols", {{"capture_id", id},
+			{"channels", QJsonArray({"D0", "D1"})}, {"verify", false}});
+		BOOST_CHECK(find(unchecked, "i2c").value("verified").isNull());
+		BOOST_CHECK(find(unchecked, "uart").isEmpty());
+
+		run("detect_protocols", {{"capture_id", id},
+			{"channels", QJsonArray({"D0", "X9"})}});
+		BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+		BOOST_CHECK(error.message.contains("X9"));
+		run("detect_protocols", {{"capture_id", id}, {"start_ms", 2},
+			{"end_ms", 1}});
+		BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	}
+
+	// SPI mode 3 with a chip select on D0 to D3.
+	{
+		const vector<Line> lines = spi_signal(SampleRate, 1e6, 1, 1, true,
+			{0x9f, 0x00, 0x00, 0xa5, 0x01, 0x02}, {0xff, 0xef, 0x40, 0x18, 0x00, 0x80});
+		const int id = capture_of(lines, lines[0].edges.end, SampleRate);
+		const QJsonObject spi = find(run("detect_protocols", {{"capture_id", id}}),
+			"spi");
+		BOOST_REQUIRE(!spi.isEmpty());
+		const QJsonObject options = spi.value("add_decoder").toObject()
+			.value("options").toObject();
+		BOOST_CHECK_EQUAL(options.value("cpol").toDouble(), 1);
+		BOOST_CHECK_EQUAL(options.value("cpha").toDouble(), 1);
+		BOOST_CHECK(options.value("cs_polarity").toString() == "active-low");
+		BOOST_CHECK(spi.value("channels").toObject().value("cs").toString() == "D3");
+		BOOST_CHECK_EQUAL(spi.value("verified").toObject().value("warnings")
+			.toDouble(), 0);
+		BOOST_CHECK_GE(spi.value("confidence").toDouble(), 0.8);
+		check_decoder(id, spi);
+	}
+
+	// CAN at 500 kbit/s on D0.
+	{
+		const vector<Line> lines = can_signal(SampleRate, 500e3,
+			{{0x123, {0x11, 0x22, 0x33}}, {0x0f0, {0x00, 0x00, 0xff, 0x7e}}});
+		const int id = capture_of(lines, lines[0].edges.end, SampleRate);
+		const QJsonObject result = run("detect_protocols", {{"capture_id", id},
+			{"channels", QJsonArray({"D0"})}});
+		const QJsonObject can = find(result, "can");
+		BOOST_REQUIRE(!can.isEmpty());
+		BOOST_CHECK_GT(can.value("verified").toObject().value("annotations")
+			.toDouble(), 0);
+		BOOST_CHECK_EQUAL(can.value("verified").toObject().value("warnings")
+			.toDouble(), 0);
+		BOOST_CHECK_GE(can.value("confidence").toDouble(), 0.8);
+		// If a UART reading is offered for it, decoding counts against it.
+		const QJsonObject uart = find(result, "uart");
+		if (!uart.isEmpty())
+			BOOST_CHECK_LT(uart.value("confidence").toDouble(),
+				can.value("confidence").toDouble());
+	}
+
+	// A clock and a quiet line: nothing, and a note that says so.
+	{
+		Line clock("CLOCK", false), idle("IDLE", true);
+		for (int i = 0; i < 2000; i++) {
+			clock.set(i * 100 + 50, true);
+			clock.set(i * 100 + 100, false);
+		}
+		const int id = capture_of({clock, idle}, 200100, SampleRate);
+		const QJsonObject result = run("detect_protocols", {{"capture_id", id},
+			{"channels", QJsonArray({"D0", "D1"})}});
+		BOOST_CHECK(result.value("candidates").toArray().isEmpty());
+		BOOST_CHECK(result.value("notes").toArray().first().toString()
+			.contains("No protocol"));
+	}
+}
+#endif
 
 BOOST_AUTO_TEST_CASE(ChannelAnalysisFindsTheUart)
 {
