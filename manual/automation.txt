@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.5. Version 2.15.4 called a burst of a clock periodic in a range where
+interface version is 2.15.6. Version 2.15.5 told missing files and folders outside the token's
+folder from existing ones (`load_failed` "does not exist" against `forbidden`). Version 2.15.4 called a burst of a clock periodic in a range where
 the idle time around it touched the range's ends (one SPI transfer in 10 ms), with a frequency and
 a duty cycle of the burst alone. Version 2.15.3 missed I²C, 1-Wire and CAN on a line that was low at
 the start or end of the capture (a capture that began inside a 1-Wire reset), counted a CAN frame
@@ -117,7 +118,7 @@ What a token allows (its scopes):
 A client sees only the tools its token allows; any other command fails with the error class
 `forbidden`. File paths must lie in the token's folder (by default `~/Risetime`): relative paths
 are taken from it, symbolic links that lead out of it are refused, and files are not written
-through links.
+through links. A path outside the folder is refused with `forbidden` whether or not it exists.
 
 A token can also be created on the command line, which suits computers without a screen:
 

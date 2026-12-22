@@ -1104,7 +1104,7 @@ BOOST_AUTO_TEST_CASE(RequestFiltering)
 	BOOST_CHECK(json(response).value("id").toString() == "a");
 
 	response = handler.handle(request("{\"jsonrpc\": \"2.0\", \"id\": 2, "
-		"\"method\": \"load_capture\", \"params\": {\"path\": \"/nonexistent/x.sr\"}}"));
+		"\"method\": \"load_capture\", \"params\": {\"path\": \"nonexistent-x.sr\"}}"));
 	rpc_error = json(response).value("error").toObject();
 	BOOST_CHECK_EQUAL(rpc_error.value("code").toInt(), -32000);
 	BOOST_CHECK(rpc_error.value("data").toObject().value("class").toString() ==
@@ -1685,6 +1685,18 @@ BOOST_AUTO_TEST_CASE(PathsStayInTheFolder)
 	BOOST_CHECK_MESSAGE(!error.failed(), error.message.toStdString());
 	call("load_capture", {{"path", "missing.sr"}});
 	BOOST_CHECK(error.error_class == ErrorLoadFailed);
+
+	// Outside the folder, a missing file or folder is refused like an
+	// existing one: the answer must not tell whether it exists.
+	call("load_capture", {{"path", "../missing.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	call("load_capture", {{"path", temp.path() + "/missing.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	call("save_capture", {{"capture_id", id},
+		{"path", temp.path() + "/no-such-folder/x.sr"}});
+	BOOST_CHECK(error.error_class == ErrorForbidden);
+	call("save_capture", {{"capture_id", id}, {"path", "missing-sub/x.sr"}});
+	BOOST_CHECK(error.error_class == ErrorExportFailed);
 
 	caller.folder = temp.path() + "/does-not-exist";
 	call("save_capture", {{"capture_id", id}, {"path", "x.sr"}});

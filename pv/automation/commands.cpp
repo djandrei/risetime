@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.15.5";
+const char *const InterfaceVersion = "2.15.6";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -770,6 +770,15 @@ bool Commands::resolve_path(const QString &path, PathUse use, bool overwrite,
 				"\"%1\" (%2) does not exist.").arg(caller_.name, caller_.folder));
 		absolute = QDir(folder).absoluteFilePath(path);
 
+		// A path that leads out of the folder as written is refused
+		// before anything is looked up, so that the answer does not tell
+		// whether a file or folder outside exists. Links are checked on
+		// the resolved path below.
+		const QString cleaned = QDir::cleanPath(absolute);
+		if (!inside(cleaned, folder) && !inside(cleaned,
+			QDir::cleanPath(QDir(caller_.folder).absolutePath())))
+			return fail(error, ErrorForbidden, tr("path: %1 is outside the "
+				"folder %2 of the token \"%3\".").arg(path, folder, caller_.name));
 	}
 
 	const QFileInfo info(absolute);
