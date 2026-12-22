@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 cut a path at a NUL character, wrote hidden files
+interface version is 2.16.0. Version 2.15.6 answered an `export_raw_data` range past the end of
+the capture with `export_failed` "Can't save range without sample data"; it is now an
+`invalid_request` that says where the capture ends. It cut a path at a NUL character, wrote hidden files
 that `list_files` does not show and answered a `list_files` pattern with a `/` with no files.
 It had no `reference_edge` in `measure`, whose delays
 mixed both edges of the reference. It read a decoder's first output when none was named,

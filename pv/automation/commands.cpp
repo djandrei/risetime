@@ -2591,6 +2591,16 @@ QJsonValue Commands::export_raw_data(const QJsonObject &parameters,
 
 		range = {(uint64_t)std::llround(start * samplerate / 1000),
 			(uint64_t)std::llround(end * samplerate / 1000)};
+
+		// A range with no samples is a mistake in the request; say where
+		// the capture ends.
+		const uint64_t samples = sample_count(*capture->session);
+		if (range.first >= samples) {
+			fail(error, ErrorInvalidRequest, tr("start_ms: the capture ends "
+				"at %1 ms; give a start_ms before that.").arg(QString::number(
+					samples * 1000.0 / samplerate, 'g', 6)));
+			return QJsonValue();
+		}
 	}
 
 	const int ratio = parameters.value("downsample_ratio").toInt(1);

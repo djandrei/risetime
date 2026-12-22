@@ -539,6 +539,15 @@ BOOST_AUTO_TEST_CASE(CaptureSaveLoadExport)
 		{"format", "binary"}, {"start_ms", 5}, {"end_ms", 2}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 
+	// A range past the end of the capture (8000 samples at 1 MHz) is a
+	// mistake in the request, which names where the capture ends.
+	run("export_raw_data", {{"capture_id", id}, {"path", raw},
+		{"format", "binary"}, {"start_ms", 10}, {"end_ms", 20},
+		{"overwrite", true}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "start_ms: the capture ends at 8 ms; "
+		"give a start_ms before that.", error.message.toStdString());
+
 	run("save_capture", {{"capture_id", 99}, {"path", saved}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.contains("capture_id"));
