@@ -14,8 +14,8 @@ Every request needs an automation token. The server is part of every build unles
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.16.0. Version 2.15.6 kept an analyzer open after its last capture was
 closed, so other programs could not use it until Risetime ended; `close_capture` now closes it
-unless a session of the window or a running capture uses it. Its `detect_protocols` answered a range past the end of the capture
-with no candidates, and its memory check let a `manual` capture without `buffer_mb` start
+unless a session of the window or a running capture uses it. Its `analyze_channels`, `detect_protocols`, `measure` and `find_pattern`
+answered a range past the end of the capture with empty results, and its memory check let a `manual` capture without `buffer_mb` start
 without counting the 1000 MB buffer. Its summaries guessed a UART on SPI data and 1-Wire lines,
 whose pulses fit one, until `detect_protocols` had run. With version 2.15.6, a clean start (`-c`) opened an attached
 analyzer in the window, which other programs then could not use. It had no `samplerate` in `load_capture`, so CSV
@@ -316,8 +316,7 @@ in `rows` and `classes`.
 |`detect_protocols`|`capture_id`; [`channels`, `start_ms`, `end_ms`, `verify`]. Returns
 `candidates`, best first, each with `protocol`, `confidence`, `channels`, `evidence`,
 `add_decoder` and `verified`; and `channels_checked`, `samplerate`, `start_ms`, `end_ms` and
-`notes` (see <<automation_detect,Finding the signal>>). A `start_ms` at or past the end of the
-capture is refused with `invalid_request`, naming where the capture ends.
+`notes` (see <<automation_detect,Finding the signal>>).
 |`measure`|`capture_id`; [`channels`, `start_ms`, `end_ms`, `reference_channel`,
 `reference_edge`, `min_pulse_ns`]. Returns per channel its `type`; for logic channels `frequency_hz`,
 `period_us`, `duty_cycle_percent`, `high_fraction`, `high_us` and `low_us` (`count`, `min`,
@@ -343,6 +342,10 @@ refused with `invalid_request`.
 raw bytes of a decoder output (without `output`, the first with bytes, else the first).
 Returns `bytes` and `files`.
 |===
+
+In `analyze_channels`, `detect_protocols`, `measure`, `find_pattern` and `export_raw_data`, a
+`start_ms` at or past the end of the capture is refused with `invalid_request`, naming where the
+capture ends; a range that runs over the end is read up to it.
 
 A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs until
 `stop_capture` and needs a device that can capture without a sample limit. It keeps every sample

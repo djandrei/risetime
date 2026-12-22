@@ -25,10 +25,11 @@ Risetime 0.1.2 (unreleased)
      which were read at 1 Hz; created stays the recording start when a
      capture is saved with its setup and loaded again.
    - Paths with a NUL character, hidden files to write and list_files
-     patterns that name a folder are refused; an export_raw_data range that
-     starts past the end is a request error that names where the capture
-     ends, in export_raw_data and detect_protocols. The memory check of a
-     manual capture without buffer_mb counts its 1000 MB buffer.
+     patterns that name a folder are refused. A range that starts past the
+     end of the capture is a request error that names where the capture
+     ends, in export_raw_data, analyze_channels, detect_protocols, measure
+     and find_pattern. The memory check of a manual capture without
+     buffer_mb counts its 1000 MB buffer.
    - The identify_bus and measure_signal prompts describe the rows filter,
      reference_edge and analog periodic.
    - add_decoder no longer leaks the values of the options it is given.

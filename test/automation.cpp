@@ -2770,6 +2770,43 @@ BOOST_AUTO_TEST_CASE(ClosingACaptureReleasesTheDevice)
 	host->close_session(window);
 }
 
+BOOST_AUTO_TEST_CASE(RangePastTheEndIsRefused)
+{
+	// A range that starts at or past the end of the capture (8000 samples
+	// at 1 MHz, 8 ms) is a mistake in the request, which names where the
+	// capture ends; a range that runs over the end is read up to it.
+	const int id = capture();
+	const QList<QPair<QString, QJsonObject>> tools = {
+		{"analyze_channels", {}},
+		{"measure", {}},
+		{"find_pattern", {{"conditions", QJsonObject({{"D0", "rising"}})}}},
+#ifdef ENABLE_DECODE
+		{"detect_protocols", {{"verify", false}}},
+#endif
+	};
+	for (const auto &tool : tools) {
+		for (const double start_ms : {8.0, 50.0}) {
+			QJsonObject arguments = tool.second;
+			arguments["capture_id"] = id;
+			arguments["start_ms"] = start_ms;
+			arguments["end_ms"] = start_ms + 10;
+			run(tool.first, arguments);
+			BOOST_CHECK_MESSAGE(error.error_class == ErrorInvalidRequest,
+				tool.first.toStdString() << " " << start_ms);
+			BOOST_CHECK_MESSAGE(error.message == "start_ms: the capture ends at "
+				"8 ms; give a start_ms before that.", tool.first.toStdString() +
+				": " + error.message.toStdString());
+		}
+		QJsonObject arguments = tool.second;
+		arguments["capture_id"] = id;
+		arguments["start_ms"] = 4;
+		arguments["end_ms"] = 20;
+		run(tool.first, arguments);
+		BOOST_CHECK_MESSAGE(!error.failed(), tool.first.toStdString() + ": " +
+			error.message.toStdString());
+	}
+}
+
 BOOST_AUTO_TEST_CASE(StopKeepsTheEndOfAnEndedCapture)
 {
 	// Stopping a capture that has already ended changes nothing.

@@ -3992,7 +3992,7 @@ static bool periodic(const vector<uint64_t> &widths, uint64_t leading,
  * that is not one.
  */
 static bool ms_range(const QJsonObject &parameters, double samplerate,
-	uint64_t &start, uint64_t &end, CommandError &error)
+	uint64_t samples, uint64_t &start, uint64_t &end, CommandError &error)
 {
 	const double start_ms = parameters.value("start_ms").toDouble(0);
 	if ((start_ms < 0) || (parameters.contains("end_ms") &&
@@ -4002,6 +4002,15 @@ static bool ms_range(const QJsonObject &parameters, double samplerate,
 		return false;
 	}
 	start = (uint64_t)std::llround(start_ms * samplerate / 1000);
+	// A range with no samples is a mistake in the request, not a capture
+	// without signals; say where the capture ends. A range that runs over
+	// the end is read up to it.
+	if (parameters.contains("start_ms") && (start >= samples)) {
+		fail(error, ErrorInvalidRequest, Commands::tr("start_ms: the capture "
+			"ends at %1 ms; give a start_ms before that.").arg(QString::number(
+				samples * 1000.0 / samplerate, 'g', 6)));
+		return false;
+	}
 	end = parameters.contains("end_ms") ?
 		(uint64_t)std::llround(parameters.value("end_ms").toDouble() *
 			samplerate / 1000) : std::numeric_limits<uint64_t>::max();
@@ -4022,7 +4031,8 @@ QJsonValue Commands::analyze_channels(const QJsonObject &parameters,
 	const Session &session = *capture->session;
 	const double samplerate = session.get_samplerate();
 	uint64_t start = 0, end = 0;
-	if (!ms_range(parameters, samplerate, start, end, error))
+	if (!ms_range(parameters, samplerate, sample_count(session), start,
+		end, error))
 		return QJsonValue();
 
 	QStringList wanted;
@@ -4404,17 +4414,9 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 	const Session &session = *capture->session;
 	const double samplerate = session.get_samplerate();
 	uint64_t start = 0, end = 0;
-	if (!ms_range(parameters, samplerate, start, end, error))
+	if (!ms_range(parameters, samplerate, sample_count(session), start,
+		end, error))
 		return QJsonValue();
-	// A range with no samples is a mistake in the request, not a capture
-	// in which no protocol fits; say where the capture ends.
-	const uint64_t samples = sample_count(session);
-	if (parameters.contains("start_ms") && (start >= samples)) {
-		fail(error, ErrorInvalidRequest, tr("start_ms: the capture ends at %1 "
-			"ms; give a start_ms before that.").arg(QString::number(
-				samples * 1000.0 / samplerate, 'g', 6)));
-		return QJsonValue();
-	}
 	const bool verify = parameters.value("verify").toBool(true);
 
 	QStringList wanted;
@@ -4712,7 +4714,8 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 	const Session &session = *capture->session;
 	const double samplerate = session.get_samplerate();
 	uint64_t start = 0, end = 0;
-	if (!ms_range(parameters, samplerate, start, end, error))
+	if (!ms_range(parameters, samplerate, sample_count(session), start,
+		end, error))
 		return QJsonValue();
 
 	if (parameters.contains("min_pulse_ns") &&
@@ -4945,7 +4948,8 @@ QJsonValue Commands::find_pattern(const QJsonObject &parameters,
 	const Session &session = *capture->session;
 	const double samplerate = session.get_samplerate();
 	uint64_t start = 0, end = 0, offset = 0, limit = 0;
-	if (!ms_range(parameters, samplerate, start, end, error) ||
+	if (!ms_range(parameters, samplerate, sample_count(session), start,
+		end, error) ||
 		!read_paging(parameters, 100, 10000, offset, limit, error))
 		return QJsonValue();
 
