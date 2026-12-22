@@ -2744,6 +2744,32 @@ BOOST_AUTO_TEST_CASE(LoadCsvAtItsSampleRate)
 		"than 0.", error.message.toStdString());
 }
 
+BOOST_AUTO_TEST_CASE(ClosingACaptureReleasesTheDevice)
+{
+	// Closing the last capture on a device closes the device, so that
+	// other programs can use the analyzer; an ended capture still open
+	// does not need it.
+	const int older = capture();
+	const int newer = capture();
+	BOOST_REQUIRE(device->is_open);
+	run("close_capture", {{"capture_id", newer}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(!device->is_open);
+	run("export_raw_data", {{"capture_id", older},
+		{"path", temp.path() + "/older.bin"}, {"format", "binary"}});
+	BOOST_CHECK_MESSAGE(!error.failed(), error.message.toStdString());
+	run("close_capture", {{"capture_id", older}});
+	BOOST_CHECK(!device->is_open);
+
+	// A session of the window on the device keeps it open.
+	const shared_ptr<pv::Session> window = host->create_session();
+	window->set_device(device);
+	BOOST_REQUIRE(device->is_open);
+	run("close_capture", {{"capture_id", capture()}});
+	BOOST_CHECK(device->is_open);
+	host->close_session(window);
+}
+
 BOOST_AUTO_TEST_CASE(StopKeepsTheEndOfAnEndedCapture)
 {
 	// Stopping a capture that has already ended changes nothing.

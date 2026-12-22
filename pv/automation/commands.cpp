@@ -2595,7 +2595,28 @@ QJsonValue Commands::close_capture(const QJsonObject &parameters,
 	session->stop_capture();
 	QCoreApplication::processEvents();
 	close_record(parameters.value("capture_id").toInt(), *capture, "client");
+	const shared_ptr<Device> device = session->device();
 	host_.close_session(session);
+
+	// A device stays open when its session closes, as in PulseView. Close
+	// it unless a session of the window or a running capture uses it, so
+	// that other programs can use the analyzer between captures; an ended
+	// capture holds its samples and needs it no more.
+	if (device && (device->kind() == backend::DeviceKind::Hardware)) {
+		bool in_use = false;
+		for (const shared_ptr<Session> &other : host_.all_sessions()) {
+			if (other->device() != device)
+				continue;
+			bool capture_session = false;
+			for (const auto &entry : captures_)
+				capture_session = capture_session || (entry.second.session == other);
+			if (!capture_session ||
+				(other->get_capture_state() != Session::Stopped))
+				in_use = true;
+		}
+		if (!in_use)
+			device->close();
+	}
 
 	return QJsonObject();
 }

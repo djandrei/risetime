@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. With version 2.15.6, a clean start (`-c`) opened an attached
+interface version is 2.16.0. Version 2.15.6 kept an analyzer open after its last capture was
+closed, so other programs could not use it until Risetime ended; `close_capture` now closes it
+unless a session of the window or a running capture uses it. With version 2.15.6, a clean start (`-c`) opened an attached
 analyzer in the window, which other programs then could not use. It had no `samplerate` in `load_capture`, so CSV
 files were read at 1 Hz. It answered an `export_raw_data` range past the end of
 the capture with `export_failed` "Can't save range without sample data"; it is now an
