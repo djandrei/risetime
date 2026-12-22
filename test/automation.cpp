@@ -641,7 +641,7 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 
 	endless = true;
 	result = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
-		{"buffer_mb", 1}});
+		{"buffer_mb", 100}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	id = result.value("capture_id").toInt();
 	result = run("wait_capture", {{"capture_id", id}, {"timeout_ms", 150}});
@@ -2602,6 +2602,57 @@ BOOST_AUTO_TEST_CASE(StopKeepsTheEndOfAnEndedCapture)
 	BOOST_CHECK(result.value("end_reason").toString() == "completed");
 	BOOST_CHECK(run("capture_status", {{"capture_id", id}})
 		.value("end_reason").toString() == "completed");
+}
+
+BOOST_AUTO_TEST_CASE(ManualCaptureKeepsEverythingUntilStopped)
+{
+	// A timed capture leaves its sample limit (8000) on the device; a
+	// manual capture after it records from its start until it is stopped,
+	// not the last 8000 samples.
+	run("close_capture", {{"capture_id", capture()}});
+	BOOST_REQUIRE_EQUAL(device->read_config(ConfigId::LimitSamples), 8000u);
+
+	endless = true;
+	const auto samples = [this](int id) {
+		return run("capture_status", {{"capture_id", id}}).value("samples")
+			.toDouble();
+	};
+	const auto wait_for = [&](int id, double count) {
+		QElapsedTimer clock;
+		clock.start();
+		while ((samples(id) < count) && (run("capture_status",
+			{{"capture_id", id}}).value("state").toString() == "running") &&
+			(clock.elapsed() < 5000))
+			QApplication::processEvents(QEventLoop::AllEvents, 10);
+	};
+
+	int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "manual"}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	wait_for(id, 80000);
+	BOOST_CHECK_GE(samples(id), 80000.0);
+	QJsonObject result = run("stop_capture", {{"capture_id", id}});
+	BOOST_CHECK(result.value("end_reason").toString() == "stopped_by_client");
+	BOOST_CHECK_GE(result.value("samples").toDouble(), 80000.0);
+	run("close_capture", {{"capture_id", id}});
+
+	// With buffer_mb, the capture ends when the buffer is full: 1 MB holds
+	// 1000000 samples of one byte.
+	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	// As for timed captures, wait_capture reports the full buffer as the
+	// capture's error.
+	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 5000}});
+	BOOST_CHECK_MESSAGE(error.message.contains("memory buffer limit"),
+		error.message.toStdString());
+	result = run("capture_status", {{"capture_id", id}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("state").toString() == "ended");
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 1000000.0);
+	BOOST_CHECK(result.value("end_reason").toString() == "out_of_memory");
+	run("close_capture", {{"capture_id", id}});
+	endless = false;
 }
 
 BOOST_AUTO_TEST_CASE(BusyDeviceIsRefused)
@@ -4975,7 +5026,7 @@ BOOST_AUTO_TEST_CASE(RescanAndScanProblems)
 		sink.feed_end();
 	};
 	const int id = run("start_capture", {{"device_id", device_id},
-		{"mode", "manual"}, {"buffer_mb", 1}}).value("capture_id").toInt();
+		{"mode", "manual"}, {"buffer_mb", 100}}).value("capture_id").toInt();
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	// The fake device clears its stop count when it starts running.
 	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 150}});

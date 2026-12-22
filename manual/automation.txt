@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.15.6. Version 2.15.5 told missing files and folders outside the token's
+interface version is 2.16.0. Version 2.15.6 kept only the last samples of a `manual` capture, as
+many as the sample limit an earlier capture had left on the device, and went on reporting it as
+running. Version 2.15.5 told missing files and folders outside the token's
 folder from existing ones (`load_failed` "does not exist" against `forbidden`). Version 2.15.4 called a burst of a clock periodic in a range where
 the idle time around it touched the range's ends (one SPI transfer in 10 ms), with a frequency and
 a duty cycle of the burst alone. Version 2.15.3 missed I²C, 1-Wire and CAN on a line that was low at
@@ -306,7 +308,9 @@ raw bytes of a decoder output. Returns `bytes` and `files`.
 |===
 
 A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs until
-`stop_capture` and needs a device that can capture without a sample limit. A `triggered` capture
+`stop_capture` and needs a device that can capture without a sample limit. It keeps every sample
+from its start; when its buffer is full (`buffer_mb`, 1000 MB if not given) it ends, with the
+`end_reason` `out_of_memory` and the error "The memory buffer limit was reached". A `triggered` capture
 needs `trigger`, which is either
 
 	{"type": "simple", "conditions": {"D0": "rising", "D1": "high"}}

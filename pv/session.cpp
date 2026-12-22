@@ -945,6 +945,11 @@ void Session::set_collect_mode(CollectMode mode)
 	collect_mode_ = mode;
 }
 
+void Session::set_until_stopped(bool enable)
+{
+	until_stopped_ = enable;
+}
+
 int Session::repeat_interval() const
 {
 	return repeat_interval_ms_;
@@ -1525,7 +1530,10 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 
 	const bool software_trigger = !file_device && !ignore_trigger_ &&
 		(trigger_setup_.kind >= TriggerSetupPulse);
-	const bool continuous = (mode == CollectLoop) || software_trigger;
+	const bool until_stopped = !file_device && until_stopped_ &&
+		(mode == CollectSingle) && !software_trigger;
+	const bool continuous = (mode == CollectLoop) || software_trigger ||
+		until_stopped;
 
 	unsigned int logic_bits = 0, analog_channels = 0;
 	for (const shared_ptr<Channel> &channel : device_->channels()) {
@@ -1559,7 +1567,16 @@ void Session::sample_thread_proc(function<void (const QString)> error_handler)
 				glitch_widths_[base->logic_bit_index()] = (uint64_t)std::llround(
 					base->glitch_filter_width() * cur_samplerate_);
 
-	if (continuous) {
+	if (until_stopped) {
+		// No ring buffer: everything from the start is kept, up to the
+		// memory limit.
+		if (!device_->set_continuous(true)) {
+			error_handler(tr("The device cannot capture without a sample "
+				"limit."));
+			return;
+		}
+		memory_limit_samples_ = memory_samples;
+	} else if (continuous) {
 		uint64_t capacity = memory_samples;
 		if (capacity == 0)
 			capacity = device_->config_can_get(ConfigId::LimitSamples) ?

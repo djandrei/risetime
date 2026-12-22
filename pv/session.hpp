@@ -224,6 +224,13 @@ public:
 	CollectMode collect_mode() const;
 	void set_collect_mode(CollectMode mode);
 
+	/**
+	 * A single capture on a hardware device records without the device's
+	 * sample limit, from its start until it is stopped or the memory limit
+	 * is reached. Used by automation's manual captures.
+	 */
+	void set_until_stopped(bool enable);
+
 	int repeat_interval() const;
 	void set_repeat_interval(int milliseconds);
 
@@ -363,6 +370,7 @@ private:
 	shared_ptr<pv::toolbars::MainBar> main_bar_;
 
 	CollectMode collect_mode_;
+	bool until_stopped_ = false;
 	int repeat_interval_ms_;
 	bool ignore_trigger_;
 	uint64_t loop_capacity_;

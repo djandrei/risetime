@@ -86,7 +86,7 @@ using pv::backend::Error;
 namespace pv {
 namespace automation {
 
-const char *const InterfaceVersion = "2.15.6";
+const char *const InterfaceVersion = "2.16.0";
 
 const char *const ErrorInvalidRequest = "invalid_request";
 const char *const ErrorDeviceMissing = "device_missing";
@@ -99,6 +99,8 @@ const char *const ErrorForbidden = "forbidden";
 static const int DefaultWaitTimeout = 30000;
 static const int TimedWaitMargin = 5000;
 static const int DecodeWaitTimeout = 120000;
+// The buffer of a manual capture started without buffer_mb.
+static const int ManualBufferMb = 1000;
 
 static const QStringList TableColumns =
 	{"sample", "time", "decoder", "row", "class", "value"};
@@ -211,7 +213,9 @@ const vector<Command>& Commands::commands()
 				"given.", {}}}},
 		{"start_capture", "Open a session on a device and start a capture.", {
 			{"device_id", "string", true, "Identifier from list_devices.", {}},
-			{"mode", "string", true, "manual: runs until stop_capture; "
+			{"mode", "string", true, "manual: keeps everything from the "
+				"start until stop_capture, or until the buffer (buffer_mb, "
+				"1000 MB if not given) is full; "
 				"timed: runs for duration_ms or sample_count; "
 				"triggered: waits for the trigger (a pulse trigger keeps "
 				"before_ms + after_ms of samples).",
@@ -1671,7 +1675,12 @@ bool Commands::configure_capture(Capture &capture,
 			return fail(error, ErrorDevice,
 				tr("The device cannot capture without a sample limit; "
 					"use mode timed."));
-		session.set_collect_mode(Session::CollectLoop);
+		// Everything from the start until stop_capture, up to buffer_mb;
+		// without it, a fixed buffer rather than whatever sample limit an
+		// earlier capture left on the device.
+		session.set_until_stopped(true);
+		if (!parameters.contains("buffer_mb"))
+			session.set_memory_limit(ManualBufferMb);
 		return true;
 	}
 
