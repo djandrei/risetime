@@ -2095,6 +2095,12 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 
 	run_capture(capture);
 
+	// created is when recording began, as the setup file records it, not
+	// when this record was made, before the device was opened.
+	if (session->acquisition_start_known())
+		capture.created = QDateTime::fromMSecsSinceEpoch(
+			session->acquisition_start_microseconds() / 1000, QTimeZone::UTC);
+
 	const double samplerate = configured_samplerate(*session);
 	QJsonObject result;
 	result["capture_id"] = id;

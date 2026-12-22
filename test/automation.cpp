@@ -2455,6 +2455,9 @@ BOOST_AUTO_TEST_CASE(LoadedCaptureTimes)
 	const QString expected = QDateTime::fromMSecsSinceEpoch(
 		recorded->acquisition_start_microseconds() / 1000, QTimeZone::UTC)
 		.toString(Qt::ISODateWithMs);
+	// The capture gives the same start as its file will.
+	BOOST_CHECK_MESSAGE(run("capture_status", {{"capture_id", id}})
+		.value("created").toString() == expected, expected.toStdString());
 	run("save_capture", {{"capture_id", id}, {"path", temp.path() + "/timed.sr"},
 		{"with_setup", true}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
