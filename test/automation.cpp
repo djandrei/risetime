@@ -2564,6 +2564,50 @@ BOOST_AUTO_TEST_CASE(PulseTriggerOnADeviceThatEndsAtOnce)
 	BOOST_CHECK(result.value("finished").toBool());
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 2000.0);
+	// The whole before_ms was recorded before the pulse: no note.
+	BOOST_CHECK(!result.contains("trigger_note"));
+	run("close_capture", {{"capture_id", id}});
+	device->end_on_stop = false;
+}
+
+BOOST_AUTO_TEST_CASE(EarlyPulseTriggerIsNoted)
+{
+	// D0 low for 100 µs from 150 µs; the trigger fires where the pulse
+	// ends, at 0.25 ms, before the 1 ms of before_ms has been recorded:
+	// 0.25 ms is kept before it, and the results say so.
+	device->end_on_stop = true;
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		vector<uint8_t> block(3000, 0xff);
+		for (int i = 150; i < 250; i++)
+			block[i] = 0xfe;
+		sink.feed_logic(block.data(), block.size(), 1);
+		if (device->stop_count == 0)
+			sink.feed_end();
+	};
+
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "triggered"}, {"buffer_mb", 1},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"channel", "D0"},
+			{"polarity", "low"}, {"min_us", 50}, {"before_ms", 1},
+			{"after_ms", 1}})}}).value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	QJsonObject result = run("wait_capture", {{"capture_id", id},
+		{"timeout_ms", 10000}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
+	BOOST_CHECK_CLOSE(result.value("trigger_time_ms").toDouble(), 0.25, 1e-6);
+	const QString note = "The trigger fired 0.25 ms after the capture started, "
+		"so 0.25 ms were kept before it, not before_ms 1.";
+	BOOST_CHECK_MESSAGE(result.value("trigger_note").toString() == note,
+		result.value("trigger_note").toString().toStdString());
+	result = run("capture_status", {{"capture_id", id}});
+	BOOST_CHECK(result.value("trigger_note").toString() == note);
+	const QString summary = run("summarize_capture", {{"capture_id", id}})
+		.value("text").toString();
+	BOOST_CHECK_MESSAGE(summary.contains("Trigger: fired at 0.25 ms. " + note),
+		summary.toStdString());
 	run("close_capture", {{"capture_id", id}});
 	device->end_on_stop = false;
 }

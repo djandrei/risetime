@@ -256,7 +256,8 @@ const vector<Command>& Commands::commands()
 			"triggered until its trigger has fired. Returns finished, "
 			"samples, state, end_reason, requested_samples, "
 			"progress_percent while it still runs (not while armed), for mode "
-			"triggered trigger_state and trigger_time_ms, and with a "
+			"triggered trigger_state, trigger_time_ms and trigger_note "
+			"(as capture_status gives them), and with a "
 			"save_path saved_path or save_error; samples as capture_status "
 			"describes it. Many clients "
 			"cancel tool calls after about 60 s: wait in steps of at most "
@@ -280,7 +281,8 @@ const vector<Command>& Commands::commands()
 			"trigger_state (armed while waiting, then triggered, or "
 			"not_triggered if it ended without firing; no progress while "
 			"armed) and trigger_time_ms, where the trigger lies in the kept "
-			"samples. While a pulse trigger is armed, samples is how full "
+			"samples; trigger_note when a pulse trigger fired before "
+			"before_ms had been recorded, so less was kept before it. While a pulse trigger is armed, samples is how full "
 			"its pre-trigger buffer is (at most requested_samples); when it "
 			"fires, samples drops to the samples kept, and while triggered "
 			"counts the samples kept so far; if it ends without firing, "
@@ -1149,6 +1151,23 @@ QString Commands::end_reason(const Capture &capture) const
 	return "completed";
 }
 
+/**
+ * A note for a pulse trigger that fired before before_ms had been recorded:
+ * it keeps less before the trigger than was asked for. Empty otherwise.
+ */
+static QString trigger_note(Session &session, double trigger_ms)
+{
+	const TriggerSetup &setup = session.trigger_setup();
+	const double samplerate = session.get_samplerate();
+	if ((trigger_ms < 0) || (setup.kind != TriggerSetupPulse) || (samplerate <= 0) ||
+		(trigger_ms >= setup.software_before_ms - 500.0 / samplerate))
+		return QString();
+	return QString("The trigger fired %1 ms after the capture started, so "
+		"%1 ms were kept before it, not before_ms %2.")
+		.arg(QString::number(trigger_ms, 'g', 4))
+		.arg(setup.software_before_ms);
+}
+
 bool Commands::trigger_progress(const Capture &capture, QString &trigger_state,
 	double &trigger_ms, uint64_t &expected, uint64_t &done) const
 {
@@ -1291,6 +1310,9 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		result["trigger_state"] = trigger_state;
 		result["trigger_time_ms"] = (trigger_ms >= 0) ?
 			QJsonValue(trigger_ms) : QJsonValue();
+		const QString note = trigger_note(*capture.session, trigger_ms);
+		if (!note.isEmpty())
+			result["trigger_note"] = note;
 		result.remove("progress_percent");
 		// The buffer is sized in whole megabytes, so it can hold more than
 		// the samples it will keep while it waits.
@@ -2149,6 +2171,9 @@ QJsonValue Commands::wait_capture(const QJsonObject &parameters,
 		result["trigger_state"] = trigger_state;
 		result["trigger_time_ms"] = (trigger_ms >= 0) ?
 			QJsonValue(trigger_ms) : QJsonValue();
+		const QString note = trigger_note(*snapshot.session, trigger_ms);
+		if (!note.isEmpty())
+			result["trigger_note"] = note;
 		// No progress while armed; once triggered, the samples kept so far.
 		result.remove("progress_percent");
 		if ((trigger_state == "armed") && (snapshot.requested_samples > 0))
@@ -4746,6 +4771,8 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		if (info.value("trigger_time_ms").isDouble())
 			trigger += QString(" at %1 ms").arg(
 				rounded(info.value("trigger_time_ms").toDouble()));
+		if (info.contains("trigger_note"))
+			trigger += ". " + info.value("trigger_note").toString();
 		header << trigger;
 	}
 	if (info.contains("error"))
