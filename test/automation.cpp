@@ -2316,7 +2316,9 @@ BOOST_AUTO_TEST_CASE(CaptureOwnerAndMemory)
 	run("start_capture", {{"device_id", device_id}, {"mode", "timed"},
 		{"sample_count", 1e15}});
 	BOOST_CHECK(error.error_class == ErrorOutOfMemory);
-	BOOST_CHECK(error.message.contains("MB"));
+	// 10^15 samples of one byte, in MB of 1000000 bytes as buffer_mb counts.
+	BOOST_CHECK_MESSAGE(error.message.startsWith("The capture needs about "
+		"1000000000 MB, but "), error.message.toStdString());
 	BOOST_CHECK(host->sessions.empty());
 }
 
@@ -2846,9 +2848,10 @@ BOOST_AUTO_TEST_CASE(ManualCaptureKeepsEverythingUntilStopped)
 		{"mode", "manual"}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
 	int id = started.value("capture_id").toInt();
-	// The memory check counts the default buffer of 1000 MB.
+	// The memory check counts the default buffer of 1000 MB, in MB of
+	// 1000000 bytes as the buffer does.
 	BOOST_CHECK_EQUAL(started.value("estimated_memory_bytes").toDouble(),
-		1000.0 * 1024 * 1024);
+		1e9);
 	wait_for(id, 80000);
 	BOOST_CHECK_GE(samples(id), 80000.0);
 	QJsonObject result = run("stop_capture", {{"capture_id", id}});
@@ -2857,10 +2860,12 @@ BOOST_AUTO_TEST_CASE(ManualCaptureKeepsEverythingUntilStopped)
 	run("close_capture", {{"capture_id", id}});
 
 	// With buffer_mb, the capture ends when the buffer is full: 1 MB holds
-	// 1000000 samples of one byte.
-	id = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
-		{"buffer_mb", 1}}).value("capture_id").toInt();
+	// 1000000 samples of one byte, which the memory check counts.
+	started = run("start_capture", {{"device_id", device_id}, {"mode", "manual"},
+		{"buffer_mb", 1}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	id = started.value("capture_id").toInt();
+	BOOST_CHECK_EQUAL(started.value("estimated_memory_bytes").toDouble(), 1e6);
 	// As for timed captures, wait_capture reports the full buffer as the
 	// capture's error.
 	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 5000}});

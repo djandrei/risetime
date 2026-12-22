@@ -2067,11 +2067,12 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	}
 	const uint64_t bytes_per_sample = ((logic_channels + 7) / 8) +
 		analog_channels * sizeof(float);
-	// buffer_mb, or the default buffer of a manual capture without it.
+	// buffer_mb, or the default buffer of a manual capture without it; in
+	// MB of 1000000 bytes, as the session sizes the buffer.
 	const int buffer_mb = parameters.contains("buffer_mb") ?
 		parameters.value("buffer_mb").toInt() :
 		((parameters.value("mode").toString() == "manual") ? ManualBufferMb : 0);
-	const uint64_t buffer = (uint64_t)buffer_mb * 1024 * 1024;
+	const uint64_t buffer = (uint64_t)buffer_mb * 1000000;
 	uint64_t estimate = prepared.requested_samples ?
 		prepared.requested_samples * bytes_per_sample : buffer;
 	// A software trigger fills its whole buffer while it waits.
@@ -2083,7 +2084,7 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 		host_.close_session(session);
 		fail(error, ErrorOutOfMemory, tr("The capture needs about %1 MB, but "
 			"the system reports only %2 MB available.")
-			.arg(estimate / (1024 * 1024)).arg(available / (1024 * 1024)));
+			.arg(estimate / 1000000).arg(available / 1000000));
 		return QJsonValue();
 	}
 

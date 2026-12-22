@@ -16,7 +16,8 @@ interface version is 2.16.0. Version 2.15.6 kept an analyzer open after its last
 closed, so other programs could not use it until Risetime ended; `close_capture` now closes it
 unless a session of the window or a running capture uses it. Its `analyze_channels`, `detect_protocols`, `measure` and `find_pattern`
 answered a range past the end of the capture with empty results, and its memory check let a `manual` capture without `buffer_mb` start
-without counting the 1000 MB buffer. Its summaries guessed a UART on SPI data and 1-Wire lines,
+without counting the 1000 MB buffer and counted megabytes of 1048576 bytes where the buffer
+counts 1000000. Its summaries guessed a UART on SPI data and 1-Wire lines,
 whose pulses fit one, until `detect_protocols` had run. With version 2.15.6, a clean start (`-c`) opened an attached
 analyzer in the window, which other programs then could not use. It had no `samplerate` in `load_capture`, so CSV
 files were read at 1 Hz. It answered an `export_raw_data` range past the end of
@@ -352,7 +353,8 @@ A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs
 from its start; when its buffer is full (`buffer_mb`, 1000 MB if not given) it ends, with the
 `end_reason` `out_of_memory` and the error "The memory buffer limit was reached". Before it
 starts, the buffer is checked against the memory the system has available, as the samples of a
-`timed` capture are. A `triggered` capture
+`timed` capture are; `buffer_mb` and the memory check count megabytes of 1000000 bytes. A
+`triggered` capture
 needs `trigger`, which is either
 
 	{"type": "simple", "conditions": {"D0": "rising", "D1": "high"}}
