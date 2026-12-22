@@ -271,8 +271,11 @@ void FakeDevice::run()
 void FakeDevice::stop()
 {
 	stop_count++;
-	if (end_on_stop && sink_)
+	if (end_on_stop && sink_) {
+		if (before_end)
+			before_end();
 		sink_->feed_end();
+	}
 }
 
 bool FakeDevice::is_valid() const

@@ -144,6 +144,8 @@ public:
 	/// stop() ends the data at once, on the calling thread, as libsigrok's
 	/// demo device does when stopped from its own data feed.
 	bool end_on_stop;
+	/// Called by stop() with end_on_stop, just before it ends the data.
+	std::function<void ()> before_end;
 	std::function<void (backend::DataSink&)> script;
 
 private:

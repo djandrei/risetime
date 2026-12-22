@@ -56,6 +56,7 @@
 
 #include <pv/application.hpp>
 #include <pv/data/logic.hpp>
+#include <pv/data/logicsegment.hpp>
 #include <pv/data/terminaltext.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/mainwindow.hpp>
@@ -2526,6 +2527,55 @@ BOOST_AUTO_TEST_CASE(PulseTriggerOnADeviceThatEndsAtOnce)
 	BOOST_CHECK(result.value("trigger_state").toString() == "triggered");
 	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 2000.0);
 	run("close_capture", {{"capture_id", id}});
+	device->end_on_stop = false;
+}
+
+BOOST_AUTO_TEST_CASE(BufferLimitOnADeviceThatEndsAtOnce)
+{
+	// A timed capture of 2 400 000 samples in a buffer of 1 MB, which holds
+	// 1 000 000 samples of one byte. The second block of 600 000 crosses the
+	// limit, so the session stops the device; this
+	// device ends its data inside stop(), as libsigrok's demo does. The
+	// last 400 000 samples must be in the segment before it is complete,
+	// or decoders, which stop at the end of a complete segment, miss them.
+	device->end_on_stop = true;
+	uint64_t samples_at_end = 0;
+	bool complete_at_end = true;
+	device->before_end = [&]() {
+		const auto &segments = host->sessions.back()->signalbases().front()
+			->logic_data()->logic_segments();
+		if (!segments.empty()) {
+			samples_at_end = segments.front()->get_sample_count();
+			complete_at_end = segments.front()->is_complete();
+		}
+	};
+	device->script = [&](DataSink &sink) {
+		sink.feed_header();
+		sink.feed_samplerate(1000000);
+		const vector<uint8_t> block(600000, 0x55);
+		for (int i = 0; (i < 4) && (device->stop_count == 0); i++)
+			sink.feed_logic(block.data(), block.size(), 1);
+		if (device->stop_count == 0)
+			sink.feed_end();
+	};
+
+	const int id = run("start_capture", {{"device_id", device_id},
+		{"mode", "timed"}, {"sample_count", 2400000}, {"buffer_mb", 1}})
+		.value("capture_id").toInt();
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	// The capture ends with the error that says the buffer was full.
+	run("wait_capture", {{"capture_id", id}, {"timeout_ms", 10000}});
+	BOOST_CHECK_MESSAGE(error.message.contains("memory buffer limit"),
+		error.message.toStdString());
+	const QJsonObject result = run("capture_status", {{"capture_id", id}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("state").toString() != "running");
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 1000000.0);
+	BOOST_CHECK_EQUAL(device->stop_count, 1);
+	BOOST_CHECK_EQUAL(samples_at_end, 1000000u);
+	BOOST_CHECK(!complete_at_end);
+	run("close_capture", {{"capture_id", id}});
+	device->before_end = nullptr;
 	device->end_on_stop = false;
 }
 

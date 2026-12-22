@@ -2372,16 +2372,24 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 	const uint64_t first_sample = segment->get_sample_count();
 	uint64_t sample_count = data_size / unit_size;
 
+	// At the buffer limit the device is stopped, but only after the
+	// samples that still fit are stored: a device that ends its data inside
+	// stop() would otherwise complete the segment without them, and
+	// decoders stop at the end of a complete segment.
+	bool limit_stop = false;
 	if (memory_limit_samples_ &&
 		(first_sample + sample_count >= memory_limit_samples_)) {
 		sample_count = (memory_limit_samples_ > first_sample) ?
 			(memory_limit_samples_ - first_sample) : 0;
 		if (!memory_limit_reached_) {
 			memory_limit_reached_ = true;
-			device_->stop();
+			limit_stop = true;
 		}
-		if (sample_count == 0)
+		if (sample_count == 0) {
+			if (limit_stop)
+				device_->stop();
 			return;
+		}
 	}
 
 	// Once a software trigger has fired, nothing past the samples it keeps
@@ -2418,6 +2426,9 @@ void Session::append_logic(const uint8_t *data, size_t data_size,
 
 	segment_sample_count_[highest_segment_id_] =
 		max(segment_sample_count_[highest_segment_id_], segment->get_sample_count());
+
+	if (limit_stop)
+		device_->stop();
 
 	data_received();
 }
