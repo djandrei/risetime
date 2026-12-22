@@ -1,3 +1,13 @@
+Risetime 0.1.3 (unreleased)
+---------------------------
+
+ * A closed session no longer leaves its tab window and widgets behind, so
+   a long-running automation server no longer gathers them, one per closed
+   capture.
+ * After close_capture the automation server gives the freed memory back to
+   the system; before, it stayed at the memory of its largest captures
+   (about 900 MB after a day of agent use).
+
 Risetime 0.1.2 (2026-12-22)
 ---------------------------
 

@@ -23,6 +23,10 @@
 #include <numeric>
 #include <set>
 
+#ifdef __GLIBC__
+#include <malloc.h>
+#endif
+
 #include <QCoreApplication>
 #include <QDir>
 #include <QElapsedTimer>
@@ -2621,6 +2625,14 @@ QJsonValue Commands::close_capture(const QJsonObject &parameters,
 		if (!in_use)
 			device->close();
 	}
+
+#ifdef __GLIBC__
+	// The closed session is freed when this command returns, with the
+	// last reference to it. glibc keeps freed memory for reuse instead of
+	// giving it back, so a long-running server stayed at the memory of
+	// its largest captures; give it back once the session is gone.
+	QTimer::singleShot(0, []() { malloc_trim(0); });
+#endif
 
 	return QJsonObject();
 }
