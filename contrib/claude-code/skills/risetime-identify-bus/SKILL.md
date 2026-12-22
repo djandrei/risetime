@@ -18,7 +18,10 @@ description: Find out which buses run on the channels of a Risetime capture - UA
    summary's protocols line says which channels and window the last detection covered.
 4. For the best candidates, `add_decoder` with their `add_decoder` arguments, then
    `get_decoder_rows` (or `get_decoder_text` for a UART) to show what the bus carries: device
-   addresses, commands, data.
+   addresses, commands, data. Pass `rows` to `get_decoder_rows`, the `description` of the
+   rows you want from the decoder's `annotation_rows` in `list_decoders` (with `filter` set
+   to the decoder), so that only the rows that carry the content come back, for example
+   I²C's "Address/Data" rather than every bit; unknown names are refused.
 5. When nothing is found, `analyze_channels` shows each channel's activity; `list_decoders`
    lists every decoder with its channels and options, for protocols detection does not cover.
    Say which channels were idle: a bus may not have been active during the capture.

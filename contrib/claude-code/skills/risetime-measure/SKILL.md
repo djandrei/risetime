@@ -16,7 +16,8 @@ description: Measure a signal in a Risetime capture - frequency, period, duty cy
    - with `reference_channel`, `delay_from_reference_us`: skew, setup and hold times; set
      `reference_edge` to `rising` or `falling` to measure from one edge of the reference only,
      such as the clock edge that samples the data or the falling edge of a chip select;
-   - for analog channels `min`, `max`, `peak_to_peak`, `mean`, `rms` and `frequency_hz`.
+   - for analog channels `min`, `max`, `peak_to_peak`, `mean` and `rms`, and `periodic`:
+     only a periodic analog signal has `frequency_hz` and `period_us`, null otherwise.
 3. Limit the range with `start_ms` and `end_ms` to measure one burst or one phase.
 4. `find_pattern` finds the moments to look at, for example where a chip select falls while a
    clock is high; measure around them.
