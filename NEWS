@@ -7,6 +7,10 @@ Risetime 0.1.3 (unreleased)
  * After close_capture the automation server gives the freed memory back to
    the system; before, it stayed at the memory of its largest captures
    (about 900 MB after a day of agent use).
+ * Risetime builds with Qt 6.4 again, the Qt of Ubuntu 24.04, where the
+   AppImage is built; 0.1.1 and 0.1.2 did not, so they have no AppImage.
+   The AppImage workflow also installs Qt WebSockets, which Qt 6.4's
+   HttpServer needs.
 
 Risetime 0.1.2 (2026-12-22)
 ---------------------------

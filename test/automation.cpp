@@ -2456,7 +2456,7 @@ BOOST_AUTO_TEST_CASE(LoadedCaptureTimes)
 	const shared_ptr<pv::Session> recorded = host->sessions.back();
 	BOOST_REQUIRE(recorded->acquisition_start_known());
 	const QString expected = QDateTime::fromMSecsSinceEpoch(
-		recorded->acquisition_start_microseconds() / 1000, QTimeZone::UTC)
+		recorded->acquisition_start_microseconds() / 1000).toUTC()
 		.toString(Qt::ISODateWithMs);
 	// The capture gives the same start as its file will.
 	BOOST_CHECK_MESSAGE(run("capture_status", {{"capture_id", id}})
@@ -3017,9 +3017,11 @@ BOOST_AUTO_TEST_CASE(WindowDeletesClosedSessionWidgets)
 	const int windows_before = window.findChildren<QMainWindow*>().size();
 
 	shared_ptr<pv::Session> session = window.add_session();
+	// The slot is declared as on_show_subwindow(Session*, int); Qt before
+	// 6.5 matches arguments by that type name, not by type.
 	BOOST_REQUIRE(QMetaObject::invokeMethod(&window, "on_show_subwindow",
-		Q_ARG(pv::Session*, session.get()),
-		Q_ARG(int, (int)pv::subwindows::SubWindowTypeMeasure)));
+		QArgument<pv::Session*>("Session*", session.get()),
+		QArgument<int>("int", (int)pv::subwindows::SubWindowTypeMeasure)));
 	BOOST_REQUIRE_EQUAL(window.findChildren<
 		pv::subwindows::measure::SubWindow*>().size(), 1);
 	BOOST_REQUIRE_GT(window.findChildren<QMainWindow*>().size(), windows_before);

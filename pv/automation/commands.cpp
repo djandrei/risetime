@@ -1389,7 +1389,7 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		// setup file holds it.
 		result["created"] = session.acquisition_start_known() ?
 			QJsonValue(QDateTime::fromMSecsSinceEpoch(
-				session.acquisition_start_microseconds() / 1000, QTimeZone::UTC)
+				session.acquisition_start_microseconds() / 1000).toUTC()
 				.toString(Qt::ISODateWithMs)) : QJsonValue();
 		result["loaded_at"] = capture.created.toString(Qt::ISODateWithMs);
 	} else
@@ -1956,7 +1956,8 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 				holder = tr("capture %1").arg(entry.first);
 		fail(error, ErrorDevice, tr("device_id: the device %1 is in use by %2, "
 			"which is still capturing; wait for it to end or stop it, then "
-			"try again.").arg(device->full_name(), holder));
+			"try again.").arg(QString::fromStdString(device->full_name()),
+			holder));
 		return QJsonValue();
 	}
 
@@ -2107,7 +2108,7 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	// when this record was made, before the device was opened.
 	if (session->acquisition_start_known())
 		capture.created = QDateTime::fromMSecsSinceEpoch(
-			session->acquisition_start_microseconds() / 1000, QTimeZone::UTC);
+			session->acquisition_start_microseconds() / 1000).toUTC();
 
 	const double samplerate = configured_samplerate(*session);
 	QJsonObject result;
