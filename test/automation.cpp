@@ -60,6 +60,7 @@
 #include <pv/data/terminaltext.hpp>
 #include <pv/devicemanager.hpp>
 #include <pv/mainwindow.hpp>
+#include <pv/subwindows/measure/subwindow.hpp>
 #include <pv/views/terminal/view.hpp>
 #include <pv/views/trace/view.hpp>
 #include <pv/session.hpp>
@@ -3001,6 +3002,33 @@ BOOST_AUTO_TEST_CASE(AutomationOfferBar)
 
 	QSettings().remove(AutomationOffer::DismissedKey);
 	BOOST_CHECK(tokens->set_enabled(token_id, true));
+}
+
+BOOST_AUTO_TEST_CASE(WindowDeletesClosedSessionWidgets)
+{
+	// Removing a session deletes its tab's window, with a subwindow that
+	// is open in it, so that closed captures leave no widgets behind.
+	pv::MainWindow window(*manager);
+	const auto settle = []() {
+		QCoreApplication::sendPostedEvents(nullptr, QEvent::DeferredDelete);
+		QApplication::processEvents();
+	};
+	settle();
+	const int windows_before = window.findChildren<QMainWindow*>().size();
+
+	shared_ptr<pv::Session> session = window.add_session();
+	BOOST_REQUIRE(QMetaObject::invokeMethod(&window, "on_show_subwindow",
+		Q_ARG(pv::Session*, session.get()),
+		Q_ARG(int, (int)pv::subwindows::SubWindowTypeMeasure)));
+	BOOST_REQUIRE_EQUAL(window.findChildren<
+		pv::subwindows::measure::SubWindow*>().size(), 1);
+	BOOST_REQUIRE_GT(window.findChildren<QMainWindow*>().size(), windows_before);
+
+	window.remove_session(session);
+	session.reset();
+	settle();
+	BOOST_CHECK_EQUAL(window.findChildren<QMainWindow*>().size(), windows_before);
+	BOOST_CHECK(window.findChildren<pv::subwindows::measure::SubWindow*>().isEmpty());
 }
 
 BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)

@@ -445,8 +445,22 @@ void MainWindow::remove_session(shared_ptr<Session> session)
 	for (const shared_ptr<views::ViewBase>& view : session->views())
 		remove_view(view);
 
+	// The session's subwindows: dropping them here deletes them while the
+	// window they lie in still exists, so that deleting the window below
+	// does not delete them a second time.
+	for (auto entry = sub_windows_.begin(); entry != sub_windows_.end();) {
+		if (&entry->second->session() == session.get()) {
+			sub_window_types_.erase(entry->first);
+			entry = sub_windows_.erase(entry);
+		} else
+			++entry;
+	}
+
+	// removeTab() does not delete the tab's window; without this, every
+	// closed session left its window and widgets behind.
 	QMainWindow *window = session_windows_.at(session);
 	session_selector_.removeTab(session_selector_.indexOf(window));
+	window->deleteLater();
 
 	session_windows_.erase(session);
 
