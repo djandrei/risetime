@@ -5098,6 +5098,45 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 					uart_channels << channel.toString();
 		}
 	}
+	// Channels that the I2C, SPI, 1-Wire and CAN detectors find a bus on,
+	// without decoding: a UART guess by pulse widths alone is not made
+	// there, as detect_protocols leaves out UART candidates on such lines.
+	QStringList bus_channels;
+	{
+		vector<data::protocoldetect::ChannelEdges> lines;
+		uint64_t common_end = std::numeric_limits<uint64_t>::max();
+		for (const shared_ptr<data::SignalBase> &base : session.signalbases()) {
+			if (!base->enabled() || (base->type() != data::SignalBase::LogicChannel))
+				continue;
+			const shared_ptr<data::Logic> logic = base->logic_data();
+			if (!logic || logic->logic_segments().empty())
+				continue;
+			const data::logicanalysis::EdgeList list =
+				data::logicanalysis::edge_list(*logic->logic_segments().front(),
+					base->logic_bit_index(), 0,
+					std::numeric_limits<uint64_t>::max(), MaxPulses);
+			if (!list.valid)
+				continue;
+			data::protocoldetect::ChannelEdges line;
+			line.name = base->name();
+			line.initial = list.initial_level;
+			line.edges = list.edges;
+			line.start = list.start;
+			line.end = list.end;
+			common_end = std::min(common_end, line.end);
+			lines.push_back(line);
+		}
+		// One range for all, as in detect_protocols.
+		for (data::protocoldetect::ChannelEdges &line : lines) {
+			line.edges.erase(std::lower_bound(line.edges.begin(),
+				line.edges.end(), common_end), line.edges.end());
+			line.end = common_end;
+		}
+		for (const data::protocoldetect::Candidate &candidate :
+			data::protocoldetect::detect_all(lines, samplerate))
+			for (const auto &entry : candidate.channels)
+				bus_channels << entry.second;
+	}
 	// Volts to 4 significant digits; rounding noise around zero, below a
 	// millionth of the swing, as 0.
 	const auto volts = [](double value, double swing) {
@@ -5145,8 +5184,9 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		QString line = QString("%1: %2, idle %3").arg(base->name(),
 			counted(edges, "edge"), activity.value("idle_level").toString());
 		const QJsonObject guess = activity.value("uart_guess").toObject();
-		const bool uart_rejected = verified_channels.contains(base->name()) &&
-			!uart_channels.contains(base->name());
+		const bool uart_rejected = (verified_channels.contains(base->name()) &&
+			!uart_channels.contains(base->name())) ||
+			bus_channels.contains(base->name());
 		if (periodic_timing(measured))
 			line += QString(", periodic at %1 Hz, duty %2 %").arg(
 				rounded(measured.value("frequency_hz").toDouble()),

@@ -4004,6 +4004,12 @@ BOOST_AUTO_TEST_CASE(SPIDataIsNotUART)
 	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
 	run("wait_capture", {{"capture_id", id}});
 
+	// The summary makes no UART guess on the SPI lines either.
+	const QString summary = run("summarize_capture", {{"capture_id", id}})
+		.value("text").toString();
+	BOOST_TEST_MESSAGE(summary.toStdString());
+	BOOST_CHECK(!summary.contains("UART"));
+
 	for (const bool verify : {false, true}) {
 		const QJsonObject result = run("detect_protocols", {{"capture_id", id},
 			{"verify", verify}});
@@ -4110,7 +4116,11 @@ BOOST_AUTO_TEST_CASE(SummaryChannelLines)
 		.value("text").toString();
 	BOOST_TEST_MESSAGE(text.toStdString());
 	BOOST_CHECK(line_of(text, "D0").contains("looks like a UART at 115200 baud"));
-	BOOST_REQUIRE(line_of(text, "D1").contains("looks like a UART"));
+	// D1 is a 1-Wire line, whose pulses also fit a UART: the 1-Wire detector
+	// finds it, so the summary makes no UART guess there even before
+	// detect_protocols ran.
+	BOOST_CHECK_MESSAGE(!line_of(text, "D1").contains("UART"),
+		line_of(text, "D1").toStdString());
 	// A duty below 100 % is not rounded to 100.
 	BOOST_CHECK_MESSAGE(line_of(text, "D2").contains("periodic at 12000 Hz, duty 99.7 %"),
 		line_of(text, "D2").toStdString());

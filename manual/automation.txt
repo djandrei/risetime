@@ -14,7 +14,8 @@ Every request needs an automation token. The server is part of every build unles
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
 interface version is 2.16.0. Version 2.15.6 kept an analyzer open after its last capture was
 closed, so other programs could not use it until Risetime ended; `close_capture` now closes it
-unless a session of the window or a running capture uses it. With version 2.15.6, a clean start (`-c`) opened an attached
+unless a session of the window or a running capture uses it. Its summaries guessed a UART on SPI data and 1-Wire lines,
+whose pulses fit one, until `detect_protocols` had run. With version 2.15.6, a clean start (`-c`) opened an attached
 analyzer in the window, which other programs then could not use. It had no `samplerate` in `load_capture`, so CSV
 files were read at 1 Hz. It answered an `export_raw_data` range past the end of
 the capture with `export_failed` "Can't save range without sample data"; it is now an
@@ -324,6 +325,9 @@ in `rows` and `classes`.
 |`find_pattern`|`capture_id`, `conditions`; [`start_ms`, `end_ms`, `limit`]. Returns
 `matches` (`sample`, `time_ms`) and `total`.
 |`summarize_capture`|`capture_id`; [`max_chars`]. Returns `text`, `data` and `shortened`.
+A channel line guesses a UART by pulse widths ("looks like a UART"), but not on a line where
+the I²C, SPI, 1-Wire or CAN detectors of `detect_protocols` find a bus, nor where a verified
+detection over the whole capture found no UART.
 |`show_terminal`|`capture_id`; [`decoder_id`]. Opens or raises the capture's Terminal View.
 Returns `shown`.
 |`export_raw_data`|`capture_id`, `path`, `format`; [`start_ms`, `end_ms`, `downsample_ratio`,
