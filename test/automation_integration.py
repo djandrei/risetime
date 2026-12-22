@@ -358,6 +358,22 @@ def scenario(client, directory, label):
         assert len(csv_lines) == (1001 if n == 0 else 201), len(csv_lines)
     client.call('save_capture', capture_id=mixed,
                 path=os.path.join(directory, label + '-mixed.sr'))
+
+    # A decoder added to a capture after a newer capture on the same device
+    # keeps the capture's channels (opening the device for the newer one
+    # gave its channels new objects, and the older capture got a second
+    # set, the analog ones without data).
+    newer = client.call('start_capture', device_id=demo[0]['id'],
+                        mode='timed', samplerate=1000000,
+                        sample_count=1000)['capture_id']
+    client.call('wait_capture', capture_id=newer)
+    client.call('close_capture', capture_id=newer)
+    client.call('add_decoder', capture_id=mixed, decoder='uart',
+                channels={'rx': 'D0'})
+    names = client.call('capture_status', capture_id=mixed)['channels']
+    assert names == ['D0', 'D1', 'A0', 'A1'], names
+    client.call('save_capture', capture_id=mixed,
+                path=os.path.join(directory, label + '-mixed-2.sr'))
     client.call('close_capture', capture_id=mixed)
 
     return raw, lines

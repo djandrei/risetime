@@ -577,7 +577,9 @@ void HardwareDevice::open()
 
 	device_open_ = true;
 
-	reset_channels();
+	// The channel wrappers are kept: the libsigrok device and its channels
+	// stay the same across opens, and sessions that recorded with this
+	// device earlier find their signals by these objects.
 
 	session_ = backend_->context()->create_session();
 	session_->add_device(device_);
