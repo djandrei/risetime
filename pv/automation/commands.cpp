@@ -769,6 +769,7 @@ bool Commands::resolve_path(const QString &path, PathUse use, bool overwrite,
 			return fail(error, ErrorForbidden, tr("path: the folder of the token "
 				"\"%1\" (%2) does not exist.").arg(caller_.name, caller_.folder));
 		absolute = QDir(folder).absoluteFilePath(path);
+
 	}
 
 	const QFileInfo info(absolute);
@@ -2321,6 +2322,42 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 	return result;
 }
 
+/// Puts a line of column names in a CSV file that libsigrok wrote with
+/// label=off, after its leading ";" comment lines. The columns are the
+/// device's enabled channels, in its order, as libsigrok writes them.
+static bool add_csv_header(Session &session, const QString &path,
+	CommandError &error)
+{
+	QStringList names;
+	for (const shared_ptr<backend::Channel> &channel :
+		session.device()->channels())
+		if (channel->enabled())
+			names << QString::fromStdString(channel->name());
+
+	QFile in(path);
+	QFile out(path + ".header");
+	if (!in.open(QIODevice::ReadOnly) ||
+		!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+		return fail(error, ErrorExportFailed, Commands::tr("The column "
+			"names could not be added to %1.").arg(path));
+
+	while (!in.atEnd() && in.peek(1) == ";")
+		out.write(in.readLine());
+	out.write((names.join(",") + "\n").toUtf8());
+	while (!in.atEnd())
+		out.write(in.read(1 << 20));
+
+	const bool written = (out.error() == QFileDevice::NoError);
+	in.close();
+	out.close();
+	if (!written || !QFile::remove(path) || !out.rename(path)) {
+		QFile::remove(path + ".header");
+		return fail(error, ErrorExportFailed, Commands::tr("The column "
+			"names could not be added to %1.").arg(path));
+	}
+	return true;
+}
+
 static bool store(Session &session, DeviceManager &device_manager,
 	const QString &path, const QString &format_name,
 	std::pair<uint64_t, uint64_t> range, uint64_t decimation,
@@ -2343,10 +2380,13 @@ static bool store(Session &session, DeviceManager &device_manager,
 			Commands::tr("The capture is still running."));
 
 	// The CSV module heads its columns with units ("logic") by default; the
-	// channel names tell an agent which column is which.
+	// channel names tell an agent which column is which. They are added
+	// afterwards: with label=channel, libsigrok 0.5.2 frees the names of
+	// analog channels after writing, and the next export or save of the
+	// capture frees them again (a double free).
 	map<string, Glib::VariantBase> options;
 	if (format_name == "csv")
-		options = format->parse_options({"label=channel"});
+		options = format->parse_options({"label=off"});
 
 	StoreSession store_session(path.toStdString(), format, options, range,
 		session);
@@ -2360,6 +2400,9 @@ static bool store(Session &session, DeviceManager &device_manager,
 
 	if (!store_session.error().isEmpty())
 		return fail(error, ErrorExportFailed, store_session.error());
+
+	if ((format_name == "csv") && !add_csv_header(session, path, error))
+		return false;
 
 	files.append(path);
 	if (!store_session.setup_file_name().isEmpty())

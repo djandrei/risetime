@@ -341,6 +341,25 @@ def scenario(client, directory, label):
     with open(raw, 'rb') as first, open(again, 'rb') as second:
         assert first.read() == second.read(), 'saved capture differs'
 
+    # CSV with analog channels: named columns, and a second export and a
+    # save still work (libsigrok's label=channel freed the analog names,
+    # and the second export crashed with a double free).
+    mixed = client.call('start_capture', device_id=demo[0]['id'], mode='timed',
+                        samplerate=1000000, sample_count=1000,
+                        channels=['D0', 'D1', 'A0', 'A1'])['capture_id']
+    client.call('wait_capture', capture_id=mixed)
+    for n, extra in enumerate(({}, {'start_ms': 0.1, 'end_ms': 0.3})):
+        csv_path = os.path.join(directory, '%s-mixed-%d.csv' % (label, n))
+        client.call('export_raw_data', capture_id=mixed, path=csv_path,
+                    format='csv', **extra)
+        with open(csv_path) as handle:
+            csv_lines = handle.read().splitlines()
+        assert csv_lines[0] == 'D0,D1,A0,A1', csv_lines[:2]
+        assert len(csv_lines) == (1001 if n == 0 else 201), len(csv_lines)
+    client.call('save_capture', capture_id=mixed,
+                path=os.path.join(directory, label + '-mixed.sr'))
+    client.call('close_capture', capture_id=mixed)
+
     return raw, lines
 
 
