@@ -1,7 +1,9 @@
 # Builds the Risetime AppImage on Ubuntu 24.04, so that it runs on
 # systems with glibc 2.39 or newer. A published release gets the
 # AppImage attached; a run started by hand keeps it as a workflow
-# artifact.
+# artifact, and given a tag it builds that tag and attaches the AppImage
+# to its release (for a release whose own run failed):
+#   gh workflow run appimage.yml -f tag=risetime-0.1.2
 
 name: AppImage
 
@@ -9,6 +11,11 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: Build this tag and attach the AppImage to its release
+        required: false
+        default: ''
 
 permissions:
   contents: write
@@ -20,6 +27,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
+          ref: ${{ inputs.tag }}
 
       - name: Install the build dependencies
         run: |
@@ -27,7 +35,8 @@ jobs:
           sudo apt-get install -y --no-install-recommends \
             cmake pkgconf g++ git curl file \
             qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
-            qt6-l10n-tools qt6-httpserver-dev qt6-qpa-plugins qmake6 \
+            qt6-l10n-tools qt6-httpserver-dev qt6-websockets-dev \
+            qt6-qpa-plugins qmake6 \
             libsigrokcxx-dev libsigrokdecode-dev sigrok-firmware-fx2lafw \
             libglibmm-2.4-dev libglib2.0-dev \
             libboost-filesystem-dev libboost-serialization-dev \
@@ -43,7 +52,8 @@ jobs:
           path: out/*.AppImage
 
       - name: Attach it to the release
-        if: github.event_name == 'release'
+        if: github.event_name == 'release' || inputs.tag != ''
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "${{ github.event.release.tag_name }}" out/*.AppImage --clobber
+          TAG: ${{ github.event.release.tag_name || inputs.tag }}
+        run: gh release upload "$TAG" out/*.AppImage --clobber
