@@ -1,3 +1,21 @@
+risetime (0.1.2) resolute; urgency=medium
+
+  * Automation 2.16.0: manual captures keep everything from start to stop;
+    decoders that cannot decode are refused, and decoder errors are
+    reported per decoder (decoder_error); what an unfired trigger capture
+    keeps, trigger_note and checked trigger entries; the first output with
+    text by default; measure's reference_edge; load_capture's samplerate;
+    ranges past the end refused; path checks; no UART guess in summaries on
+    lines of another bus.
+  * Release an analyzer after its last automation capture, and open the
+    demo device on a clean start with the automation server.
+  * Fix doubled channels after a newer capture on the same device, a leak
+    of decoder option values and the memory check's units.
+  * Move the decoders' helper package to share/risetime/decoder-lib, so
+    libsigrokdecode no longer tries to load it as a decoder.
+
+ -- Andrei Dimitrief-Jianu <andrei.dimitrief.jianu@gmail.com>  Tue, 22 Dec 2026 10:17:03 -0500
+
 risetime (0.1.1) resolute; urgency=medium
 
   * Release 0.1.1: an AppImage is built for GitHub releases; the AppStream
