@@ -1,4 +1,25 @@
-Risetime 0.1.0 (unreleased)
+Risetime 0.1.1 (2026-12-21)
+---------------------------
+
+ * An AppImage for x86_64 Linux systems with glibc 2.39 or later (Ubuntu
+   24.04, Debian 13, Fedora 40 and later), built on Ubuntu 24.04 by
+   contrib/appimage/build-appimage.sh and attached to each GitHub release.
+   It holds the libsigrokdecode decoders, the fx2lafw firmware, the udev
+   rules and Python's standard library; built with Qt 6.4, it has no
+   automation events. The installation chapter of the manual describes it.
+ * The AppStream metadata names the homepage and uses the current media
+   type tag.
+ * Closing a capture, or otherwise resetting decoders, while they still
+   decode no longer freezes or crashes the program (for example
+   add_decoder followed at once by close_capture).
+ * A second CSV export or save of a capture with analog channels no longer
+   crashes the program (libsigrok freed the analog channel names when the
+   columns were labelled with them).
+ * Automation interface 2.15.6: a path outside the token's folder is refused
+   with forbidden whether or not it exists, so the answers no longer tell
+   which files and folders exist outside it.
+
+Risetime 0.1.0 (2026-12-21)
 ---------------------------
 
  * Automation interface 2.15.5. It is not compatible with 1.0.0: every request

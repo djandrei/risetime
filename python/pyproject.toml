@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "risetime"
 # Follows Risetime's version (PV_VERSION_STRING in CMakeLists.txt).
-version = "0.1.0"
+version = "0.1.1"
 description = "Client for the automation server of the Risetime logic analyzer"
 readme = "README"
 requires-python = ">=3.9"

@@ -1,3 +1,14 @@
+risetime (0.1.1) resolute; urgency=medium
+
+  * Release 0.1.1: an AppImage is built for GitHub releases; the AppStream
+    metadata names the homepage.
+  * Fix a freeze or crash when decoders are reset while they decode.
+  * Fix a crash on the second CSV export of a capture with analog channels.
+  * Automation 2.15.6: refuse paths outside the token folder before
+    looking them up.
+
+ -- Andrei Dimitrief-Jianu <andrei.dimitrief.jianu@gmail.com>  Mon, 21 Dec 2026 22:05:28 -0500
+
 risetime (0.1.0) resolute; urgency=medium
 
   * First package of Risetime.

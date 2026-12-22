@@ -23,7 +23,7 @@ from .errors import (DeviceError, DeviceMissing, EventsUnavailable,
                      InvalidRequest, LoadFailed, OutOfMemory, RisetimeError,
                      Unauthorized)
 
-__version__ = '0.1.0'
+__version__ = '0.1.1'
 
 __all__ = ['Client', 'DEFAULT_PORT', 'INTERFACE_MAJOR', 'RisetimeError',
            'InvalidRequest', 'DeviceMissing', 'DeviceError', 'OutOfMemory',
