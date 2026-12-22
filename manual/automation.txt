@@ -15,7 +15,8 @@ with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer 
 interface version is 2.16.0. Version 2.15.6 kept an analyzer open after its last capture was
 closed, so other programs could not use it until Risetime ended; `close_capture` now closes it
 unless a session of the window or a running capture uses it. Its `detect_protocols` answered a range past the end of the capture
-with no candidates. Its summaries guessed a UART on SPI data and 1-Wire lines,
+with no candidates, and its memory check let a `manual` capture without `buffer_mb` start
+without counting the 1000 MB buffer. Its summaries guessed a UART on SPI data and 1-Wire lines,
 whose pulses fit one, until `detect_protocols` had run. With version 2.15.6, a clean start (`-c`) opened an attached
 analyzer in the window, which other programs then could not use. It had no `samplerate` in `load_capture`, so CSV
 files were read at 1 Hz. It answered an `export_raw_data` range past the end of
@@ -346,7 +347,9 @@ Returns `bytes` and `files`.
 A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs until
 `stop_capture` and needs a device that can capture without a sample limit. It keeps every sample
 from its start; when its buffer is full (`buffer_mb`, 1000 MB if not given) it ends, with the
-`end_reason` `out_of_memory` and the error "The memory buffer limit was reached". A `triggered` capture
+`end_reason` `out_of_memory` and the error "The memory buffer limit was reached". Before it
+starts, the buffer is checked against the memory the system has available, as the samples of a
+`timed` capture are. A `triggered` capture
 needs `trigger`, which is either
 
 	{"type": "simple", "conditions": {"D0": "rising", "D1": "high"}}

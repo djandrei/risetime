@@ -2067,8 +2067,11 @@ QJsonValue Commands::start_capture(const QJsonObject &parameters,
 	}
 	const uint64_t bytes_per_sample = ((logic_channels + 7) / 8) +
 		analog_channels * sizeof(float);
-	const uint64_t buffer = (uint64_t)parameters.value("buffer_mb").toInt(0) *
-		1024 * 1024;
+	// buffer_mb, or the default buffer of a manual capture without it.
+	const int buffer_mb = parameters.contains("buffer_mb") ?
+		parameters.value("buffer_mb").toInt() :
+		((parameters.value("mode").toString() == "manual") ? ManualBufferMb : 0);
+	const uint64_t buffer = (uint64_t)buffer_mb * 1024 * 1024;
 	uint64_t estimate = prepared.requested_samples ?
 		prepared.requested_samples * bytes_per_sample : buffer;
 	// A software trigger fills its whole buffer while it waits.

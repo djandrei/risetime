@@ -2805,9 +2805,13 @@ BOOST_AUTO_TEST_CASE(ManualCaptureKeepsEverythingUntilStopped)
 			QApplication::processEvents(QEventLoop::AllEvents, 10);
 	};
 
-	int id = run("start_capture", {{"device_id", device_id},
-		{"mode", "manual"}}).value("capture_id").toInt();
+	QJsonObject started = run("start_capture", {{"device_id", device_id},
+		{"mode", "manual"}});
 	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	int id = started.value("capture_id").toInt();
+	// The memory check counts the default buffer of 1000 MB.
+	BOOST_CHECK_EQUAL(started.value("estimated_memory_bytes").toDouble(),
+		1000.0 * 1024 * 1024);
 	wait_for(id, 80000);
 	BOOST_CHECK_GE(samples(id), 80000.0);
 	QJsonObject result = run("stop_capture", {{"capture_id", id}});
