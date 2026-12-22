@@ -3069,12 +3069,22 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 	// Required channels that neither channels nor a signal of the same name
 	// gave a signal: decoding would fail at once. The decoder is taken off
 	// again, and its id is not used.
-	QStringList missing;
-	for (const data::decode::DecodeChannel &channel : signal->get_channels())
-		if ((channel.decoder_ == instance) && !channel.is_optional &&
-			!channel.assigned_signal)
+	// A decoder with only optional channels (uart: rx, tx) needs one of
+	// them.
+	QStringList missing, optional;
+	bool any_assigned = false;
+	for (const data::decode::DecodeChannel &channel : signal->get_channels()) {
+		if (channel.decoder_ != instance)
+			continue;
+		any_assigned = any_assigned || channel.assigned_signal;
+		if (channel.is_optional)
+			optional << QString::fromUtf8(channel.pdch_->id);
+		else if (!channel.assigned_signal)
 			missing << QString::fromUtf8(channel.pdch_->id);
-	if (!missing.isEmpty()) {
+	}
+	const bool none_of_optional = missing.isEmpty() && !optional.isEmpty() &&
+		!any_assigned;
+	if (!missing.isEmpty() || none_of_optional) {
 		if (parameters.contains("stack_on"))
 			signal->remove_decoder((int)signal->decoder_stack().size() - 1);
 		else {
@@ -3088,6 +3098,14 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 			capture->session->signalbases())
 			if (base->type() == data::SignalBase::LogicChannel)
 				logic_names << base->name();
+		if (none_of_optional) {
+			fail(error, ErrorInvalidRequest,
+				tr("channels: the decoder %1 needs at least one of %2; give "
+					"it a logic signal, such as {\"%3\": \"%4\"}.").arg(
+					decoder_id, optional.join(", "), optional.first(),
+					logic_names.value(0)));
+			return QJsonValue();
+		}
 		QString example;
 		for (int i = 0; i < missing.size(); i++)
 			example += QString("%1\"%2\": \"%3\"").arg(i ? ", " : "", missing[i],

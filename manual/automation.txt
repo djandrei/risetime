@@ -24,7 +24,8 @@ It had no `reference_edge` in `measure`, whose delays
 mixed both edges of the reference. It read a decoder's first output when none was named,
 even when it was empty and another had the text, showed empty decoder text in summaries, and gave
 annotations of decoders without annotation rows the row "". It accepted decoders that could not decode (a
-required channel missing, a stacked decoder without `stack_on` or on a decoder whose output it
+required channel missing, none of the channels of a decoder whose channels are all optional,
+such as `uart` without `rx` and `tx`, a stacked decoder without `stack_on` or on a decoder whose output it
 does not take), showed a failed decoder only to those who read its results, as `export_failed`,
 and had no `error` and `complete` for each decoder in `capture_status`. It accepted and ignored entries such as `before_ms` in a
 simple trigger and called a missing pulse trigger channel 'there is no channel ""'. It did not say when a pulse trigger fired before
