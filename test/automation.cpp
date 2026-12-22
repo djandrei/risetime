@@ -4004,6 +4004,16 @@ BOOST_AUTO_TEST_CASE(SPIDataIsNotUART)
 	BOOST_REQUIRE_MESSAGE(error.error_class.isEmpty(), error.message.toStdString());
 	run("wait_capture", {{"capture_id", id}});
 
+	// A range that starts past the end is a mistake in the request, which
+	// names where the capture ends, not "no protocol fits".
+	const double length_ms = data.size() * 1000.0 / 12e6;
+	run("detect_protocols", {{"capture_id", id}, {"start_ms", length_ms + 10},
+		{"end_ms", length_ms + 20}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == QString("start_ms: the capture ends "
+		"at %1 ms; give a start_ms before that.").arg(length_ms, 0, 'g', 6),
+		error.message.toStdString());
+
 	// The summary makes no UART guess on the SPI lines either.
 	const QString summary = run("summarize_capture", {{"capture_id", id}})
 		.value("text").toString();

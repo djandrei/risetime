@@ -4399,6 +4399,15 @@ QJsonValue Commands::detect_protocols(const QJsonObject &parameters,
 	uint64_t start = 0, end = 0;
 	if (!ms_range(parameters, samplerate, start, end, error))
 		return QJsonValue();
+	// A range with no samples is a mistake in the request, not a capture
+	// in which no protocol fits; say where the capture ends.
+	const uint64_t samples = sample_count(session);
+	if (parameters.contains("start_ms") && (start >= samples)) {
+		fail(error, ErrorInvalidRequest, tr("start_ms: the capture ends at %1 "
+			"ms; give a start_ms before that.").arg(QString::number(
+				samples * 1000.0 / samplerate, 'g', 6)));
+		return QJsonValue();
+	}
 	const bool verify = parameters.value("verify").toBool(true);
 
 	QStringList wanted;

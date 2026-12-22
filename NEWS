@@ -27,7 +27,7 @@ Risetime 0.1.2 (unreleased)
    - Paths with a NUL character, hidden files to write and list_files
      patterns that name a folder are refused; an export_raw_data range that
      starts past the end is a request error that names where the capture
-     ends.
+     ends, in export_raw_data and detect_protocols.
    - The identify_bus and measure_signal prompts describe the rows filter,
      reference_edge and analog periodic.
    - summarize_capture no longer guesses a UART on lines where the I2C,
