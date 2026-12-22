@@ -1,0 +1,15 @@
+#!/bin/sh
+# Starts Risetime from its AppImage.
+#
+# libsigrokdecode and libsigrok look for decoders and firmware in the
+# XDG data folders: the bundled ones come first, those of the system
+# still count. The embedded Python finds its standard library in the
+# AppImage.
+
+APPDIR=${APPDIR:-$(dirname "$(readlink -f "$0")")}
+
+export XDG_DATA_DIRS="$APPDIR/usr/share:${XDG_DATA_DIRS:-/usr/local/share:/usr/share}"
+export PYTHONHOME="$APPDIR/usr"
+export PYTHONDONTWRITEBYTECODE=1
+
+exec "$APPDIR/usr/bin/risetime" "$@"

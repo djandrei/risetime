@@ -1,7 +1,8 @@
 == Installation
 
 Risetime is built from source, either as a Debian package for Ubuntu (see
-<<installation_debian,Debian and Ubuntu package>>) or with CMake.
+<<installation_debian,Debian and Ubuntu package>>) or with CMake. Releases also offer an
+AppImage for other Linux systems (see <<installation_appimage,AppImage>>).
 
 === Requirements
 
@@ -59,6 +60,33 @@ It builds from a copy inside the container and puts the packages next to the sou
 The package is a native one (format 3.0 native): `debian/changelog` gives its version, which
 must grow with every upload to a PPA, for example `0.1.0+git20261214`.
 
+[[installation_appimage]]
+=== AppImage
+
+The AppImage runs on x86_64 Linux systems with glibc 2.39 or later (Ubuntu 24.04, Debian 13,
+Fedora 40 and later). It holds the program, its libraries, the libsigrokdecode decoders, the
+fx2lafw firmware and the Python standard library; the system provides the graphics stack. Make
+it executable and start it:
+
+	chmod +x risetime-*-x86_64.AppImage
+	./risetime-*-x86_64.AppImage
+
+Built on Ubuntu 24.04 with Qt 6.4, it has no automation events (`GET /events` needs Qt 6.8;
+`features.events` in `app_info` is false), and it runs under X11 or XWayland. An AppImage cannot
+install udev rules: it carries those of libsigrok and the one for DreamSourceLab devices, which
+can be taken out and installed as described in <<installation_access,Access to devices on Linux>>:
+
+	./risetime-*-x86_64.AppImage --appimage-extract 'usr/lib/udev/rules.d/*'
+	sudo cp squashfs-root/usr/lib/udev/rules.d/*.rules /etc/udev/rules.d/
+
+DreamSourceLab firmware, which the AppImage does not hold, goes in the directory named by
+`RISETIME_DSL_FIRMWARE_DIR`.
+
+`.github/workflows/appimage.yml` builds it with `contrib/appimage/build-appimage.sh` on Ubuntu
+24.04 and attaches it to each published release. The script runs on other systems too; the
+AppImage then needs a glibc at least as new as the one it was built with.
+
+[[installation_access]]
 === Access to devices on Linux
 
 A program that is not run as root can only use USB and serial devices if the system allows it.

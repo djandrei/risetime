@@ -1,0 +1,49 @@
+# Builds the Risetime AppImage on Ubuntu 24.04, so that it runs on
+# systems with glibc 2.39 or newer. A published release gets the
+# AppImage attached; a run started by hand keeps it as a workflow
+# artifact.
+
+name: AppImage
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  appimage:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Install the build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            cmake pkgconf g++ git curl file \
+            qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
+            qt6-l10n-tools qt6-httpserver-dev qt6-qpa-plugins qmake6 \
+            libsigrokcxx-dev libsigrokdecode-dev sigrok-firmware-fx2lafw \
+            libglibmm-2.4-dev libglib2.0-dev \
+            libboost-filesystem-dev libboost-serialization-dev \
+            libfftw3-dev libzip-dev python3-dev libusb-1.0-0-dev zlib1g-dev
+
+      - name: Build the AppImage
+        run: contrib/appimage/build-appimage.sh build-appimage out
+
+      - name: Keep it as an artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: risetime-appimage
+          path: out/*.AppImage
+
+      - name: Attach it to the release
+        if: github.event_name == 'release'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release upload "${{ github.event.release.tag_name }}" out/*.AppImage --clobber
