@@ -43,6 +43,10 @@ Risetime 0.1.2 (unreleased)
    demo device rather than an attached analyzer.
  * add_decoder on an older capture no longer doubles its channel list after
    a newer capture on the same device.
+ * Risetime no longer logs "Failed to load decoder risetime_common" at every
+   start: the helper package of its decoders moved from decoders/ to
+   decoder-lib/ (installed as share/risetime/decoder-lib), outside the
+   folder whose every subfolder libsigrokdecode loads as a decoder.
 
 Risetime 0.1.1 (2026-12-21)
 ---------------------------

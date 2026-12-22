@@ -17,6 +17,13 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+#ifdef ENABLE_DECODE
+// Before the other headers, as Python asks; it also keeps Qt's "slots"
+// macro away from Python's headers.
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+#endif
+
 #include "util.hpp"
 
 #include <cmath>
@@ -281,6 +288,29 @@ QString choose_decoder_dir(const QString &env_dir, const QString &installed_dir,
 		return source_dir;
 	return QString();
 }
+
+#ifdef ENABLE_DECODE
+bool add_decoder_lib_path(const QString &decoder_dir)
+{
+	if (decoder_dir.isEmpty())
+		return false;
+	const QString lib_dir = QFileInfo(QDir::cleanPath(decoder_dir)).dir()
+		.filePath("decoder-lib");
+	if (!QFileInfo(lib_dir).isDir())
+		return false;
+
+	const PyGILState_STATE gil = PyGILState_Ensure();
+	PyObject *const path = PySys_GetObject("path"); // borrowed
+	PyObject *const entry = PyUnicode_DecodeFSDefault(
+		lib_dir.toLocal8Bit().constData());
+	const bool added = path && entry && (PyList_Append(path, entry) == 0);
+	if (!added)
+		PyErr_Clear();
+	Py_XDECREF(entry);
+	PyGILState_Release(gil);
+	return added;
+}
+#endif
 
 QStringList example_capture_files()
 {

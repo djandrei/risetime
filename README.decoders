@@ -10,7 +10,10 @@ From libsigrokdecode's git repository (newer than release 0.5.3), GPL:
   sdq sipi sle44xx st25r39xx_spi xy2-100
   Nine of them import helpers that release 0.5.3 does not have. They
   import them from risetime_common/srdhelper, a copy of the newer helper
-  module, instead of from common/srdhelper.
+  module, instead of from common/srdhelper. risetime_common lies in
+  decoder-lib/, next to decoders/ (installed as share/risetime/decoder-lib),
+  because libsigrokdecode loads every folder of a decoder folder as a
+  decoder; Risetime adds decoder-lib to Python's path when it starts.
 
 From DSView (commit 2e9e2c8e726df4ef5687d39b83d4f797cc44b574), GPL,
 ported to the standard decoder interface:

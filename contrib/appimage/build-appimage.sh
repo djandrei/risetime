@@ -108,6 +108,7 @@ cp -a "$PYLIB" "$APPDIR/usr/lib/"
 	"$APPDIR/usr/lib/python$PYVER" \
 	"$APPDIR/usr/share/libsigrokdecode/decoders" \
 	"$APPDIR/usr/share/risetime/decoders" \
+	"$APPDIR/usr/share/risetime/decoder-lib" \
 	"$APPDIR/usr/share/risetime/extensions" 2>/dev/null
 
 # Bundle the libraries. The Python extension modules and the private

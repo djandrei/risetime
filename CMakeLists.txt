@@ -857,6 +857,11 @@ if(ENABLE_DECODE)
 	install(DIRECTORY decoders/
 		DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/decoders
 		PATTERN "__pycache__" EXCLUDE)
+	# The decoders' helper package, next to them but outside the folder
+	# that libsigrokdecode loads decoders from.
+	install(DIRECTORY decoder-lib/
+		DESTINATION ${CMAKE_INSTALL_DATAROOTDIR}/risetime/decoder-lib
+		PATTERN "__pycache__" EXCLUDE)
 endif()
 
 install(DIRECTORY examples/

@@ -27,6 +27,7 @@ Copyright: 1998-2010 Gilles Vollant
 License: Zlib
 
 Files: decoders/*
+       decoder-lib/*
 Copyright: The DSView and sigrok decoder authors (see the individual files)
            2026 Andrei Dimitrief-Jianu
 License: GPL-2+

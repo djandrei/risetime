@@ -36,11 +36,13 @@ def main():
         environment.pop('SIGROKDECODE_DIR', None)
         # Risetime's own decoders come from the source tree in a build tree.
         environment.pop('RISETIME_DECODER_DIR', None)
+        log_path = os.path.join(directory, 'log')
+        log = open(log_path, 'w')
         process = subprocess.Popen(
             [binary, '-c', '-D', '-d', 'demo', '--automation',
              '--automation-port', str(port), '--automation-token-file',
              token_file, '--automation-folder', directory],
-            env=environment, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            env=environment, stdout=subprocess.DEVNULL, stderr=log)
         try:
             deadline = time.time() + 30
             while not port_open(port):
@@ -50,6 +52,18 @@ def main():
             client = RpcClient(port)
             ids = [d['id'] for d in client.call('list_decoders')['decoders']]
             assert 'qspi' in ids and 'my_decoder' in ids, ids
+            # Risetime's decoders that import its helper package load, and
+            # the helper, which is no decoder, is not loaded as one.
+            helper_users = ['adxl345', 'can-fd', 'cjtag', 'ir_sirc', 'nrf905',
+                            'sae_j1850_vpw', 'sbus_futaba', 'sle44xx',
+                            'st25r39xx_spi']
+            missing = [d for d in helper_users if d not in ids]
+            assert not missing, missing
+            with open(log_path) as handle:
+                startup_log = handle.read()
+            assert 'risetime_common' not in startup_log, [
+                line for line in startup_log.splitlines()
+                if 'risetime_common' in line]
             loaded = client.call('load_capture', path=example)
             capture = loaded['capture_id']
             channel = loaded['channels'][0] if 'channels' in loaded else '0'
@@ -86,6 +100,7 @@ def main():
         finally:
             process.terminate()
             process.wait(timeout=20)
+            log.close()
 
 
 if __name__ == '__main__':

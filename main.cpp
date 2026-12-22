@@ -622,6 +622,13 @@ int main(int argc, char *argv[])
 			break;
 		}
 
+		// The helper package of Risetime's decoders, next to them.
+		if (QFileInfo(decoder_dir).isDir() &&
+			!pv::util::add_decoder_lib_path(decoder_dir))
+			qWarning() << "No decoder-lib next to" << decoder_dir
+				<< "on Python's path; decoders that import risetime_common "
+				"will not load.";
+
 		// Load the protocol decoders
 		srd_decoder_load_all();
 #endif

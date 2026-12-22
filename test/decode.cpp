@@ -87,6 +87,7 @@ void ensure_decoders_loaded()
 	if (getenv("RISETIME_TEST_SRD_LOG"))
 		srd_log_loglevel_set(SRD_LOG_DBG);
 	BOOST_REQUIRE(srd_init(TEST_DECODER_DIR) == SRD_OK);
+	BOOST_REQUIRE(pv::util::add_decoder_lib_path(TEST_DECODER_DIR));
 	srd_decoder_load_all();
 	initialised = true;
 }

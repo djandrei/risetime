@@ -164,6 +164,18 @@ QStringList example_capture_files();
 QString choose_decoder_dir(const QString &env_dir, const QString &installed_dir,
 	const QString &source_dir);
 
+#ifdef ENABLE_DECODE
+/**
+ * Puts decoder-lib, the folder next to @a decoder_dir that holds the
+ * helper package of Risetime's decoders (risetime_common), on Python's
+ * path. It lies outside the decoder folder because libsigrokdecode loads
+ * every folder there as a decoder. Call after srd_init() and before the
+ * decoders are loaded. Returns false when there is no such folder or it
+ * could not be added.
+ */
+bool add_decoder_lib_path(const QString &decoder_dir);
+#endif
+
 vector<string> split_string(string text, string separator);
 
 bool parse_duration(const QString &text, double &seconds);
