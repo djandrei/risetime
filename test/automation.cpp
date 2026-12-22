@@ -609,6 +609,17 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.contains("low, high, rising, falling, edge"));
 
+	// A simple trigger records from the trigger on, so before_ms, which
+	// only a pulse trigger has, is refused rather than ignored.
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"sample_count", 10}, {"trigger", QJsonObject({{"type", "simple"},
+			{"conditions", QJsonObject({{"D1", "rising"}})}, {"before_ms", 5}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "trigger: unknown entry before_ms; "
+		"allowed are type, conditions. A simple trigger records from the "
+		"trigger on; to keep samples before it, use a pulse trigger.",
+		error.message.toStdString());
+
 	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
 		{"sample_count", 10}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
@@ -696,6 +707,14 @@ BOOST_AUTO_TEST_CASE(CaptureModesAndErrors)
 			{"polarity", "sideways"}})}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.contains("high, low"));
+
+	// A pulse trigger needs its channel.
+	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},
+		{"trigger", QJsonObject({{"type", "pulse"}, {"min_us", 10}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message.startsWith("trigger.channel: a pulse "
+		"trigger needs the channel of the pulse; the channels are D0, "),
+		error.message.toStdString());
 
 	// A pulse can never be longer than 10 µs and shorter than 5 µs.
 	run("start_capture", {{"device_id", device_id}, {"mode", "triggered"},

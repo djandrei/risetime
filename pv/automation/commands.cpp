@@ -1722,6 +1722,10 @@ bool Commands::configure_capture(Capture &capture,
 					tr("trigger: unknown entry %1; allowed are type, channel, "
 						"polarity, min_us, max_us, before_ms, after_ms.").arg(key));
 
+		if (!trigger.contains("channel"))
+			return fail(error, ErrorInvalidRequest,
+				tr("trigger.channel: a pulse trigger needs the channel of the "
+					"pulse; the channels are %1.").arg(channel_names.join(", ")));
 		const shared_ptr<data::SignalBase> base =
 			find_signal(trigger.value("channel").toString());
 		if (!base || (base->type() != data::SignalBase::LogicChannel))
@@ -1808,6 +1812,16 @@ bool Commands::configure_capture(Capture &capture,
 	capture.requested_samples = limit;
 
 	if (mode == "triggered") {
+		for (const QString &key : trigger.keys())
+			if ((key != "type") && (key != "conditions")) {
+				QString message = tr("trigger: unknown entry %1; allowed are "
+					"type, conditions.").arg(key);
+				if ((key == "before_ms") || (key == "after_ms"))
+					message += tr(" A simple trigger records from the trigger "
+						"on; to keep samples before it, use a pulse trigger.");
+				return fail(error, ErrorInvalidRequest, message);
+			}
+
 		const QJsonObject conditions = trigger.value("conditions").toObject();
 		if (conditions.isEmpty())
 			return fail(error, ErrorInvalidRequest,
