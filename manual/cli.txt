@@ -51,7 +51,9 @@ No such scan will be performed then, allowing the program to start up but you'll
 your acquisition device(s) manually before you can use them.
 
 Another potentially useful option is -c / --clean, which can be used when Risetime doesn't start
-up and you don't know what could cause this.
+up and you don't know what could cause this. While the automation server runs, a clean start
+opens the demo device rather than an attached analyzer, which stays free for automation clients;
+-d selects another device.
 
 Thus, the combination of both parameters can be seen as some kind of "safe mode" for Risetime:
 

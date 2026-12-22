@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 had no `samplerate` in `load_capture`, so CSV
+interface version is 2.16.0. With version 2.15.6, a clean start (`-c`) opened an attached
+analyzer in the window, which other programs then could not use. It had no `samplerate` in `load_capture`, so CSV
 files were read at 1 Hz. It answered an `export_raw_data` range past the end of
 the capture with `export_failed` "Can't save range without sample data"; it is now an
 `invalid_request` that says where the capture ends. It cut a path at a NUL character, wrote hidden files
@@ -690,6 +691,10 @@ the saved sessions and window layout of the desktop program as they were. It use
 as the desktop program, made on the _Automation_ page of the settings or with `--create-token`, or
 a token file given with `--automation-token-file`; without a token it writes a warning to its log. If the port is taken,
 it ends with an error.
+
+Started with `-c` (no restored sessions, as scripts and agents start it) while the server runs,
+the desktop program's default session also uses the demo device, so that its window holds no
+analyzer that a client, or another program, wants to capture with. `-d` chooses another device.
 
 The packages install it as a systemd user service, which is off until a user switches it on:
 

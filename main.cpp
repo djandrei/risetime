@@ -657,7 +657,15 @@ int main(int argc, char *argv[])
 #endif
 
 #ifdef ENABLE_AUTOMATION
-		if (headless && driver.empty())
+		// The default session on the demo device, so that the window holds
+		// no analyzer that automation clients may need: always without a
+		// window, and on a clean start (-c, as scripts and agents start
+		// Risetime) while the server will run. -d chooses otherwise.
+		const bool automation_will_run = automation_requested ||
+			(!automation_refused &&
+				QSettings().value("Automation/enabled", true).toBool());
+		if (driver.empty() &&
+			(headless || (!restore_sessions && automation_will_run)))
 			driver = "demo";
 #endif
 
