@@ -313,7 +313,10 @@ const vector<Command>& Commands::commands()
 			"capture was recorded: capture_status gives it as created, "
 			"and loaded_at the time it was loaded; without one created is "
 			"null.", {
-			{"path", "string", true, "File to open.", {}}}},
+			{"path", "string", true, "File to open.", {}},
+			{"samplerate", "integer", false, "Sample rate in Hz, for files "
+				"that hold none, such as CSV (read at 1 Hz without it); "
+				"refused for files that hold their own.", {}}}},
 		{"save_capture", "Save a capture as a sigrok session file. Returns the "
 			"files written.", {capture_id,
 			{"path", "string", true, "File to write.", {}},
@@ -2322,6 +2325,13 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 		false, path, error))
 		return QJsonValue();
 
+	const bool rate_given = parameters.contains("samplerate");
+	if (rate_given && (parameters.value("samplerate").toDouble() < 1)) {
+		fail(error, ErrorInvalidRequest,
+			tr("samplerate: the value must be greater than 0."));
+		return QJsonValue();
+	}
+
 	shared_ptr<Device> device;
 	try {
 		shared_ptr<backend::FileFormat> format;
@@ -2330,9 +2340,27 @@ QJsonValue Commands::load_capture(const QJsonObject &parameters,
 			format = device_manager_.file_backend().input_format_match(
 				path.toStdString());
 
+		// A sample rate only for input formats that take one (CSV, raw
+		// binary); others, and session files, hold their own.
+		map<string, Glib::VariantBase> options;
+		if (rate_given) {
+			bool takes_rate = false;
+			if (format)
+				for (const backend::FormatOption &option : format->options())
+					takes_rate = takes_rate || (option.id == "samplerate");
+			if (!takes_rate) {
+				fail(error, ErrorInvalidRequest, tr("samplerate: this file "
+					"holds its own sample rate; samplerate is only for formats "
+					"that hold none, such as CSV."));
+				return QJsonValue();
+			}
+			options = format->parse_options({"samplerate=" + std::to_string(
+				(uint64_t)parameters.value("samplerate").toDouble())});
+		}
+
 		device = format ?
 			device_manager_.file_backend().create_input_file(
-				path.toStdString(), format, map<string, Glib::VariantBase>()) :
+				path.toStdString(), format, options) :
 			device_manager_.create_session_file(path.toStdString());
 
 		if (device) {

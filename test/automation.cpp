@@ -2710,6 +2710,37 @@ BOOST_AUTO_TEST_CASE(BufferLimitOnADeviceThatEndsAtOnce)
 	device->end_on_stop = false;
 }
 
+BOOST_AUTO_TEST_CASE(LoadCsvAtItsSampleRate)
+{
+	// A CSV file holds no sample rate: libsigrok reads it at 1 Hz unless
+	// load_capture gives one.
+	const int id = capture();
+	const QString csv = temp.path() + "/rate.csv";
+	run("export_raw_data", {{"capture_id", id}, {"path", csv}, {"format", "csv"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+
+	QJsonObject result = run("load_capture", {{"path", csv},
+		{"samplerate", 1000000}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	result = run("capture_status", {{"capture_id", result.value("capture_id")}});
+	BOOST_CHECK_EQUAL(result.value("samplerate").toDouble(), 1000000.0);
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 8000.0);
+
+	// A session file has its own sample rate.
+	const QString saved = temp.path() + "/rate.sr";
+	run("save_capture", {{"capture_id", id}, {"path", saved}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	run("load_capture", {{"path", saved}, {"samplerate", 1000000}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "samplerate: this file holds its own "
+		"sample rate; samplerate is only for formats that hold none, such as "
+		"CSV.", error.message.toStdString());
+	run("load_capture", {{"path", csv}, {"samplerate", 0}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "samplerate: the value must be greater "
+		"than 0.", error.message.toStdString());
+}
+
 BOOST_AUTO_TEST_CASE(StopKeepsTheEndOfAnEndedCapture)
 {
 	// Stopping a capture that has already ended changes nothing.

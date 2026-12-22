@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 answered an `export_raw_data` range past the end of
+interface version is 2.16.0. Version 2.15.6 had no `samplerate` in `load_capture`, so CSV
+files were read at 1 Hz. It answered an `export_raw_data` range past the end of
 the capture with `export_failed` "Can't save range without sample data"; it is now an
 `invalid_request` that says where the capture ends. It cut a path at a NUL character, wrote hidden files
 that `list_files` does not show and answered a `list_files` pattern with a `/` with no files.
@@ -269,13 +270,17 @@ capture, `has_setup` (a `.pvs` next to it, so `load_capture` brings back its dec
 left out. An invalid `pattern`, such as an unclosed `[`, or one with a `/`, is refused with
 `invalid_request`. It
 needs a token with a folder.
-|`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate`, `channels`, `setup_path`
+|`load_capture`|`path`; [`samplerate`]. Returns `capture_id`, `samples`, `samplerate`, `channels`, `setup_path`
 and `decoders`. A setup file next to the capture (the `.pvs` that `save_capture` with
 `with_setup` or the window's Save writes) brings back its decoders, numbered from 1 and listed
 with `decoder_id`, `decoder`, `stack` (each decoder's `channels` and `options`) and `outputs`,
 so that `get_decoder_text` works without `add_decoder`. The setup file also holds when the
 capture was recorded: `capture_status` gives it as `created`, and the load time as
 `loaded_at`. Without a setup file that holds it, the start is not known and `created` is null.
+A CSV file holds no sample rate: give it as `samplerate`, or libsigrok reads the file at 1 Hz;
+`samplerate` is refused for files that hold their own. A VCD file holds times, not a sample
+rate: it is read at the rate of its time unit, so a capture at 12 MHz exported as VCD (time unit
+100 ps) comes back at 10 GHz, with the same timing and more samples.
 |`save_capture`|`capture_id`, `path`; [`with_setup`, `overwrite`]. Writes a sigrok session file
 and, with `with_setup`, a `.pvs` setup file next to it. Returns `files`.
 |`close_capture`|`capture_id`.
