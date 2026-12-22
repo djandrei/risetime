@@ -17,6 +17,11 @@
  * along with this program; if not, see <http://www.gnu.org/licenses/>.
  */
 
+// Before the other headers, as Python asks; it also keeps Qt's "slots"
+// macro away from Python's headers.
+#define PY_SSIZE_T_CLEAN
+#include <Python.h>
+
 #include "config.h"
 
 #include <chrono>
@@ -175,11 +180,11 @@ void DecodeSignal::reset_decode(bool shutting_down)
 {
 	resume_decode();  // Make sure the decode thread isn't blocked by pausing
 
-	if (stack_config_changed_ || shutting_down)
-		stop_srd_session();
-	else
-		terminate_srd_session();
-
+	// Stop the threads before the srd session is reset or destroyed:
+	// libsigrokdecode re-creates and frees the instances' mutexes and
+	// conditions there, while a decode thread inside srd_session_send()
+	// may be waiting on them, which deadlocks or crashes. The send
+	// returns once the decoder has taken the current chunk.
 	if (decode_thread_.joinable()) {
 		decode_interrupt_ = true;
 		decode_input_cond_.notify_one();
@@ -191,6 +196,11 @@ void DecodeSignal::reset_decode(bool shutting_down)
 		logic_mux_cond_.notify_one();
 		logic_mux_thread_.join();
 	}
+
+	if (stack_config_changed_ || shutting_down)
+		stop_srd_session();
+	else
+		terminate_srd_session();
 
 	current_segment_id_ = 0;
 	segments_.clear();
@@ -1602,6 +1612,12 @@ void DecodeSignal::start_srd_session()
 	// Update the samplerates for the output logic channels
 	update_output_signals();
 
+	// libsigrokdecode's list of sessions and their instances is read
+	// without a lock by the decoder threads of every session (put(),
+	// wait()), but always with the Python GIL held. Change it with the
+	// GIL held, too.
+	PyGILState_STATE gstate = PyGILState_Ensure();
+
 	// Create the session
 	srd_session_new(&srd_session_);
 	assert(srd_session_);
@@ -1615,6 +1631,7 @@ void DecodeSignal::start_srd_session()
 			set_error_message(tr("Failed to create decoder instance"));
 			srd_session_destroy(srd_session_);
 			srd_session_ = nullptr;
+			PyGILState_Release(gstate);
 			return;
 		}
 
@@ -1623,6 +1640,8 @@ void DecodeSignal::start_srd_session()
 
 		prev_di = di;
 	}
+
+	PyGILState_Release(gstate);
 
 	// Start the session
 	if (segments_.size() > 0)
@@ -1674,8 +1693,16 @@ void DecodeSignal::terminate_srd_session()
 void DecodeSignal::stop_srd_session()
 {
 	if (srd_session_) {
-		// Destroy the session
+		// Stop this session's decoder threads first, without the GIL,
+		// which they need to finish. Then take the session out of
+		// libsigrokdecode's list of sessions with the GIL held, so
+		// that the decoder threads of other sessions, which read the
+		// list with the GIL held, never see it half removed or freed.
+		srd_session_terminate_reset(srd_session_);
+
+		PyGILState_STATE gstate = PyGILState_Ensure();
 		srd_session_destroy(srd_session_);
+		PyGILState_Release(gstate);
 		srd_session_ = nullptr;
 
 		// Mark the decoder instances as non-existant since they were deleted
