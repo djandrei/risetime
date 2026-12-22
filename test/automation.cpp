@@ -3823,6 +3823,49 @@ BOOST_AUTO_TEST_CASE(MeasurePatternsAndSummary)
 }
 
 #ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DelayFromOneEdgeOfTheReference)
+{
+	// D0: a 10 kHz square wave, low from 50 µs in each period; D1 rises
+	// 10 µs after D0 rises and falls 30 µs after D0 falls.
+	for (size_t i = 0; i < data.size(); i++) {
+		const size_t phase = i % 100;
+		data[i] = ((phase < 50) ? 1 : 0) | (((phase >= 10) && (phase < 80)) ? 2 : 0);
+	}
+	const int id = capture();
+
+	const auto delay = [&](const QString &edge) {
+		QJsonObject parameters = {{"capture_id", id},
+			{"channels", QJsonArray({"D1"})}, {"reference_channel", "D0"}};
+		if (!edge.isEmpty())
+			parameters["reference_edge"] = edge;
+		return run("measure", parameters).value("channels").toArray()
+			.first().toObject().value("delay_from_reference_us").toObject();
+	};
+
+	QJsonObject result = delay("rising");
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(result.value("min").toDouble(), 10.0);
+	BOOST_CHECK_EQUAL(result.value("max").toDouble(), 10.0);
+	BOOST_CHECK(result.value("reference_edge").toString() == "rising");
+	result = delay("falling");
+	BOOST_CHECK_EQUAL(result.value("min").toDouble(), 30.0);
+	BOOST_CHECK_EQUAL(result.value("max").toDouble(), 30.0);
+	// Both edges if not given, as before.
+	result = delay("");
+	BOOST_CHECK_EQUAL(result.value("min").toDouble(), 10.0);
+	BOOST_CHECK_EQUAL(result.value("max").toDouble(), 30.0);
+	BOOST_CHECK(result.value("reference_edge").toString() == "both");
+
+	delay("up");
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "reference_edge: \"up\" is not "
+		"allowed; allowed are rising, falling, both.", error.message.toStdString());
+	run("measure", {{"capture_id", id}, {"reference_edge", "rising"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message.contains("reference_channel"),
+		error.message.toStdString());
+}
+
 BOOST_AUTO_TEST_CASE(SPIDataIsNotUART)
 {
 	// An ESP32's SPI at 1 MHz, captured at 12 MHz: 9f n 00 00 every 10 ms,

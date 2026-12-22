@@ -442,7 +442,8 @@ const vector<Command>& Commands::commands()
 			"its frequency, period and duty cycle (null otherwise), the share "
 			"of time high, high and low pulse widths (count, min, max, mean, "
 			"standard deviation), edge counts and glitches; with reference_channel, "
-			"the delay from each edge of the reference to the next edge of the "
+			"the delay from each edge of the reference (or each rising or "
+			"falling one, with reference_edge) to the next edge of the "
 			"channel (setup, hold, skew). Per analog channel min, max, "
 			"peak-to-peak, mean, RMS and frequency. Times are in microseconds.",
 			{capture_id,
@@ -452,6 +453,9 @@ const vector<Command>& Commands::commands()
 			{"end_ms", "number", false, "End of the time range.", {}},
 			{"reference_channel", "string", false, "A logic channel to measure "
 				"delays from.", {}},
+			{"reference_edge", "string", false, "Only with reference_channel: "
+				"the edges of the reference to measure from; both if not "
+				"given.", {"rising", "falling", "both"}},
 			{"min_pulse_ns", "number", false, "Pulses shorter than this count "
 				"as glitches; pulses of one sample if not given.", {}}}},
 		{"find_pattern", "Where a pattern of logic levels and edges starts in "
@@ -4632,6 +4636,18 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 			"logic channel \"%1\".").arg(reference_name));
 		return QJsonValue();
 	}
+	const QString reference_edge = parameters.value("reference_edge").toString("both");
+	if (parameters.contains("reference_edge") && reference_name.isEmpty()) {
+		fail(error, ErrorInvalidRequest, tr("reference_edge: only allowed with "
+			"reference_channel."));
+		return QJsonValue();
+	}
+	if ((reference_edge != "rising") && (reference_edge != "falling") &&
+		(reference_edge != "both")) {
+		fail(error, ErrorInvalidRequest, tr("reference_edge: \"%1\" is not "
+			"allowed; allowed are rising, falling, both.").arg(reference_edge));
+		return QJsonValue();
+	}
 
 	const auto edges_of = [&](const data::SignalBase &base) {
 		data::logicanalysis::EdgeList list = {false, false, 0, 0, false, {}};
@@ -4646,6 +4662,18 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 	data::logicanalysis::EdgeList reference_edges = {false, false, 0, 0, false, {}};
 	if (reference)
 		reference_edges = edges_of(*reference);
+	// Only the rising or the falling edges: each edge flips the level, so
+	// edge k rises if the level before it, initial_level after k flips, is
+	// low.
+	if (reference_edge != "both") {
+		vector<uint64_t> kept;
+		for (size_t k = 0; k < reference_edges.edges.size(); k++) {
+			const bool low_before = (reference_edges.initial_level == (k % 2 == 1));
+			if (low_before == (reference_edge == "rising"))
+				kept.push_back(reference_edges.edges[k]);
+		}
+		reference_edges.edges = kept;
+	}
 
 	const double us = 1e6 / samplerate;
 	QJsonArray channels;
@@ -4772,6 +4800,7 @@ QJsonValue Commands::measure(const QJsonObject &parameters, CommandError &error)
 			}
 			QJsonObject delay = width_statistics(delays, samplerate);
 			delay["reference_channel"] = reference->name();
+			delay["reference_edge"] = reference_edge;
 			entry["delay_from_reference_us"] = delay;
 		}
 		channels.append(entry);

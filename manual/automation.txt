@@ -12,7 +12,8 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 read a decoder's first output when none was named,
+interface version is 2.16.0. Version 2.15.6 had no `reference_edge` in `measure`, whose delays
+mixed both edges of the reference. It read a decoder's first output when none was named,
 even when it was empty and another had the text, showed empty decoder text in summaries, and gave
 annotations of decoders without annotation rows the row "". It accepted decoders that could not decode (a
 required channel missing, a stacked decoder without `stack_on` or on a decoder whose output it
@@ -298,7 +299,7 @@ in `rows` and `classes`.
 `add_decoder` and `verified`; and `channels_checked`, `samplerate`, `start_ms`, `end_ms` and
 `notes` (see <<automation_detect,Finding the signal>>).
 |`measure`|`capture_id`; [`channels`, `start_ms`, `end_ms`, `reference_channel`,
-`min_pulse_ns`]. Returns per channel its `type`; for logic channels `frequency_hz`,
+`reference_edge`, `min_pulse_ns`]. Returns per channel its `type`; for logic channels `frequency_hz`,
 `period_us`, `duty_cycle_percent`, `high_fraction`, `high_us` and `low_us` (`count`, `min`,
 `max`, `mean`, `stddev`), `edges` (`rising`, `falling`), `glitches` and `truncated`, and with
 `reference_channel` `delay_from_reference_us`; for analog channels `min`, `max`,
@@ -581,7 +582,10 @@ says when there were more):
   pulses;
 * `glitches`: pulses shorter than `min_pulse_ns` (pulses of a single sample if not given);
 * with `reference_channel`, `delay_from_reference_us`: from each edge of the reference to the
-  next edge of the channel, for setup and hold times or skew between lines.
+  next edge of the channel, for setup and hold times or skew between lines. `reference_edge`
+  `rising` or `falling` measures from those edges of the reference only (`both` if not given),
+  such as the clock edge that samples the data, or a chip select's falling edge for setup and
+  its rising edge for hold.
 
 Analog channels get the minimum, maximum, peak-to-peak, mean and RMS value (from at most
 10 000 000 samples) and `periodic`, by the same thresholds applied to the gaps between rising
