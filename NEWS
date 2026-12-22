@@ -1,3 +1,42 @@
+Risetime 0.1.2 (unreleased)
+---------------------------
+
+ * Automation interface 2.16.0.
+   - A manual capture records from start_capture until stop_capture, up to
+     buffer_mb (1000 MB by default), then ends as out_of_memory; it no
+     longer stopped at the sample limit of an earlier capture.
+   - add_decoder refuses decoders that could not decode: a required channel
+     missing, none of the channels of a decoder whose channels are all
+     optional (uart without rx and tx), a stacked decoder without stack_on,
+     or one stacked on a decoder whose output it does not take. A decoder
+     that fails while decoding gives the new error class decoder_error
+     (DecoderError in the Python client), and capture_status and
+     list_captures give error and complete for each decoder.
+   - A trigger capture stopped before its trigger fired keeps everything it
+     recorded, with one time base. trigger_note says when a pulse trigger
+     fired before before_ms had been recorded. A simple trigger refuses
+     entries other than type and conditions, and a pulse trigger without
+     its channel names the channels.
+   - get_decoder_text and export_decoder_output read the first output that
+     holds bytes when none is named; summaries leave out empty decoder text;
+     annotation rows without a name take the decoder's.
+   - measure takes reference_edge (rising, falling or both).
+   - load_capture takes samplerate for files that hold none, such as CSV,
+     which were read at 1 Hz; created stays the recording start when a
+     capture is saved with its setup and loaded again.
+   - Paths with a NUL character, hidden files to write and list_files
+     patterns that name a folder are refused; an export_raw_data range that
+     starts past the end is a request error that names where the capture
+     ends.
+   - The identify_bus and measure_signal prompts describe the rows filter,
+     reference_edge and analog periodic.
+ * After an automation client closes its last capture on an analyzer,
+   Risetime closes the device, so other programs can use it.
+ * Started with -c while the automation server runs, the window opens the
+   demo device rather than an attached analyzer.
+ * add_decoder on an older capture no longer doubles its channel list after
+   a newer capture on the same device.
+
 Risetime 0.1.1 (2026-12-21)
 ---------------------------
 
