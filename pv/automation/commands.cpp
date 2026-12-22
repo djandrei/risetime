@@ -379,8 +379,9 @@ const vector<Command>& Commands::commands()
 			"the line, time in s from the capture start, text), for example to learn when the "
 			"kernel started.", {capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
-			{"output", "string", false, "Output name; the first output of the "
-				"decoder if not given.", {}},
+			{"output", "string", false, "Output name; if not given, the "
+				"first output of the decoder with bytes in the range, else the "
+				"first output.", {}},
 			{"encoding", "string", false, "ascii if not given. Bytes that "
 				"cannot be shown are written as \\xNN; NUL bytes show nothing, "
 				"as on a terminal.", {"ascii", "utf-8",
@@ -484,8 +485,8 @@ const vector<Command>& Commands::commands()
 		{"export_decoder_output", "Write the raw bytes of a decoder output to "
 			"a file.", {capture_id,
 			{"decoder_id", "integer", true, "The number returned by add_decoder.", {}},
-			{"output", "string", false, "Output name; the first output if not "
-				"given.", {}},
+			{"output", "string", false, "Output name; if not given, the "
+				"first output with bytes, else the first output.", {}},
 			{"path", "string", true, "File to write.", {}},
 			{"overwrite", "boolean", false, "Replace the file if it exists; "
 				"false if not given.", {}}}}
@@ -2658,6 +2659,34 @@ void output_bytes(data::DecodeSignal &signal, const DecoderOutput &output,
 	}
 }
 
+/// The name of an annotation row: its description, or for the one row of a
+/// decoder without annotation rows, the decoder's name, as the window shows.
+static QString row_name(const data::decode::Row *row)
+{
+	const QString description = row->description();
+	return description.isEmpty() ?
+		QString::fromUtf8(row->decoder()->name()) : description;
+}
+
+/**
+ * The output to read when none is named: the first one with bytes in
+ * [start, end), else the first. A decoder's first output can stay empty,
+ * as uart's rx when only tx is wired. Its bytes are given back.
+ */
+static const DecoderOutput &default_output(data::DecodeSignal &signal,
+	const vector<DecoderOutput> &outputs, uint64_t start, uint64_t end,
+	vector<uint8_t> &bytes, vector<uint64_t> &samples)
+{
+	for (const DecoderOutput &output : outputs) {
+		bytes.clear();
+		samples.clear();
+		output_bytes(signal, output, start, end, bytes, samples);
+		if (!bytes.empty())
+			return output;
+	}
+	return outputs.front();
+}
+
 std::deque<const data::decode::Annotation*> sorted_annotations(
 	const data::DecodeSignal &signal)
 {
@@ -3144,7 +3173,7 @@ QJsonValue Commands::export_decoder_table(const QJsonObject &parameters,
 					pv::util::Timestamp(annotation->start_sample()) / samplerate) :
 				QString::number(annotation->start_sample() / samplerate, 'g', 12)},
 			{"decoder", annotation->row()->decoder()->name()},
-			{"row", annotation->row()->description()},
+			{"row", row_name(annotation->row())},
 			{"class", annotation->ann_class_description()},
 			{"value", annotation->longest_annotation()}};
 
@@ -3314,8 +3343,8 @@ QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
 	QStringList row_names, class_names;
 	for (const shared_ptr<data::decode::Decoder> &decoder : signal->decoder_stack()) {
 		for (const data::decode::Row *row : decoder->get_rows())
-			if (!row_names.contains(row->description()))
-				row_names << row->description();
+			if (!row_names.contains(row_name(row)))
+				row_names << row_name(row);
 		for (const data::decode::AnnotationClass *ann_class : decoder->ann_classes())
 			if (!class_names.contains(QString::fromUtf8(ann_class->description)))
 				class_names << QString::fromUtf8(ann_class->description);
@@ -3346,12 +3375,12 @@ QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
 			!classes.contains(annotation->ann_class_description().toLower()))
 			continue;
 		if (!rows.isEmpty() &&
-			!rows.contains(annotation->row()->description().toLower()))
+			!rows.contains(row_name(annotation->row()).toLower()))
 			continue;
 		if (!filter.isEmpty() &&
 			!annotation->longest_annotation().contains(filter, Qt::CaseInsensitive) &&
 			!annotation->ann_class_description().contains(filter, Qt::CaseInsensitive) &&
-			!annotation->row()->description().contains(filter, Qt::CaseInsensitive))
+			!row_name(annotation->row()).contains(filter, Qt::CaseInsensitive))
 			continue;
 		matching.push_back(annotation);
 	}
@@ -3363,7 +3392,7 @@ QJsonValue Commands::get_decoder_rows(const QJsonObject &parameters,
 		row["sample"] = (double)annotation->start_sample();
 		row["time"] = annotation->start_sample() / samplerate;
 		row["decoder"] = annotation->row()->decoder()->name();
-		row["row"] = annotation->row()->description();
+		row["row"] = row_name(annotation->row());
 		row["class"] = annotation->ann_class_description();
 		row["value"] = annotation->longest_annotation();
 		page.append(row);
@@ -3510,7 +3539,10 @@ QJsonValue Commands::get_decoder_text(const QJsonObject &parameters,
 	}
 
 	const QString wanted = parameters.value("output").toString();
-	const DecoderOutput *chosen = wanted.isEmpty() ? &outputs.front() : nullptr;
+	vector<uint8_t> bytes;
+	vector<uint64_t> samples;
+	const DecoderOutput *chosen = wanted.isEmpty() ?
+		&default_output(*signal, outputs, start, end, bytes, samples) : nullptr;
 	for (const DecoderOutput &output : outputs)
 		if (!chosen && ((output.name.compare(wanted, Qt::CaseInsensitive) == 0) ||
 			(output.description.compare(wanted, Qt::CaseInsensitive) == 0)))
@@ -3521,9 +3553,8 @@ QJsonValue Commands::get_decoder_text(const QJsonObject &parameters,
 		return QJsonValue();
 	}
 
-	vector<uint8_t> bytes;
-	vector<uint64_t> samples;
-	output_bytes(*signal, *chosen, start, end, bytes, samples);
+	if (!wanted.isEmpty())
+		output_bytes(*signal, *chosen, start, end, bytes, samples);
 
 	const uint64_t total = bytes.size();
 	const double samplerate = configured_samplerate(*capture->session);
@@ -3596,10 +3627,15 @@ QJsonValue Commands::export_decoder_output(const QJsonObject &parameters,
 	const vector<DecoderOutput> outputs = decoder_outputs(*signal);
 	const QString wanted = parameters.value("output").toString();
 	const DecoderOutput *chosen = nullptr;
+	vector<uint8_t> bytes;
+	vector<uint64_t> samples;
+	if (wanted.isEmpty() && !outputs.empty())
+		chosen = &default_output(*signal, outputs, 0,
+			std::numeric_limits<uint64_t>::max(), bytes, samples);
 	QStringList names;
 	for (const DecoderOutput &output : outputs) {
 		names << output.name;
-		if (!chosen && (wanted.isEmpty() ||
+		if (!chosen && (
 			(output.name.compare(wanted, Qt::CaseInsensitive) == 0) ||
 			(output.description.compare(wanted, Qt::CaseInsensitive) == 0)))
 			chosen = &output;
@@ -3617,10 +3653,9 @@ QJsonValue Commands::export_decoder_output(const QJsonObject &parameters,
 		parameters.value("overwrite").toBool(false), path, error))
 		return QJsonValue();
 
-	vector<uint8_t> bytes;
-	vector<uint64_t> samples;
-	output_bytes(*signal, *chosen, 0, std::numeric_limits<uint64_t>::max(),
-		bytes, samples);
+	if (!wanted.isEmpty())
+		output_bytes(*signal, *chosen, 0, std::numeric_limits<uint64_t>::max(),
+			bytes, samples);
 
 	QFile file(path);
 	if (!file.open(QIODevice::WriteOnly | QIODevice::Truncate) ||
@@ -5112,8 +5147,10 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 					last = tail.value("text").toString();
 					data["text_tail"] = last;
 				}
-				decoder_text << QString("Decoder %1 text (%2 bytes), first part:")
-					.arg(entry.first).arg(total) << first.trimmed();
+				// No text block for a decoder whose outputs stayed empty.
+				if (total > 0)
+					decoder_text << QString("Decoder %1 text (%2 bytes), first part:")
+						.arg(entry.first).arg(total) << first.trimmed();
 				if (!last.isEmpty())
 					decoder_text << "... last part:" << last.trimmed();
 			}

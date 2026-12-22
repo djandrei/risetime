@@ -2982,6 +2982,55 @@ BOOST_AUTO_TEST_CASE(DecoderArgumentsCheckedWhenAdded)
 	}
 }
 
+BOOST_AUTO_TEST_CASE(EmptyOutputsAndUnnamedRows)
+{
+	const int id = capture();
+
+	// Only tx is given, so uart's first output, rx, stays empty: the text
+	// is that of the first output with bytes.
+	QJsonObject result = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"tx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int uart = result.value("decoder_id").toInt();
+	result = run("get_decoder_text", {{"capture_id", id}, {"decoder_id", uart}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("output").toString() == "tx");
+	BOOST_CHECK(result.value("text").toString() == "ABCDEFGHIJKLMNOPQRST");
+	result = run("export_decoder_output", {{"capture_id", id},
+		{"decoder_id", uart}, {"path", temp.path() + "/tx.bin"}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK(result.value("output").toString() == "tx");
+	BOOST_CHECK_EQUAL(result.value("bytes").toDouble(), 20.0);
+
+	// An i2c on two lines that never change decodes no bytes: the summary
+	// shows no empty text for it.
+	result = run("add_decoder", {{"capture_id", id}, {"decoder", "i2c"},
+		{"channels", QJsonObject({{"scl", "D2"}, {"sda", "D3"}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int i2c = result.value("decoder_id").toInt();
+
+	// guess_bitrate has no annotation rows: its row is named after it, as
+	// the window shows it, and the rows filter takes that name.
+	result = run("add_decoder", {{"capture_id", id},
+		{"decoder", "guess_bitrate"}, {"channels", QJsonObject({{"data", "D1"}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int guess = result.value("decoder_id").toInt();
+	result = run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", guess},
+		{"rows", QJsonArray({"Guess bitrate"})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const QJsonArray rows = result.value("rows").toArray();
+	BOOST_REQUIRE(!rows.isEmpty());
+	BOOST_CHECK(rows.first().toObject().value("row").toString() == "Guess bitrate");
+
+	const QString summary = run("summarize_capture", {{"capture_id", id}})
+		.value("text").toString();
+	BOOST_CHECK_MESSAGE(summary.contains(QString("Decoder %1 text (20 bytes)")
+		.arg(uart)), summary.toStdString());
+	BOOST_CHECK_MESSAGE(!summary.contains(QString("Decoder %1 text").arg(i2c)),
+		summary.toStdString());
+}
+
 BOOST_AUTO_TEST_CASE(DecoderDataInline)
 {
 	const int id = capture();

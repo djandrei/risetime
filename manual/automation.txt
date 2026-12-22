@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 accepted decoders that could not decode (a
+interface version is 2.16.0. Version 2.15.6 read a decoder's first output when none was named,
+even when it was empty and another had the text, showed empty decoder text in summaries, and gave
+annotations of decoders without annotation rows the row "". It accepted decoders that could not decode (a
 required channel missing, a stacked decoder without `stack_on` or on a decoder whose output it
 does not take), showed a failed decoder only to those who read its results, as `export_failed`,
 and had no `error` and `complete` for each decoder in `capture_status`. It accepted and ignored entries such as `before_ms` in a
@@ -280,7 +282,8 @@ and the decoder's byte `outputs` (for `uart`: `rx`, `tx`, `rxtx`).
 |`get_decoder_text`|`capture_id`, `decoder_id`; [`output`, `encoding`, `escapes`, `offset`,
 `limit`, `find`, `regex`, `start_ms`, `end_ms`]. Returns `text`, `bytes`, `total_bytes`,
 `next_offset`, `first_byte_time`, `last_byte_time`, `errors`, `outputs` and `complete`; with
-`find`, `matches` in place of the text.
+`find`, `matches` in place of the text. Without `output`, the first output with bytes in the range
+is read, else the first output.
 |`analyze_channels`|`capture_id`; [`channels`, `start_ms`, `end_ms`]. Returns per channel the
 edges, idle level, shortest and typical pulse, frequency and duty cycle of periodic signals,
 and `uart_guess`.
@@ -313,7 +316,8 @@ Returns `shown`.
 the capture was recorded; for a loaded capture whose start is not known (`created` null) it is
 refused with `invalid_request`.
 |`export_decoder_output`|`capture_id`, `decoder_id`, `path`; [`output`, `overwrite`]. Writes the
-raw bytes of a decoder output. Returns `bytes` and `files`.
+raw bytes of a decoder output (without `output`, the first with bytes, else the first).
+Returns `bytes` and `files`.
 |===
 
 A `timed` capture needs `sample_count` or `duration_ms`. A `manual` capture runs until
@@ -483,7 +487,14 @@ Decoders come from libsigrokdecode and keep its names. One known oddity: sigrok'
 decoder (in libsigrokdecode 0.5.3, the version Ubuntu 26.04 ships) files stop bits under the class "RX parity OK
 bits" ("TX parity OK bits"), not "RX stop bits". So at 8N1, where there is no parity bit, a
 summary counts "RX parity OK bits" and no "RX stop bits", and filtering by the stop-bit class
-gives no rows. It is a slip in the decoder, not a sign of parity on the line.
+gives no rows. It is a slip in the decoder, not a sign of parity on the line. Likewise sigrok's
+`i2c` files the read/write bit ("Read", "Write") under the class of its address, "Address read"
+or "Address write", so these classes hold two rows for each address and count twice in a
+summary.
+
+A decoder without annotation rows (`list_decoders` gives it no `annotation_rows`), such as
+`guess_bitrate` or `onewire_network`, puts all its annotations in one row named after the
+decoder ("Guess bitrate"), as the window shows it; the `rows` filter takes that name.
 
 The same conversion is used by the Terminal View, so the window and the client see the same text.
 
