@@ -1,4 +1,4 @@
-Risetime 0.1.3 (unreleased)
+Risetime 0.1.3 (2026-12-22)
 ---------------------------
 
  * A closed session no longer leaves its tab window and widgets behind, so

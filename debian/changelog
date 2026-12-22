@@ -1,3 +1,15 @@
+risetime (0.1.3) resolute; urgency=medium
+
+  * Delete a closed session's tab window and its subwindows, which every
+    closed capture left behind.
+  * Give memory back to the system after close_capture, so a long-running
+    automation server no longer stays at the memory of its largest
+    captures.
+  * Build with Qt 6.4 again, and install Qt WebSockets in the AppImage
+    workflow, so releases get their AppImage.
+
+ -- Andrei Dimitrief-Jianu <andrei.dimitrief.jianu@gmail.com>  Tue, 22 Dec 2026 12:55:31 -0500
+
 risetime (0.1.2) resolute; urgency=medium
 
   * Automation 2.16.0: manual captures keep everything from start to stop;

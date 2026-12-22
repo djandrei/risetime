@@ -1,6 +1,6 @@
 {
   "name": "risetime",
-  "version": "0.1.2",
+  "version": "0.1.3",
   "description": "Use the Risetime logic analyzer from Claude Code: its MCP server (captures, protocol detection, measurements, decoded text) and skills for boot logs, bus identification and measurements.",
   "author": {
     "name": "Risetime project"
