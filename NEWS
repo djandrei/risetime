@@ -31,6 +31,7 @@ Risetime 0.1.2 (unreleased)
      manual capture without buffer_mb counts its 1000 MB buffer.
    - The identify_bus and measure_signal prompts describe the rows filter,
      reference_edge and analog periodic.
+   - add_decoder no longer leaks the values of the options it is given.
    - summarize_capture no longer guesses a UART on lines where the I2C,
      SPI, 1-Wire or CAN detectors find a bus, such as SPI data and 1-Wire
      lines, whose pulses fit a UART.

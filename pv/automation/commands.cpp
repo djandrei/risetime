@@ -3058,8 +3058,12 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 	}
 
 	const shared_ptr<data::decode::Decoder> instance = signal->decoder_stack().back();
+	// The decoder takes references of its own; drop ours, so that the undo
+	// below has none left to drop.
 	for (auto &entry : option_values)
 		instance->set_option(entry.first.toUtf8().constData(), entry.second);
+	discard_options();
+	option_values.clear();
 
 	for (const data::decode::DecodeChannel &channel : signal->get_channels()) {
 		if (channel.decoder_ != instance)

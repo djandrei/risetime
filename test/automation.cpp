@@ -3023,9 +3023,11 @@ BOOST_AUTO_TEST_CASE(DecoderArgumentsCheckedWhenAdded)
 		"sda as well; give each a logic signal, such as {\"sda\": \"D1\"}.",
 		error.message.toStdString());
 
-	// uart has only optional channels: it needs at least one of them.
+	// uart has only optional channels: it needs at least one of them. Its
+	// options are released once when it is taken off again.
 	run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
-		{"channels", QJsonObject()}});
+		{"channels", QJsonObject()},
+		{"options", QJsonObject({{"baudrate", 9600}, {"parity", "even"}})}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK_MESSAGE(error.message == "channels: the decoder uart needs "
 		"at least one of rx, tx; give it a logic signal, such as "
