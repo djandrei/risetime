@@ -283,7 +283,10 @@ const vector<Command>& Commands::commands()
 			"samples. While a pulse trigger is armed, samples is how full "
 			"its pre-trigger buffer is (at most requested_samples); when it "
 			"fires, samples drops to the samples kept, and while triggered "
-			"counts the samples kept so far; memory_bytes is the memory held, which includes armed "
+			"counts the samples kept so far; if it ends without firing, "
+			"samples is all the buffer holds, which can be more than "
+			"requested_samples, since the buffer is sized in whole "
+			"megabytes; memory_bytes is the memory held, which includes armed "
 			"samples not yet dropped. A closed capture holds none: "
 			"memory_bytes 0.", {capture_id}},
 		{"list_files", "The files in the token's folder, newest first: "
@@ -4716,6 +4719,14 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 	const QJsonObject info = describe(id, *capture);
 	const uint64_t samples = (uint64_t)info.value("samples").toDouble();
 
+	// Numbers (durations, and those of logic channels): whole from 1000 on, else to 4 significant
+	// digits; never with an exponent.
+	const auto rounded = [](double value) {
+		if (std::fabs(value) >= 1000)
+			return QString::number((qlonglong)std::llround(value));
+		return QString::number(value, 'g', 4);
+	};
+
 	// Header.
 	QStringList header;
 	header << QString("Capture %1: %2, mode %3, %4").arg(id)
@@ -4725,11 +4736,16 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		header.last() += QString(" (%1)").arg(info.value("end_reason").toString());
 	header << QString("%1 samples at %2 Hz, %3 ms").arg(samples)
 		.arg(samplerate, 0, 'f', 0)
-		.arg(samplerate > 0 ? samples * 1000.0 / samplerate : 0);
+		.arg(rounded(samplerate > 0 ? samples * 1000.0 / samplerate : 0));
 	if (info.contains("trigger_state")) {
-		QString trigger = "Trigger: " + info.value("trigger_state").toString();
+		const QString state = info.value("trigger_state").toString();
+		QString trigger = "Trigger: " + ((state == "armed") ?
+			QString("armed, waiting") : (state == "triggered") ?
+			QString("fired") : (state == "not_triggered") ?
+			QString("did not fire") : state);
 		if (info.value("trigger_time_ms").isDouble())
-			trigger += QString(" at %1 ms").arg(info.value("trigger_time_ms").toDouble());
+			trigger += QString(" at %1 ms").arg(
+				rounded(info.value("trigger_time_ms").toDouble()));
 		header << trigger;
 	}
 	if (info.contains("error"))
@@ -4757,13 +4773,6 @@ QJsonValue Commands::summarize_capture(const QJsonObject &parameters,
 		const QString plural = noun.endsWith("ch") ? "es" : "s";
 		return QString("%1 %2%3").arg(count).arg(noun)
 			.arg(count == 1 ? QString() : plural);
-	};
-	// Numbers of logic channels: whole from 1000 on, else to 4 significant
-	// digits; never with an exponent.
-	const auto rounded = [](double value) {
-		if (std::fabs(value) >= 1000)
-			return QString::number((qlonglong)std::llround(value));
-		return QString::number(value, 'g', 4);
 	};
 	// A duty cycle in whole percent, but one between 99 and 100 or 0 and 1
 	// to a tenth, so that it does not read as a constant level.

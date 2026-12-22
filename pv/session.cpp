@@ -1760,6 +1760,12 @@ void Session::finish_software_capture(bool file_device)
 			util::Timestamp(max(trigger, kept_start) - kept_start) / cur_samplerate_;
 		trigger_list_.emplace_back(0, timestamp);
 		trigger_event(0, timestamp);
+	} else if (kind) {
+		// Ended before the trigger fired: everything the ring buffer holds
+		// is kept, in a plain segment. The ring counts its samples from the
+		// start of the capture, not from the oldest one it still holds, so
+		// once it had wrapped, readers disagreed about where time 0 is.
+		keep_sample_range(0, sample_count);
 	} else if ((trim_after_stop_ms_ > 0) && trigger_list_.empty()) {
 		const uint64_t wanted =
 			(uint64_t)trim_after_stop_ms_ * cur_samplerate_ / 1000;

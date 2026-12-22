@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 kept only the last samples of a `manual` capture, as
+interface version is 2.16.0. Version 2.15.6 counted the samples of a pulse trigger capture
+stopped before it fired from the start of the capture in `measure`, but from the oldest sample
+kept elsewhere, and said "Trigger: not_triggered" in summaries. It kept only the last samples of a `manual` capture, as
 many as the sample limit an earlier capture had left on the device, and went on reporting it as
 running. Version 2.15.5 told missing files and folders outside the token's
 folder from existing ones (`load_failed` "does not exist" against `forbidden`). Version 2.15.4 called a burst of a clock periodic in a range where
@@ -327,7 +329,8 @@ match it.
 A pulse trigger records continuously and keeps `before_ms` before the pulse and `after_ms`
 from it on: that is its `requested_samples`, and without `buffer_mb` its buffer is made just
 large enough for them. If the pulse comes before `before_ms` has been recorded, it keeps what
-there is.
+there is. Stopped before the pulse comes, it keeps all its buffer holds: the latest samples, often
+more than `requested_samples`, since the buffer is sized in whole megabytes.
 
 To catch the boot log of a device as it powers on, trigger on a low pulse on the UART line that
 is longer than ten bit times, for example `"polarity": "low", "min_us": 1000` at 115200 Bd: the

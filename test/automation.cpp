@@ -2505,6 +2505,32 @@ BOOST_AUTO_TEST_CASE(ArmedSamplesStayWithinTheRequest)
 	result = run("list_captures", {}).value("captures").toArray().last().toObject();
 	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 40000.0);
 
+	// Stopped before the trigger fired, after the 1 MB buffer has wrapped:
+	// the 1000000 samples it holds are kept, and every reader counts time
+	// from the first of them (measure gave the time since the start of the
+	// capture over the buffer's samples).
+	clock.restart();
+	while ((host->sessions.back()->get_segment_sample_count(0) < 1500000) &&
+		(clock.elapsed() < 10000))
+		QApplication::processEvents(QEventLoop::AllEvents, 10);
+	BOOST_REQUIRE_GE(host->sessions.back()->get_segment_sample_count(0), 1500000u);
+	result = run("stop_capture", {{"capture_id", id}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	result = run("capture_status", {{"capture_id", id}});
+	BOOST_CHECK(result.value("trigger_state").toString() == "not_triggered");
+	BOOST_CHECK_EQUAL(result.value("samples").toDouble(), 1000000.0);
+	result = run("measure", {{"capture_id", id},
+		{"channels", QJsonArray({"D0"})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(result.value("start_ms").toDouble(), 0.0);
+	BOOST_CHECK_EQUAL(result.value("end_ms").toDouble(), 1000.0);
+	const QString summary = run("summarize_capture", {{"capture_id", id}})
+		.value("text").toString();
+	BOOST_CHECK_MESSAGE(summary.contains("1000000 samples at 1000000 Hz, 1000 ms"),
+		summary.toStdString());
+	BOOST_CHECK_MESSAGE(summary.contains("Trigger: did not fire\n"),
+		summary.toStdString());
+
 	run("close_capture", {{"capture_id", id}});
 }
 
