@@ -1717,6 +1717,21 @@ BOOST_AUTO_TEST_CASE(PathsStayInTheFolder)
 	call("save_capture", {{"capture_id", id}, {"path", "missing-sub/x.sr"}});
 	BOOST_CHECK(error.error_class == ErrorExportFailed);
 
+	// A NUL character would cut the name short; a hidden file would not be
+	// listed by list_files.
+	call("save_capture", {{"capture_id", id},
+		{"path", QString("t") + QChar(0) + "-err.sr"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "path: the path contains a NUL "
+		"character.", error.message.toStdString());
+	BOOST_CHECK(!QFile::exists(folder + "/t"));
+	call("save_capture", {{"capture_id", id}, {"path", ".hidden.sr"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "path: .hidden.sr would be a hidden "
+		"file, which list_files does not show; give a name that does not "
+		"start with \".\".", error.message.toStdString());
+	BOOST_CHECK(!QFile::exists(folder + "/.hidden.sr"));
+
 	caller.folder = temp.path() + "/does-not-exist";
 	call("save_capture", {{"capture_id", id}, {"path", "x.sr"}});
 	BOOST_CHECK(error.error_class == ErrorForbidden);
@@ -1783,6 +1798,12 @@ BOOST_AUTO_TEST_CASE(ListFilesInTheFolder)
 	call({{"pattern", "["}});
 	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
 	BOOST_CHECK(error.message.contains("pattern"));
+	// So is one with a folder: it matches names in the folder.
+	call({{"pattern", "../*"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "pattern: \"../*\" names a folder; "
+		"the pattern matches the names of the files in the token's folder, "
+		"without \"/\".", error.message.toStdString());
 
 	// Needs the files scope and a token folder.
 	agent.scopes = QStringList({"read"});

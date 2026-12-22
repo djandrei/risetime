@@ -12,7 +12,9 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 had no `reference_edge` in `measure`, whose delays
+interface version is 2.16.0. Version 2.15.6 cut a path at a NUL character, wrote hidden files
+that `list_files` does not show and answered a `list_files` pattern with a `/` with no files.
+It had no `reference_edge` in `measure`, whose delays
 mixed both edges of the reference. It read a decoder's first output when none was named,
 even when it was empty and another had the text, showed empty decoder text in summaries, and gave
 annotations of decoders without annotation rows the row "". It accepted decoders that could not decode (a
@@ -131,6 +133,8 @@ A client sees only the tools its token allows; any other command fails with the 
 `forbidden`. File paths must lie in the token's folder (by default `~/Risetime`): relative paths
 are taken from it, symbolic links that lead out of it are refused, and files are not written
 through links. A path outside the folder is refused with `forbidden` whether or not it exists.
+A path with a NUL character, and a file to write whose name starts with `.` (a hidden file, which
+`list_files` would not show), are refused with `invalid_request`.
 
 A token can also be created on the command line, which suits computers without a screen:
 
@@ -260,7 +264,8 @@ ended capture).
 (relative to the folder, as `load_capture` takes it), `size`, `modified` and, for a `.sr`
 capture, `has_setup` (a `.pvs` next to it, so `load_capture` brings back its decoders), and
 `truncated` beyond 1000 files. Only files directly in the folder; links and hidden files are
-left out. An invalid `pattern`, such as an unclosed `[`, is refused with `invalid_request`. It
+left out. An invalid `pattern`, such as an unclosed `[`, or one with a `/`, is refused with
+`invalid_request`. It
 needs a token with a folder.
 |`load_capture`|`path`. Returns `capture_id`, `samples`, `samplerate`, `channels`, `setup_path`
 and `decoders`. A setup file next to the capture (the `.pvs` that `save_capture` with

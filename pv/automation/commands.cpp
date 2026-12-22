@@ -777,6 +777,10 @@ bool Commands::resolve_path(const QString &path, PathUse use, bool overwrite,
 {
 	if (path.isEmpty())
 		return fail(error, ErrorInvalidRequest, tr("path: the path is empty."));
+	// The file system would end the name at a NUL.
+	if (path.contains(QChar(0)))
+		return fail(error, ErrorInvalidRequest,
+			tr("path: the path contains a NUL character."));
 
 	QString absolute = path;
 	QString folder;
@@ -797,6 +801,14 @@ bool Commands::resolve_path(const QString &path, PathUse use, bool overwrite,
 			QDir::cleanPath(QDir(caller_.folder).absolutePath())))
 			return fail(error, ErrorForbidden, tr("path: %1 is outside the "
 				"folder %2 of the token \"%3\".").arg(path, folder, caller_.name));
+
+		// list_files does not show hidden files, so a client could not see
+		// or find one it wrote.
+		const QString name = QFileInfo(cleaned).fileName();
+		if ((use == PathUse::Write) && name.startsWith('.'))
+			return fail(error, ErrorInvalidRequest, tr("path: %1 would be a "
+				"hidden file, which list_files does not show; give a name that "
+				"does not start with \".\".").arg(name));
 	}
 
 	const QFileInfo info(absolute);
@@ -2264,6 +2276,12 @@ QJsonValue Commands::list_files(const QJsonObject &parameters,
 			fail(error, ErrorInvalidRequest, tr("pattern: \"%1\" is not a valid "
 				"wildcard pattern; use * for any characters, ? for one, and "
 				"[abc] for one of a set.").arg(pattern));
+			return QJsonValue();
+		}
+		if (pattern.contains('/')) {
+			fail(error, ErrorInvalidRequest, tr("pattern: \"%1\" names a "
+				"folder; the pattern matches the names of the files in the "
+				"token's folder, without \"/\".").arg(pattern));
 			return QJsonValue();
 		}
 		filters << pattern;
