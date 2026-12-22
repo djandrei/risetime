@@ -55,6 +55,10 @@ class ExportFailed(RisetimeError):
     """A file could not be written (export_failed)."""
 
 
+class DecoderError(RisetimeError):
+    """A decoder failed or did not finish in time (decoder_error)."""
+
+
 class Forbidden(RisetimeError):
     """The token does not allow this (forbidden)."""
 
@@ -78,5 +82,6 @@ ERROR_CLASSES = {
     'out_of_memory': OutOfMemory,
     'load_failed': LoadFailed,
     'export_failed': ExportFailed,
+    'decoder_error': DecoderError,
     'forbidden': Forbidden,
 }

@@ -140,6 +140,18 @@ class ClientTest(unittest.TestCase):
 
         self.assertTrue(issubclass(risetime.Forbidden, risetime.RisetimeError))
 
+        # A decoder that fails while decoding (a baud rate of 0).
+        with self.client.capture(device_id=self.demo, mode='timed',
+                                 samplerate=1000000, sample_count=10000) as cap:
+            self.client.wait(cap)
+            decoder = self.client.add_decoder(
+                capture_id=cap, decoder='uart', channels={'rx': 'D0'},
+                options={'baudrate': 0})['decoder_id']
+            with self.assertRaises(risetime.DecoderError) as caught:
+                self.client.get_decoder_text(capture_id=cap,
+                                             decoder_id=decoder)
+            self.assertEqual(caught.exception.error_class, 'decoder_error')
+
     def test_capture(self):
         with self.client.capture(device_id=self.demo, mode='timed',
                                  samplerate=1000000, sample_count=200000) as cap:

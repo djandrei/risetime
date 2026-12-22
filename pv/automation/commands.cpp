@@ -94,6 +94,7 @@ const char *const ErrorDevice = "device_error";
 const char *const ErrorOutOfMemory = "out_of_memory";
 const char *const ErrorLoadFailed = "load_failed";
 const char *const ErrorExportFailed = "export_failed";
+const char *const ErrorDecoder = "decoder_error";
 const char *const ErrorForbidden = "forbidden";
 
 static const int DefaultWaitTimeout = 30000;
@@ -277,6 +278,9 @@ const vector<Command>& Commands::commands()
 		{"capture_status", "State of one capture: running, ended or closed; "
 			"end_reason (completed, stopped_by_client, stopped_in_window, "
 			"closed_in_window, ended_early, device_error, out_of_memory); "
+			"decoders, each with its settings, error (what it reported, "
+			"null if nothing) and complete (it has decoded every sample of "
+			"the ended capture); "
 			"samples, requested_samples and progress. For mode triggered: "
 			"trigger_state (armed while waiting, then triggered, or "
 			"not_triggered if it ended without firing; no progress while "
@@ -1278,10 +1282,24 @@ QJsonObject Commands::describe(int id, const Capture &capture) const
 		if (base->enabled() && is_capture_channel(*base))
 			channels.append(base->name());
 
+	// Each decoder with what it reported and whether it has decoded every
+	// sample of an ended capture, so that a failed decoder shows here and
+	// not only to those who read its results.
+	const bool ended = (state(capture) != "running");
 	QJsonArray decoders;
 	for (const auto &entry : capture.decoder_settings) {
 		QJsonObject decoder = entry.second;
 		decoder["decoder_id"] = entry.first;
+#ifdef ENABLE_DECODE
+		const auto signal = capture.decoders.find(entry.first);
+		if (signal != capture.decoders.end()) {
+			const QString message = signal->second->get_error_message();
+			decoder["error"] = message.isEmpty() ? QJsonValue() : message;
+			decoder["complete"] = ended && message.isEmpty() &&
+				(signal->second->get_decoded_sample_count(0, false) >=
+					(int64_t)samples);
+		}
+#endif
 		decoders.append(decoder);
 	}
 
@@ -2853,6 +2871,44 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 		assignments[key] = signal;
 	}
 
+	// What the decoder decodes: "logic" for signals, else the output of the
+	// decoder it is stacked on. One that cannot get it would fail at once.
+	QStringList inputs;
+	for (const GSList *l = decoder->inputs; l; l = l->next)
+		inputs << (const char*)l->data;
+	if (!parameters.contains("stack_on") && !inputs.contains("logic")) {
+		discard_options();
+		fail(error, ErrorInvalidRequest,
+			tr("stack_on: the decoder %1 decodes the output of another decoder "
+				"(%2), not logic signals; add that decoder first and give its "
+				"id in stack_on.").arg(decoder_id, inputs.join(", ")));
+		return QJsonValue();
+	}
+	if (parameters.contains("stack_on")) {
+		const auto entry =
+			capture->decoders.find(parameters.value("stack_on").toInt());
+		if (entry != capture->decoders.end() &&
+			!entry->second->decoder_stack().empty()) {
+			const srd_decoder *const below =
+				entry->second->decoder_stack().back()->get_srd_decoder();
+			QStringList outputs;
+			for (const GSList *l = below->outputs; l; l = l->next)
+				outputs << (const char*)l->data;
+			bool matches = false;
+			for (const QString &input : inputs)
+				matches = matches || outputs.contains(input);
+			if (!matches) {
+				discard_options();
+				fail(error, ErrorInvalidRequest,
+					tr("stack_on: the decoder %1 decodes %2, but decoder %3 (%4) "
+						"gives %5.").arg(decoder_id, inputs.join(", "))
+						.arg(entry->first).arg(QString::fromUtf8(below->id),
+						outputs.isEmpty() ? tr("nothing") : outputs.join(", ")));
+				return QJsonValue();
+			}
+		}
+	}
+
 	shared_ptr<data::DecodeSignal> signal;
 	int id = 0;
 
@@ -2892,6 +2948,40 @@ QJsonValue Commands::add_decoder(const QJsonObject &parameters,
 		const auto assignment = assignments.find(channel.pdch_->id);
 		if (assignment != assignments.end())
 			signal->assign_signal(channel.id, assignment->second);
+	}
+
+	// Required channels that neither channels nor a signal of the same name
+	// gave a signal: decoding would fail at once. The decoder is taken off
+	// again, and its id is not used.
+	QStringList missing;
+	for (const data::decode::DecodeChannel &channel : signal->get_channels())
+		if ((channel.decoder_ == instance) && !channel.is_optional &&
+			!channel.assigned_signal)
+			missing << QString::fromUtf8(channel.pdch_->id);
+	if (!missing.isEmpty()) {
+		if (parameters.contains("stack_on"))
+			signal->remove_decoder((int)signal->decoder_stack().size() - 1);
+		else {
+			capture->decoders.erase(id);
+			capture->next_decoder_id--;
+			capture->session->remove_decode_signal(signal);
+		}
+		discard_options();
+		QStringList logic_names;
+		for (const shared_ptr<data::SignalBase> &base :
+			capture->session->signalbases())
+			if (base->type() == data::SignalBase::LogicChannel)
+				logic_names << base->name();
+		QString example;
+		for (int i = 0; i < missing.size(); i++)
+			example += QString("%1\"%2\": \"%3\"").arg(i ? ", " : "", missing[i],
+				logic_names.value(std::min(i + (int)assignments.size(),
+					(int)logic_names.size() - 1)));
+		fail(error, ErrorInvalidRequest,
+			tr("channels: the decoder %1 needs %2 as well; give each a logic "
+				"signal, such as {%3}.").arg(decoder_id, missing.join(", "),
+				example));
+		return QJsonValue();
 	}
 
 	signal->begin_decode();
@@ -2991,7 +3081,7 @@ QJsonValue Commands::export_decoder_table(const QJsonObject &parameters,
 	});
 
 	if (!signal->get_error_message().isEmpty() || !decoded) {
-		fail(error, ErrorExportFailed, decoded ?
+		fail(error, ErrorDecoder, decoded ?
 			tr("The decoder reported: %1").arg(signal->get_error_message()) :
 			tr("The decoder did not finish in time."));
 		return QJsonValue();
@@ -3135,11 +3225,11 @@ bool Commands::wait_for_decoder(const Capture &capture,
 		decoding.message = "decoding";
 		return decoding;
 	}))
-		return fail(error, ErrorExportFailed,
+		return fail(error, ErrorDecoder,
 			tr("The decoder did not finish in time."));
 
 	if (!signal->get_error_message().isEmpty())
-		return fail(error, ErrorExportFailed,
+		return fail(error, ErrorDecoder,
 			tr("The decoder reported: %1").arg(signal->get_error_message()));
 
 	complete = ended && decoded_all();

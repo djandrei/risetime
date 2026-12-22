@@ -12,7 +12,10 @@ It offers the same commands in two forms on one port:
 
 Every request needs an automation token. The server is part of every build unless it was made
 with `-DENABLE_AUTOMATION=OFF`; it needs Qt 6.4 or later with the Qt HttpServer module. The
-interface version is 2.16.0. Version 2.15.6 accepted and ignored entries such as `before_ms` in a
+interface version is 2.16.0. Version 2.15.6 accepted decoders that could not decode (a
+required channel missing, a stacked decoder without `stack_on` or on a decoder whose output it
+does not take), showed a failed decoder only to those who read its results, as `export_failed`,
+and had no `error` and `complete` for each decoder in `capture_status`. It accepted and ignored entries such as `before_ms` in a
 simple trigger and called a missing pulse trigger channel 'there is no channel ""'. It did not say when a pulse trigger fired before
 `before_ms` had been recorded (now `trigger_note`). It counted the samples of a pulse trigger capture
 stopped before it fired from the start of the capture in `measure`, but from the oldest sample
@@ -246,8 +249,10 @@ and `trigger_time_ms`, and for captures with a `save_path` `saved_path` and `sav
 |`list_captures`|Returns every capture of this run, open or closed, as `capture_status` does.
 |`capture_status`|`capture_id`. Returns the device, mode, `state`, `end_reason`, error, sample
 rate, `samples`, `requested_samples`, `progress_percent`, channels, decoders, `owner`,
-`saved_path`, `memory_bytes`, times and, for triggered captures, `trigger_state` and
-`trigger_time_ms`.
+`saved_path`, `memory_bytes`, times and, for triggered captures, `trigger_state`,
+`trigger_time_ms` and `trigger_note`. Each decoder of an open capture has its settings, `error`
+(what the decoder reported, `null` if nothing) and `complete` (it has decoded every sample of the
+ended capture).
 |`list_files`|[`pattern`]. Returns the token's `folder` and its `files`, newest first: `name`
 (relative to the folder, as `load_capture` takes it), `size`, `modified` and, for a `.sr`
 capture, `has_setup` (a `.pvs` next to it, so `load_capture` brings back its decoders), and
@@ -688,8 +693,10 @@ whose instruments libsigrok supports, but whose product it does not, such as a S
 === Errors
 
 A failed command returns a JSON-RPC error whose `data.class` is one of `invalid_request`,
-`forbidden`, `device_missing`, `device_error`, `out_of_memory`, `load_failed` and
-`export_failed`. The message of an `invalid_request` names the parameter and, where there is a
+`forbidden`, `device_missing`, `device_error`, `out_of_memory`, `load_failed`, `export_failed`
+and `decoder_error` (a decoder whose results were asked for failed or did not finish in time;
+`add_decoder` refuses decoders that could not decode at all, such as one without a required
+channel). The message of an `invalid_request` names the parameter and, where there is a
 fixed set, the allowed values. In the MCP form a failed tool call returns `isError` with the
 class and message as text.
 

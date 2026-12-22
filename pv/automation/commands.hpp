@@ -59,6 +59,7 @@ extern const char *const ErrorDevice;
 extern const char *const ErrorOutOfMemory;
 extern const char *const ErrorLoadFailed;
 extern const char *const ErrorExportFailed;
+extern const char *const ErrorDecoder;
 extern const char *const ErrorForbidden;
 
 /**

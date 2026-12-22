@@ -16,8 +16,8 @@ Python with the standard library only.
 Every command of the server is a method (client.start_capture(...)) or
 client.call("start_capture", ...). Errors raise subclasses of
 risetime.RisetimeError named after the server's error classes: InvalidRequest,
-DeviceMissing, DeviceError, OutOfMemory, LoadFailed, ExportFailed, Forbidden,
-and Unauthorized for a token the server refuses.
+DeviceMissing, DeviceError, OutOfMemory, LoadFailed, ExportFailed,
+DecoderError, Forbidden, and Unauthorized for a token the server refuses.
 
 client.events() yields the server's events (capture_started, capture_state,
 decoder_output, capture_closed) as (type, data) pairs, when the program was

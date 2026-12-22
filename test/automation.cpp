@@ -2915,6 +2915,73 @@ BOOST_AUTO_TEST_CASE(WindowMarksAutomationSessions)
 }
 
 #ifdef ENABLE_DECODE
+BOOST_AUTO_TEST_CASE(DecoderArgumentsCheckedWhenAdded)
+{
+	// Decoders that could not decode at all are refused by add_decoder,
+	// not reported later by those who read their results; a refused
+	// decoder uses no id.
+	const int id = capture();
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "i2c"},
+		{"channels", QJsonObject({{"scl", "D0"}})}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "channels: the decoder i2c needs "
+		"sda as well; give each a logic signal, such as {\"sda\": \"D1\"}.",
+		error.message.toStdString());
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "onewire_network"}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "stack_on: the decoder "
+		"onewire_network decodes the output of another decoder "
+		"(onewire_link), not logic signals; add that decoder first and give "
+		"its id in stack_on.", error.message.toStdString());
+
+	QJsonObject result = run("add_decoder", {{"capture_id", id},
+		{"decoder", "uart"}, {"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 100000}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	BOOST_CHECK_EQUAL(result.value("decoder_id").toInt(), 1);
+
+	run("add_decoder", {{"capture_id", id}, {"decoder", "onewire_network"},
+		{"stack_on", 1}});
+	BOOST_CHECK(error.error_class == ErrorInvalidRequest);
+	BOOST_CHECK_MESSAGE(error.message == "stack_on: the decoder "
+		"onewire_network decodes onewire_link, but decoder 1 (uart) gives "
+		"uart.", error.message.toStdString());
+
+	QJsonArray decoders = run("capture_status", {{"capture_id", id}})
+		.value("decoders").toArray();
+	BOOST_CHECK_EQUAL(decoders.size(), 1);
+
+	// A decoder that fails while decoding (a baud rate of 0 divides by
+	// zero): capture_status and list_captures say so for each decoder, and
+	// reading it is a decoder_error.
+	result = run("add_decoder", {{"capture_id", id}, {"decoder", "uart"},
+		{"channels", QJsonObject({{"rx", "D0"}})},
+		{"options", QJsonObject({{"baudrate", 0}})}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+	const int failing = result.value("decoder_id").toInt();
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", failing}});
+	BOOST_CHECK(error.error_class == "decoder_error");
+	BOOST_CHECK_MESSAGE(error.message.startsWith("The decoder reported: "),
+		error.message.toStdString());
+	run("get_decoder_rows", {{"capture_id", id}, {"decoder_id", failing}});
+	BOOST_CHECK(error.error_class == "decoder_error");
+	run("get_decoder_text", {{"capture_id", id}, {"decoder_id", 1}});
+	BOOST_REQUIRE_MESSAGE(!error.failed(), error.message.toStdString());
+
+	for (const QJsonObject &described : {
+		run("capture_status", {{"capture_id", id}}),
+		run("list_captures", {}).value("captures").toArray().last().toObject()}) {
+		decoders = described.value("decoders").toArray();
+		BOOST_REQUIRE_EQUAL(decoders.size(), 2);
+		BOOST_CHECK(decoders[0].toObject().value("error").isNull());
+		BOOST_CHECK(decoders[0].toObject().value("complete").toBool());
+		BOOST_CHECK(!decoders[1].toObject().value("error").toString().isEmpty());
+		BOOST_CHECK(!decoders[1].toObject().value("complete").toBool());
+	}
+}
+
 BOOST_AUTO_TEST_CASE(DecoderDataInline)
 {
 	const int id = capture();

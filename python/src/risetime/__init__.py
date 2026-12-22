@@ -18,8 +18,9 @@
 """Client for the automation server of the Risetime logic analyzer."""
 
 from .client import DEFAULT_PORT, INTERFACE_MAJOR, Client
-from .errors import (DeviceError, DeviceMissing, EventsUnavailable,
-                     ExportFailed, Forbidden, InterfaceMismatch,
+from .errors import (DecoderError, DeviceError, DeviceMissing,
+                     EventsUnavailable, ExportFailed, Forbidden,
+                     InterfaceMismatch,
                      InvalidRequest, LoadFailed, OutOfMemory, RisetimeError,
                      Unauthorized)
 
@@ -27,5 +28,6 @@ __version__ = '0.1.1'
 
 __all__ = ['Client', 'DEFAULT_PORT', 'INTERFACE_MAJOR', 'RisetimeError',
            'InvalidRequest', 'DeviceMissing', 'DeviceError', 'OutOfMemory',
-           'LoadFailed', 'ExportFailed', 'Forbidden', 'Unauthorized',
+           'LoadFailed', 'ExportFailed', 'DecoderError', 'Forbidden',
+           'Unauthorized',
            'InterfaceMismatch', 'EventsUnavailable']
